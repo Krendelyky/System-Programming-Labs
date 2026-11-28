@@ -2,24 +2,28 @@ IMAGE ?= stm32-build
 BIN_PATH ?= firmware/build/firmware.bin
 SERIAL_PORT ?= /dev/ttyACM0
 BAUD ?= 115200
+# WERROR=1 fails the firmware build on warnings in our own code.
+WERROR ?= 0
 
 USER_ID := $(shell id -u)
 GROUP_ID := $(shell id -g)
 DOCKER_USER := $(USER_ID):$(GROUP_ID)
 
-.PHONY: all build clean flash probe monitor
+DOCKER_RUN = docker run --rm -v $(CURDIR):/workspace -w /workspace \
+	--user $(DOCKER_USER) $(IMAGE)
+
+.PHONY: all build check-deps clean flash probe monitor
 
 all: build
 
 build:
-	docker run --rm -v $(PWD):/workspace -w /workspace \
-		--user $(DOCKER_USER) $(IMAGE) \
-		make -C firmware all
+	$(DOCKER_RUN) make -C firmware all WERROR=$(WERROR)
+
+check-deps:
+	$(DOCKER_RUN) sh -c 'sh tools/test_check_deps.sh && sh tools/check_deps.sh firmware'
 
 clean:
-	docker run --rm -v $(PWD):/workspace -w /workspace \
-		--user $(DOCKER_USER) $(IMAGE) \
-		make -C firmware clean
+	$(DOCKER_RUN) make -C firmware clean
 
 probe:
 	st-info --probe
