@@ -23,6 +23,7 @@
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
 #include "platform.h"
+#include "selftest.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -63,28 +64,10 @@ static void MX_USART2_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-void Hardware_BringUp_Check(void) {
-    printf("[INIT] Scanning I2C1 bus (PB8=SCL, PB9=SDA)...\r\n");
-    uint8_t found = 0;
-    for (uint8_t addr = 1; addr < 128; addr++) {
-        if (HAL_I2C_IsDeviceReady(&hi2c1, (uint16_t)(addr << 1), 2, 10) == HAL_OK) {
-            printf("  -> [HAL_OK] Found I2C device at 0x%02X\r\n", addr);
-            found++;
-        }
-    }
-    if (found == 0) {
-        printf("  -> [WARN] No I2C ACK received (check wiring)\r\n");
-    }
-
-    // Перевірка читання JEDEC ID (0x9F) з флешки W25QXX по SPI1 (CS = PB6 / D10)
-    uint8_t cmd = 0x9F;
-    uint8_t id[3] = {0};
-    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_RESET); // CS Low
-    HAL_SPI_Transmit(&hspi1, &cmd, 1, 50);
-    if (HAL_SPI_Receive(&hspi1, id, 3, 50) == HAL_OK) {
-        printf("[INIT] SPI1 W25QXX JEDEC ID: 0x%02X 0x%02X 0x%02X [HAL_OK]\r\n", id[0], id[1], id[2]);
-    }
-    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, GPIO_PIN_SET);   // CS High
+static void print_line(void *ctx, const char *line)
+{
+  (void)ctx;
+  printf("%s\r\n", line);
 }
 /* USER CODE END 0 */
 
@@ -125,7 +108,13 @@ int main(void)
   setvbuf(stdout, NULL, _IONBF, 0);
   printf("\r\n========================================\r\n");
   printf("hello from STM32 Nucleo-F411RE!\r\n");
-  Hardware_BringUp_Check();
+  const selftest_env_t selftest_env = {
+    .i2c = platform_i2c(),
+    .flash_spi = platform_flash_spi(),
+    .delay = platform_delay(),
+    .print = print_line,
+  };
+  (void)selftest_run(&selftest_env);
   printf("========================================\r\n");
   /* USER CODE END 2 */
 
