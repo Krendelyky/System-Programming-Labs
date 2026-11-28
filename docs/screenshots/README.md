@@ -21,3 +21,4 @@
 | [`Screenshot_2026-11-28_19-34-13.png`](lab2/Screenshot_2026-11-28_19-34-13.png) | STM32CubeMX, Clock Configuration: MCO1 = HSI 16 МГц (XCLK камери) |
 | [`Screenshot_2026-11-28_19-34-43.png`](lab2/Screenshot_2026-11-28_19-34-43.png) | STM32CubeMX, Clock Configuration: SYSCLK 84 МГц, APB1 42 МГц, APB2 84 МГц |
 | [`Screenshot_2026-11-28_19-35-37.png`](lab2/Screenshot_2026-11-28_19-35-37.png) | STM32CubeMX, I2C1: Standard Mode, 100 кГц, 7-бітна адресація |
+| [`stand.svg`](lab2/stand.svg) | Схема підключення стенда: NUCLEO-F411RE, BB1, GY-89, W25Q32, OV7670, логічний аналізатор (46 дротів) |
