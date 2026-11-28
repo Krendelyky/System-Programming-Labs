@@ -1,10 +1,14 @@
 # Host tests for Devices/ and App/. No board, no ARM toolchain.
 #
 #   make            build and run every test_*.c
+#   make coverage   instrumented run, lcov report, line threshold
 
 FW     = $(abspath ../firmware)
 BUILD  ?= build
 CC     = gcc
+
+# Line coverage required for Devices/ + App/.
+COVERAGE_MIN ?= 90
 
 SANITIZE ?= -fsanitize=address,undefined -fno-sanitize-recover=all
 COVERAGE_FLAGS ?=
@@ -26,7 +30,7 @@ UNITY_OBJECT  = $(BUILD)/vendor/unity/unity.o
 TEST_BINARIES = $(patsubst %.c,$(BUILD)/%,$(TEST_SOURCES))
 OBJECTS       = $(FW_OBJECTS) $(FAKE_OBJECTS) $(UNITY_OBJECT) $(TEST_BINARIES:=.o)
 
-.PHONY: test clean
+.PHONY: test coverage clean
 .SECONDARY: $(OBJECTS)
 
 test: $(TEST_BINARIES)
@@ -46,6 +50,22 @@ $(BUILD)/%.o: %.c Makefile
 
 $(BUILD)/test_%: $(BUILD)/test_%.o $(FW_OBJECTS) $(FAKE_OBJECTS) $(UNITY_OBJECT)
 	$(CC) $^ $(LDFLAGS) -o $@
+
+COV = build/coverage
+
+coverage:
+	rm -rf $(COV)
+	$(MAKE) test BUILD=$(COV) SANITIZE= COVERAGE_FLAGS=--coverage
+	lcov --capture --directory $(COV)/fw --output-file $(COV)/all.info
+	lcov --extract $(COV)/all.info '$(FW)/Devices/*' '$(FW)/App/*' \
+	     --output-file $(COV)/coverage.info
+	genhtml $(COV)/coverage.info --output-directory $(COV)/html
+	lcov --list $(COV)/coverage.info
+	@lcov --summary $(COV)/coverage.info 2>&1 | awk -v min=$(COVERAGE_MIN) \
+	  '/lines\.*:/ { found = 1; pct = $$2; sub(/%/, "", pct); \
+	     printf "line coverage %s%% (required %s%%)\n", pct, min; \
+	     if (pct + 0 < min) bad = 1 } \
+	   END { exit (!found || bad) }'
 
 clean:
 	rm -rf build
