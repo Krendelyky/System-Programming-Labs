@@ -22,6 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
+#include "platform.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -62,12 +63,6 @@ static void MX_USART2_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-int _write(int fd, char *p, int n) {
-    (void)fd;
-    HAL_UART_Transmit(&huart2, (uint8_t*)p, (uint16_t)n, HAL_MAX_DELAY);
-    return n;
-}
-
 void Hardware_BringUp_Check(void) {
     printf("[INIT] Scanning I2C1 bus (PB8=SCL, PB9=SDA)...\r\n");
     uint8_t found = 0;
@@ -126,6 +121,7 @@ int main(void)
   MX_SPI1_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
+  platform_init();
   setvbuf(stdout, NULL, _IONBF, 0);
   printf("\r\n========================================\r\n");
   printf("hello from STM32 Nucleo-F411RE!\r\n");
