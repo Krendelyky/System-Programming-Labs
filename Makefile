@@ -12,18 +12,21 @@ DOCKER_USER := $(USER_ID):$(GROUP_ID)
 DOCKER_RUN = docker run --rm -v $(CURDIR):/workspace -w /workspace \
 	--user $(DOCKER_USER) $(IMAGE)
 
-.PHONY: all build check-deps clean flash probe monitor
+.PHONY: all build test check-deps clean flash probe monitor
 
 all: build
 
 build:
 	$(DOCKER_RUN) make -C firmware all WERROR=$(WERROR)
 
+test:
+	$(DOCKER_RUN) make -C tests test
+
 check-deps:
 	$(DOCKER_RUN) sh -c 'sh tools/test_check_deps.sh && sh tools/check_deps.sh firmware'
 
 clean:
-	$(DOCKER_RUN) make -C firmware clean
+	$(DOCKER_RUN) sh -c 'make -C firmware clean && make -C tests clean'
 
 probe:
 	st-info --probe
