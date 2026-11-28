@@ -28,8 +28,7 @@ $(wildcard App/*.c)
 
 # Vendor code: built with warnings silenced on purpose (we do not edit it).
 HAL_DIR = Drivers/STM32F4xx_HAL_Driver
-HAL_MODULES = cortex dma dma_ex exti flash flash_ex flash_ramfunc gpio i2c i2c_ex \
-              pwr pwr_ex rcc rcc_ex spi uart
+HAL_MODULES = cortex dma gpio i2c rcc rcc_ex spi uart
 
 VENDOR_SOURCES = \
 $(HAL_DIR)/Src/stm32f4xx_hal.c \
