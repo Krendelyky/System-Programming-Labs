@@ -1,2 +1,2 @@
 spi-1: FF EF 40 16
-spi-1: 9F 00 00 00
+spi-1: 9F FF FF FF
