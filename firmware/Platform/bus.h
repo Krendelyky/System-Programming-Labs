@@ -31,7 +31,10 @@ typedef enum {
     BUS_ERR_TIMEOUT,  /* transfer did not finish in time */
     BUS_ERR_BUSY,     /* bus or peripheral busy / arbitration lost */
     BUS_ERR_PARAM,    /* NULL pointer, zero length, bad address */
-    BUS_ERR_IO        /* any other peripheral error */
+    BUS_ERR_IO,       /* any other peripheral error */
+    /* Set by drivers (Devices/), never by the Platform bus implementation: */
+    BUS_ERR_ID,       /* chip answered, but the ID register holds an unexpected value */
+    BUS_ERR_DATA      /* transfer OK, but data is invalid (e.g. BMP180 calibration 0x0000/0xFFFF) */
 } bus_status_t;
 
 /* ------------------------------------------------------------------- I2C */
@@ -118,7 +121,8 @@ typedef struct gpio_line {
     void *ctx;
 } gpio_line_t;
 
-/** Human-readable name of a status, for self-test output. */
+/** Human-readable name of a status for self-test output:
+ *  "OK", "NACK", "TIMEOUT", "BUSY", "PARAM", "IO", "ID", "DATA". */
 const char *bus_status_str(bus_status_t st);
 
 #ifdef __cplusplus

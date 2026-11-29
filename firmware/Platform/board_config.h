@@ -42,6 +42,12 @@ extern UART_HandleTypeDef huart2;  /* PA2 TX / PA3 RX, AF7, ST-LINK VCP      */
 #define BOARD_CAM_DATA_PORT    GPIOC                /* D0..D7 = PC0..PC7    */
 #define BOARD_CAM_DATA_MASK    0x00FFu              /* byte = IDR & mask    */
 /* XCLK: MCO1 on PA8 (HSI 16 MHz), configured by CubeMX in SystemClock_Config(). */
+
+/* ---------------------------------------------------- debug marker (LA) */
+/* PB0 = Arduino A3 (CN8-4) / CN7-34. GPIO_Output, start Low, CubeMX label DBG_MARKER.
+ * Toggled around events to measure latency with the logic analyzer (e.g. event -> VSYNC). */
+#define BOARD_DBG_MARKER_PORT  DBG_MARKER_GPIO_Port
+#define BOARD_DBG_MARKER_PIN   DBG_MARKER_Pin
 /* I2C addresses are board knowledge too, but HAL-free: see BOARD_ADDR_* in board.h. */
 
 #endif /* PLATFORM_BOARD_CONFIG_H */

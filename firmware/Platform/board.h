@@ -41,7 +41,7 @@ const sys_clock_t *board_clock(void);
 const gpio_line_t *board_cam_reset(void);
 const gpio_line_t *board_cam_pwdn(void);
 
-/** Spare GPIO toggled by firmware to mark events on the logic analyzer (optional). */
+/** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 
 /** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1). */

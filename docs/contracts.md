@@ -28,7 +28,7 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 | `Devices/` | `Platform/bus.h`, libc | усе з HAL/CMSIS, `board.h`, `board_config.h`, `main.h`, інші драйвери |
 | `Platform/` | HAL, `main.h`, `bus.h`, `board_config.h` | `Devices/`, `App/` |
 | `Core/` | усе (тут лише ініціалізація і виклик `App`) | — |
-| `tests/` | `Devices/`, `App/`, `Platform/bus.h`, fake-реалізації | HAL, `board_config.h` |
+| `tests/` | `Devices/`, `App/`, `Platform/bus.h`, `Platform/board.h` (з fake-реалізацією `board_*()`), fake-реалізації шин | HAL, `board_config.h` |
 
 Правило перевіряється автоматично (`make check-deps`, також у CI): grep за `#include` у `App/` і `Devices/`.
 Будь-який збіг із забороненим заголовком ламає збірку.
@@ -36,13 +36,14 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 ## 2. Інтерфейс шини (`Platform/bus.h`)
 
 - Усі виклики блокувальні й повертають `bus_status_t`: `BUS_OK`, `BUS_ERR_NACK`, `BUS_ERR_TIMEOUT`, `BUS_ERR_BUSY`, `BUS_ERR_PARAM`, `BUS_ERR_IO`.
+- Ще два коди повертають лише драйвери (`Devices/`), реалізація шини в `Platform/` їх ніколи не видає: `BUS_ERR_ID` — чип відповів, але ID-регістр має неочікуване значення; `BUS_ERR_DATA` — обмін успішний, але дані некоректні (наприклад, калібрувальні коефіцієнти BMP180 `0x0000` або `0xFFFF`).
 - Адреси I²C 7-бітні (`0x1D`, `0x6B`, `0x77`, `0x21`); зсув на R/W робить реалізація.
 - `i2c_bus_t`: `write`, `read`, `write_read` (повторний START). Хелпери: `i2c_read_regs`, `i2c_write_reg`.
 - **SCCB (OV7670) не підтримує повторного START**: драйвер камери використовує `write()`, потім `read()`, і ніколи `write_read()`.
 - `spi_dev_t::transaction(segs, n)` тримає CS низьким на всі сегменти. `tx == NULL` → передаються `0xFF`, `rx == NULL` → прийняте відкидається.
   Команда WREN (`0x06`) — окрема транзакція, щоб mock-тест міг перевірити послідовність WREN → PROGRAM → READ STATUS.
 - `sys_clock_t`: `delay_ms`, `now_ms`. У тестах — fake-годинник без реального очікування.
-- `gpio_line_t`: `write(level)`, `read()` — RESET/PWDN камери, маркер для аналізатора.
+- `gpio_line_t`: `write(level)`, `read()` — RESET/PWDN камери, маркер для аналізатора (`board_debug_marker()`, PB0 = Arduino A3, `docs/pinout.md`).
 
 Відображення помилок HAL у реалізації `Platform/`:
 
@@ -72,7 +73,7 @@ int32_t bmp180_compensate_temp(const bmp180_calib_t *c, int32_t ut, int32_t *b5_
 
 - Драйвер не знає адреси «за замовчуванням»: адресу передає `App/` з `BOARD_ADDR_*` (`board.h`).
 - Очікувані ID — константи драйвера: LSM303D `0x49` (reg `0x0F`), L3GD20 `0xD4` (reg `0x0F`), BMP180 `0x55` (reg `0xD0`), OV7670 PID `0x76` / VER `0x73` (reg `0x0A`/`0x0B`), W25Q32 JEDEC `EF 40 16` (cmd `0x9F`).
-- Неочікуваний ID — помилка ініціалізації, а не попередження.
+- Неочікуваний ID — помилка ініціалізації (`BUS_ERR_ID`), а не попередження. Некоректна калібровка — `BUS_ERR_DATA`.
 
 ## 4. Формат самоперевірки (UART, 115200 8N1)
 
@@ -86,7 +87,7 @@ SELFTEST,<device>,<status>[,<key>=<value>]...
 - `<status>`: `OK` | `FAIL` | `SKIP`.
 - `<key>`: `[a-z0-9_]+`. Фізичні величини мають одиницю в імені ключа: `t_c=23.4`, `p_pa=100812`, `acc_mg=1003`, `gyro_dps=0.4`.
 - `<value>`: hex з префіксом `0x` або `0x`-без для JEDEC (`jedec=EF4016`), десяткові числа — з крапкою. Без пробілів і ком.
-- При `FAIL` додається `err=<bus_status>` (`err=NACK`, `err=TIMEOUT`, `err=ID`), де `ID` — неочікуваний ідентифікатор.
+- При `FAIL` додається `err=<bus_status_str()>`: `NACK`, `TIMEOUT`, `BUSY`, `PARAM`, `IO`, `ID`, `DATA`.
 - Завершальний рядок: `SELFTEST,summary,<OK|FAIL>,pass=<n>,fail=<m>`.
 
 Регулярний вираз для розбору: `^SELFTEST,([a-z0-9_]+),(OK|FAIL|SKIP)((,[a-z0-9_]+=[^,\s]+)*)$`
