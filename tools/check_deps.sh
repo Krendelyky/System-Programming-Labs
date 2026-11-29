@@ -1,8 +1,14 @@
 #!/bin/sh
-# Dependency rule check for the firmware layers:
-#   Devices/ may include only Devices/ and the C library;
-#   App/     may include only App/, Devices/ and the C library.
-# Neither may include stm32*, HAL, CMSIS, Core/ or Platform/ headers.
+# Dependency rule check for the firmware layers (docs/contracts.md, section 1):
+#
+#   Devices/<drv>/ may include: its own directory, Devices/common/,
+#                               Platform/bus.h, the C library.
+#   App/           may include: App/, Devices/, Platform/bus.h,
+#                               Platform/board.h, the C library.
+#   Platform/      must not include anything from Devices/ or App/.
+#
+# HAL, CMSIS, main.h, board_config.h and bus_hal.h are forbidden in App/ and
+# Devices/; board.h is forbidden in Devices/.
 #
 # Usage: check_deps.sh [firmware-dir]
 set -u
@@ -16,62 +22,92 @@ fail() {
     status=1
 }
 
-for layer in App Devices; do
+for layer in App Devices Platform; do
     [ -d "$root/$layer" ] || { echo "check-deps: no directory $root/$layer" >&2; exit 2; }
 done
 
-files=$(find "$root/App" "$root/Devices" -type f \( -name '*.c' -o -name '*.h' \) | sort)
-[ -n "$files" ] || { echo "check-deps: no sources under $root" >&2; exit 2; }
+sources() {
+    find "$@" -type f \( -name '*.c' -o -name '*.h' \) | sort
+}
+
+# Prints "<line>:<header>" for each #include of a file; "<line>:" for computed ones.
+includes() {
+    grep -nE '^[[:space:]]*#[[:space:]]*include' "$1" | tr -d '\r' |
+        sed -E 's/^([0-9]+):[[:space:]]*#[[:space:]]*include[[:space:]]*([<"]([^>"]+)[>"])?.*/\1:\3/'
+}
 
 # 1. Textual check. Also catches includes hidden behind #if.
-forbidden='(^|/)stm32|(^|[/_])hal([_./]|conf)|(^|/)(cmsis|core_cm|main\.h|board\.h|platform\.h)|(^|/)(core|platform|drivers)/|\.\./'
-for file in $files; do
-    hits=$(grep -nE '^[[:space:]]*#[[:space:]]*include' "$file" | tr -d '\r')
-    [ -n "$hits" ] || continue
-    while IFS= read -r line; do
-        header=$(printf '%s\n' "$line" |
-            sed -nE 's/^[0-9]+:[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]([^>"]+)[>"].*/\1/p')
+hal='(^|/)stm32|(^|[/_])hal([_./]|conf)|(^|/)(cmsis|core_cm|main\.h|board_config\.h|bus_hal\.h)|(^|/)(core|platform|drivers)/|\.\./'
+
+text_check() {
+    file=$1
+    forbidden=$2
+    includes "$file" | while IFS= read -r entry; do
+        line=${entry%%:*}
+        header=${entry#*:}
         if [ -z "$header" ]; then
-            fail "$file:${line%%:*}: computed #include is not allowed in this layer"
+            echo "$file:$line: computed #include is not allowed in this layer"
         elif printf '%s\n' "$header" | grep -qiE "$forbidden"; then
-            fail "$file:${line%%:*}: forbidden include \"$header\""
+            echo "$file:$line: forbidden include \"$header\""
         fi
-    done <<LINES
-$hits
-LINES
+    done
+}
+
+report() {
+    [ -z "$1" ] && return
+    printf '%s\n' "$1" | sed 's/^/check-deps: /' >&2
+    status=1
+}
+
+for file in $(sources "$root/App"); do
+    report "$(text_check "$file" "$hal")"
+done
+for file in $(sources "$root/Devices"); do
+    report "$(text_check "$file" "$hal|(^|/)board\.h$")"
 done
 
-# 2. Compiler check. Follows transitive includes: with only the allowed include
-# paths, every project header a file reaches must lie in an allowed layer.
+# Platform/ must not reach up: no header that lives in Devices/ or App/.
+upper=$(sources "$root/Devices" "$root/App" | sed 's|.*/||' | grep '\.h$' | sort -u |
+    sed 's/\./\\./g' | tr '\n' '|' | sed 's/|$//')
+if [ -n "$upper" ]; then
+    for file in $(sources "$root/Platform"); do
+        report "$(text_check "$file" "(^|/)($upper)$|(^|/)(app|devices)/")"
+    done
+fi
+
+# 2. Compiler check. Follows transitive includes: with the include paths a
+# layer could use, every header a file reaches must be one it may depend on.
 include_flags() {
-    for dir in "$@"; do
-        find "$dir" -type d | sed 's/^/-I/'
-    done
+    find "$root/App" "$root/Devices" "$root/Platform" -type d | sed 's/^/-I/'
 }
+flags=$(include_flags)
 
-check_layer() {
-    layer=$1
+# check_file FILE ALLOWED... ; ALLOWED entries are directories or single files.
+check_file() {
+    file=$1
     shift
-    flags=$(include_flags "$@")
-    for file in $(find "$root/$layer" -type f \( -name '*.c' -o -name '*.h' \) | sort); do
-        # shellcheck disable=SC2086
-        if ! deps=$($cc -MM -x c $flags "$file" 2>&1); then
-            fail "$file: unresolved include"
-            printf '%s\n' "$deps" >&2
-            continue
-        fi
-        for dep in $(printf '%s\n' "$deps" | sed -e 's/^[^:]*://' -e 's/\\$//'); do
-            allowed=0
-            for dir in "$@"; do
-                case $dep in "$dir"/*) allowed=1 ;; esac
-            done
-            [ "$allowed" -eq 1 ] || fail "$file: $layer/ must not depend on $dep"
+    # shellcheck disable=SC2086
+    if ! deps=$($cc -MM -x c $flags "$file" 2>&1); then
+        fail "$file: include does not compile without HAL"
+        printf '%s\n' "$deps" >&2
+        return
+    fi
+    for dep in $(printf '%s\n' "$deps" | sed -e 's/^[^:]*://' -e 's/\\$//'); do
+        allowed=0
+        for ok in "$@"; do
+            case $dep in "$ok" | "$ok"/*) allowed=1 ;; esac
         done
+        [ "$allowed" -eq 1 ] || fail "$file: must not depend on $dep"
     done
 }
 
-check_layer Devices "$root/Devices"
-check_layer App "$root/App" "$root/Devices"
+for file in $(sources "$root/Devices"); do
+    own=$(dirname "$file")
+    check_file "$file" "$own" "$root/Devices/common" "$root/Platform/bus.h"
+done
+for file in $(sources "$root/App"); do
+    check_file "$file" "$root/App" "$root/Devices" "$root/Platform/bus.h" "$root/Platform/board.h"
+done
 
-[ "$status" -eq 0 ] && echo "check-deps: OK (App/ and Devices/ are free of HAL)"
+[ "$status" -eq 0 ] && echo "check-deps: OK (layer rules of docs/contracts.md hold)"
 exit "$status"

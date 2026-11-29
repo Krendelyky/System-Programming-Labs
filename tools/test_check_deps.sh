@@ -7,12 +7,20 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 status=0
 
+# Smallest tree that follows every rule.
 reset_tree() {
     rm -rf "$tmp/fw"
-    mkdir -p "$tmp/fw/App" "$tmp/fw/Devices/bus" "$tmp/fw/Platform"
-    echo '#include <stdint.h>' >"$tmp/fw/Devices/bus/bus.h"
-    echo '#include "bus.h"' >"$tmp/fw/App/app.c"
-    echo '#include <stdint.h>' >"$tmp/fw/Platform/board.h"
+    mkdir -p "$tmp/fw/App" "$tmp/fw/Devices/drv" "$tmp/fw/Devices/other" \
+        "$tmp/fw/Devices/common" "$tmp/fw/Platform"
+    echo '#include <stdint.h>' >"$tmp/fw/Platform/bus.h"
+    echo '#include "bus.h"' >"$tmp/fw/Platform/board.h"
+    echo '#include "main.h"' >"$tmp/fw/Platform/board_config.h"
+    printf '#include "board.h"\n#include "board_config.h"\n' >"$tmp/fw/Platform/board.c"
+    echo '#include <stdint.h>' >"$tmp/fw/Devices/common/util.h"
+    printf '#include "bus.h"\n#include "util.h"\n' >"$tmp/fw/Devices/drv/drv.h"
+    echo '#include "drv.h"' >"$tmp/fw/Devices/drv/drv.c"
+    echo '#include "bus.h"' >"$tmp/fw/Devices/other/other.h"
+    printf '#include "board.h"\n#include "drv.h"\n#include "other.h"\n' >"$tmp/fw/App/app.c"
 }
 
 expect() {
@@ -31,8 +39,8 @@ reset_tree
 expect pass "clean tree"
 
 for header in '"stm32f4xx_hal.h"' '<stm32f4xx.h>' '"stm32f4xx_hal_i2c.h"' '"main.h"' \
-    '"core_cm4.h"' '"board.h"' '"../Platform/board.h"'; do
-    for target in App/app.c Devices/bus/bus.h; do
+    '"core_cm4.h"' '"board_config.h"' '"bus_hal.h"' '"../Platform/board.h"'; do
+    for target in App/app.c Devices/drv/drv.h; do
         reset_tree
         echo "#include $header" >>"$tmp/fw/$target"
         expect fail "$target includes $header"
@@ -40,13 +48,29 @@ for header in '"stm32f4xx_hal.h"' '<stm32f4xx.h>' '"stm32f4xx_hal_i2c.h"' '"main
 done
 
 reset_tree
+echo '#include "board.h"' >>"$tmp/fw/Devices/drv/drv.c"
+expect fail "Devices includes board.h"
+
+reset_tree
+echo '#include "other.h"' >>"$tmp/fw/Devices/drv/drv.c"
+expect fail "driver includes another driver"
+
+reset_tree
 printf '#if 0\n#include "stm32f4xx_hal.h"\n#endif\n' >>"$tmp/fw/App/app.c"
 expect fail "include inside #if 0"
 
 reset_tree
-echo '#include "app.h"' >>"$tmp/fw/Devices/bus/bus.h"
+echo '#include HEADER' >>"$tmp/fw/App/app.c"
+expect fail "computed include"
+
+reset_tree
+echo '#include "app.h"' >>"$tmp/fw/Devices/drv/drv.h"
 echo '#include <stdint.h>' >"$tmp/fw/App/app.h"
 expect fail "Devices includes App"
+
+reset_tree
+echo '#include "drv.h"' >>"$tmp/fw/Platform/board.c"
+expect fail "Platform includes Devices"
 
 [ "$status" -eq 0 ] && echo "check-deps self-test: OK"
 exit "$status"
