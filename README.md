@@ -5,6 +5,8 @@
 **Платформа:** STM32F411RET6 / NUCLEO-F411RE  
 **Група:** ІО-34
 
+**Проєкт:** Incident Recorder (Cargo + Site) — **[PRD](docs/PRD.md)**
+
 ## Лабораторна робота №1 — налаштування середовища та bring-up STM32
 
 Результат роботи — технічна основа для наступних лабораторних: збірка прошивки в Docker, проєкт STM32CubeMX, тестова прошивка з виводом у UART, скануванням I²C1 і зчитуванням JEDEC ID SPI-флешу.
@@ -18,7 +20,7 @@
 | `Docker/Dockerfile` | Образ `ubuntu:22.04` з `gcc-arm-none-eabi`, newlib і srecord |
 | `Makefile` | Кореневий Makefile: збірка в контейнері, прошивання, UART-монітор |
 | `firmware/` | Проєкт, згенерований STM32CubeMX (`firmware.ioc`, `Core/`, `Drivers/`, `firmware/Makefile`, лінкер-скрипт) |
-| `docs/` | Звіт і скриншоти |
+| `docs/` | PRD проєкту, звіт і скриншоти |
 | `docx-result/` | Звіт у форматі DOCX |
 
 ## Збірка та прошивання
