@@ -11,6 +11,10 @@ fake_gpio_t fake_board_cam_reset, fake_board_cam_pwdn, fake_board_marker;
 char fake_board_console[FAKE_BOARD_CONSOLE];
 size_t fake_board_console_len;
 unsigned fake_board_init_calls;
+uint16_t fake_board_spi_div;
+
+static char typed[256];
+static size_t typed_len, typed_pos;
 
 static void gpio_write(void *ctx, int level)
 {
@@ -47,6 +51,35 @@ void fake_board_reset(void)
     fake_board_console[0] = '\0';
     fake_board_console_len = 0;
     fake_board_init_calls = 0;
+    fake_board_spi_div = 4;
+    typed_len = 0;
+    typed_pos = 0;
+}
+
+void fake_board_type(const char *text)
+{
+    size_t n = strlen(text);
+    TEST_ASSERT_TRUE_MESSAGE(typed_len + n <= sizeof typed, "typed input too long");
+    memcpy(&typed[typed_len], text, n);
+    typed_len += n;
+}
+
+int board_console_getc(uint32_t timeout_ms)
+{
+    if (typed_pos < typed_len) {
+        return (unsigned char)typed[typed_pos++];
+    }
+    fake_board_clock.now_ms += timeout_ms; /* nothing arrived: the wait elapsed */
+    return -1;
+}
+
+bus_status_t board_spi_flash_set_clock_div(uint16_t div)
+{
+    if (div < 2U || div > 256U || (div & (div - 1U)) != 0U) {
+        return BUS_ERR_PARAM;
+    }
+    fake_board_spi_div = div;
+    return BUS_OK;
 }
 
 void board_init(void)

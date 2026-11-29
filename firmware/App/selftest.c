@@ -191,62 +191,85 @@ unsigned selftest_scan_i2c(const selftest_env_t *env)
     return found;
 }
 
-unsigned selftest_run(const selftest_env_t *env)
+/* Phase 1 for the groups in which; ok[] gets the result per GY-89 sensor. */
+static void identify(run_t *run, unsigned which, bool ok[3])
 {
-    run_t run = { .env = env, .pass = 0, .fail = 0 };
-
-    /* Phase 1: identification only (same order as the bring-up firmware). */
+    const selftest_env_t *env = run->env;
     lsm303d_t acc = { .bus = env->i2c, .addr = BOARD_ADDR_LSM303D };
     l3gd20_t gyro = { .bus = env->i2c, .addr = BOARD_ADDR_L3GD20 };
     bmp180_t baro = { .bus = env->i2c, .addr = BOARD_ADDR_BMP180 };
     ov7670_t cam = { .bus = env->i2c, .addr = BOARD_ADDR_OV7670 };
     w25q_t flash = { .spi = env->flash, .clk = env->clk };
     uint8_t id;
+    bus_status_t st;
 
-    id = 0;
-    bus_status_t st = lsm303d_read_id(&acc, &id);
-    st = check_id(st, id, LSM303D_WHO_AM_I);
-    report_id(&run, "lsm303d", st, id, LSM303D_WHO_AM_I);
-    const bool acc_ok = st == BUS_OK;
+    if ((which & SELFTEST_ID_GY89) != 0U) {
+        id = 0;
+        st = lsm303d_read_id(&acc, &id);
+        st = check_id(st, id, LSM303D_WHO_AM_I);
+        report_id(run, "lsm303d", st, id, LSM303D_WHO_AM_I);
+        ok[0] = st == BUS_OK;
 
-    id = 0;
-    st = l3gd20_read_id(&gyro, &id);
-    st = check_id(st, id, L3GD20_WHO_AM_I);
-    report_id(&run, "l3gd20", st, id, L3GD20_WHO_AM_I);
-    const bool gyro_ok = st == BUS_OK;
+        id = 0;
+        st = l3gd20_read_id(&gyro, &id);
+        st = check_id(st, id, L3GD20_WHO_AM_I);
+        report_id(run, "l3gd20", st, id, L3GD20_WHO_AM_I);
+        ok[1] = st == BUS_OK;
 
-    id = 0;
-    st = bmp180_read_id(&baro, &id);
-    st = check_id(st, id, BMP180_CHIP_ID);
-    report_id(&run, "bmp180", st, id, BMP180_CHIP_ID);
-    const bool baro_ok = st == BUS_OK;
-
-    /* PID and VER are separate SCCB reads, each reported on its own. */
-    id = 0;
-    st = ov7670_read_reg(&cam, OV7670_REG_PID, &id);
-    report_id(&run, "ov7670_pid", st, id, OV7670_PID);
-    id = 0;
-    st = ov7670_read_reg(&cam, OV7670_REG_VER, &id);
-    report_id(&run, "ov7670_ver", st, id, OV7670_VER);
-
-    /* Identification only: erasing on every boot would wear the flash. */
-    w25q_id_t jedec = { 0 };
-    st = w25q_read_id(&flash, &jedec);
-    if (st == BUS_OK && (jedec.manufacturer != W25Q32_JEDEC_MANUFACTURER ||
-                         jedec.memory_type != W25Q32_JEDEC_TYPE ||
-                         jedec.capacity != W25Q32_JEDEC_CAPACITY)) {
-        st = BUS_ERR_ID;
+        id = 0;
+        st = bmp180_read_id(&baro, &id);
+        st = check_id(st, id, BMP180_CHIP_ID);
+        report_id(run, "bmp180", st, id, BMP180_CHIP_ID);
+        ok[2] = st == BUS_OK;
     }
-    char details[40];
-    (void)snprintf(details, sizeof details, ",jedec=%02X%02X%02X,exp=%02X%02X%02X",
-                   jedec.manufacturer, jedec.memory_type, jedec.capacity,
-                   W25Q32_JEDEC_MANUFACTURER, W25Q32_JEDEC_TYPE, W25Q32_JEDEC_CAPACITY);
-    report(&run, "w25q32", st, details);
+
+    if ((which & SELFTEST_ID_CAMERA) != 0U) {
+        /* PID and VER are separate SCCB reads, each reported on its own. */
+        id = 0;
+        st = ov7670_read_reg(&cam, OV7670_REG_PID, &id);
+        report_id(run, "ov7670_pid", st, id, OV7670_PID);
+        id = 0;
+        st = ov7670_read_reg(&cam, OV7670_REG_VER, &id);
+        report_id(run, "ov7670_ver", st, id, OV7670_VER);
+    }
+
+    if ((which & SELFTEST_ID_FLASH) != 0U) {
+        /* Identification only: erasing on every boot would wear the flash. */
+        w25q_id_t jedec = { 0 };
+        st = w25q_read_id(&flash, &jedec);
+        if (st == BUS_OK && (jedec.manufacturer != W25Q32_JEDEC_MANUFACTURER ||
+                             jedec.memory_type != W25Q32_JEDEC_TYPE ||
+                             jedec.capacity != W25Q32_JEDEC_CAPACITY)) {
+            st = BUS_ERR_ID;
+        }
+        char details[40];
+        (void)snprintf(details, sizeof details, ",jedec=%02X%02X%02X,exp=%02X%02X%02X",
+                       jedec.manufacturer, jedec.memory_type, jedec.capacity,
+                       W25Q32_JEDEC_MANUFACTURER, W25Q32_JEDEC_TYPE, W25Q32_JEDEC_CAPACITY);
+        report(run, "w25q32", st, details);
+    }
+}
+
+unsigned selftest_ids(const selftest_env_t *env, unsigned which)
+{
+    run_t run = { .env = env, .pass = 0, .fail = 0 };
+    bool ok[3] = { false, false, false };
+    identify(&run, which, ok);
+    return run.fail;
+}
+
+unsigned selftest_run(const selftest_env_t *env)
+{
+    run_t run = { .env = env, .pass = 0, .fail = 0 };
+    bool ok[3] = { false, false, false };
+
+    /* Phase 1: identification only (same order as the bring-up firmware). */
+    identify(&run, SELFTEST_ID_ALL, ok);
 
     /* Phase 2: data of every identified sensor. */
-    check_lsm303d(&run, acc_ok);
-    check_l3gd20(&run, gyro_ok);
-    check_bmp180(&run, baro_ok);
+    check_lsm303d(&run, ok[0]);
+    check_l3gd20(&run, ok[1]);
+    check_bmp180(&run, ok[2]);
 
     print(env, "SELFTEST,summary,%s,pass=%u,fail=%u", run.fail == 0U ? "OK" : "FAIL", run.pass,
           run.fail);

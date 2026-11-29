@@ -23,8 +23,6 @@ static void test_start_prints_banner_selftest_and_summary(void)
     TEST_ASSERT_NOT_NULL(strstr(out, "[INIT] Scanning I2C sensor bus...\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "SELFTEST,lsm303d,FAIL,id=0x00,exp=0x49,err=NACK\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out, "SELFTEST,summary,FAIL,pass=0,fail=6\r\n"));
-    const char *tail = "========================================\r\n";
-    TEST_ASSERT_EQUAL_STRING(tail, out + fake_board_console_len - strlen(tail));
 }
 
 /* The camera is reset before the first SCCB access. */
@@ -41,12 +39,23 @@ static void test_start_resets_camera_first(void)
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "SELFTEST,bmp180,OK"));
 }
 
-static void test_tick_waits_one_second_and_prints_uptime(void)
+static void test_start_ends_with_console_prompt(void)
 {
-    app_tick();
-    app_tick();
-    TEST_ASSERT_EQUAL_UINT32(2000, fake_board_clock.now_ms);
-    TEST_ASSERT_EQUAL_STRING("tick 1\r\ntick 2\r\n", fake_board_console);
+    app_start();
+    const char *tail = "========================================\r\n"
+                       "\r\nconsole ready, type help\r\n> ";
+    TEST_ASSERT_EQUAL_STRING(tail, fake_board_console + fake_board_console_len - strlen(tail));
+}
+
+/* The main loop serves the console: one typed line runs one command. */
+static void test_tick_serves_the_console(void)
+{
+    fake_board_type("uart\r");
+    for (int i = 0; i < 6; i++) {
+        app_tick();
+    }
+    TEST_ASSERT_EQUAL_STRING("uart\r\nCAP,uart,OK,text=UART 0123456789 ABCDEF\r\n> ",
+                             fake_board_console);
 }
 
 int main(void)
@@ -54,6 +63,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_start_prints_banner_selftest_and_summary);
     RUN_TEST(test_start_resets_camera_first);
-    RUN_TEST(test_tick_waits_one_second_and_prints_uptime);
+    RUN_TEST(test_start_ends_with_console_prompt);
+    RUN_TEST(test_tick_serves_the_console);
     return UNITY_END();
 }

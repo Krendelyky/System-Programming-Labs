@@ -1,0 +1,254 @@
+#include "cli.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "board.h"
+#include "bmp180.h"
+#include "ov7670.h"
+#include "selftest.h"
+#include "w25q.h"
+
+#define POLL_TIMEOUT_MS 10U
+#define LINE_MAX        32U
+
+/* Last 4 KiB sector of the W25Q32: the only place the console ever erases. */
+#define FLASH_TEST_ADDR  0x3FF000UL
+#define FLASH_TEST_LEN   16U
+#define FLASH_TEST_FIRST 0xA0U
+
+#define BMP180_REG_CALIB 0xAAU
+#define BMP180_CALIB_LEN 22U
+
+/* No device answers here (docs/pinout.md): used to show a NACK on purpose. */
+#define BAD_I2C_ADDR 0x50U
+
+/* SPI2 dividers (APB1 42 MHz): 4 -> 10.5 MHz, 32 -> 1.3125 MHz for the analyzer. */
+#define SPI_DIV_FAST 4U
+#define SPI_DIV_SLOW 32U
+
+static char line_buf[LINE_MAX];
+static unsigned line_len;
+
+static void out_raw(const char *s)
+{
+    board_console_write(s, strlen(s));
+}
+
+__attribute__((format(printf, 1, 2)))
+static void out(const char *fmt, ...)
+{
+    char buf[160];
+    va_list args;
+    va_start(args, fmt);
+    (void)vsnprintf(buf, sizeof buf, fmt, args);
+    va_end(args);
+    out_raw(buf);
+    out_raw("\r\n");
+}
+
+static void print_line(void *ctx, const char *line)
+{
+    (void)ctx;
+    out("%s", line);
+}
+
+static selftest_env_t env(void)
+{
+    return (selftest_env_t){
+        .i2c = board_i2c_sensors(),
+        .flash = board_spi_flash(),
+        .clk = board_clock(),
+        .print = print_line,
+        .print_ctx = NULL,
+    };
+}
+
+/* "A0A1..." for CAP lines. buf must hold 2 * n + 1 bytes. */
+static void hex(char *buf, const uint8_t *data, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        (void)snprintf(&buf[2 * i], 3, "%02X", data[i]);
+    }
+    buf[2 * n] = '\0';
+}
+
+static const char *cap_status(bus_status_t st)
+{
+    return st == BUS_OK ? "OK" : "FAIL";
+}
+
+/* ---------------------------------------------------------------- commands */
+static void cmd_help(void)
+{
+    out("commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,");
+    out("          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, uart");
+}
+
+/* IDs of the GY-89 sensors, then a multi-byte read: the 22 BMP180 calibration bytes. */
+static void cmd_i2c(void)
+{
+    const selftest_env_t e = env();
+    (void)selftest_ids(&e, SELFTEST_ID_GY89);
+
+    uint8_t cal[BMP180_CALIB_LEN] = { 0 };
+    bus_status_t st = i2c_read_regs(e.i2c, BOARD_ADDR_BMP180, BMP180_REG_CALIB, cal, sizeof cal);
+    char data[2 * BMP180_CALIB_LEN + 1];
+    hex(data, cal, sizeof cal);
+    out("CAP,bmp180_calib,%s,data=%s", cap_status(st), data);
+}
+
+static void cmd_sccb(void)
+{
+    const selftest_env_t e = env();
+    (void)selftest_ids(&e, SELFTEST_ID_CAMERA);
+}
+
+static void cmd_spi_id(void)
+{
+    w25q_t flash = { .spi = board_spi_flash(), .clk = board_clock() };
+    w25q_id_t id = { 0 };
+    bus_status_t st = w25q_read_id(&flash, &id);
+    if (st == BUS_OK &&
+        (id.manufacturer != W25Q32_JEDEC_MANUFACTURER || id.memory_type != W25Q32_JEDEC_TYPE ||
+         id.capacity != W25Q32_JEDEC_CAPACITY)) {
+        st = BUS_ERR_ID;
+    }
+    out("CAP,w25q32_jedec,%s,jedec=%02X%02X%02X", cap_status(st), id.manufacturer,
+        id.memory_type, id.capacity);
+}
+
+/* WREN -> sector erase -> WREN -> page program 16 bytes -> read back and compare. */
+static void cmd_spi_write(void)
+{
+    w25q_t flash = { .spi = board_spi_flash(), .clk = board_clock() };
+    uint8_t pattern[FLASH_TEST_LEN], back[FLASH_TEST_LEN] = { 0 };
+    for (unsigned i = 0; i < FLASH_TEST_LEN; i++) {
+        pattern[i] = (uint8_t)(FLASH_TEST_FIRST + i);
+    }
+
+    bus_status_t st = w25q_sector_erase(&flash, FLASH_TEST_ADDR);
+    if (st == BUS_OK) {
+        st = w25q_page_program(&flash, FLASH_TEST_ADDR, pattern, sizeof pattern);
+    }
+    if (st == BUS_OK) {
+        st = w25q_read(&flash, FLASH_TEST_ADDR, back, sizeof back);
+    }
+    if (st == BUS_OK && memcmp(back, pattern, sizeof back) != 0) {
+        st = BUS_ERR_DATA;
+    }
+
+    char data[2 * FLASH_TEST_LEN + 1];
+    hex(data, back, sizeof back);
+    if (st == BUS_OK) {
+        out("CAP,w25q32_write,OK,addr=0x%06lX,read=%s", (unsigned long)FLASH_TEST_ADDR, data);
+    } else {
+        out("CAP,w25q32_write,FAIL,addr=0x%06lX,read=%s,err=%s", (unsigned long)FLASH_TEST_ADDR,
+            data, bus_status_str(st));
+    }
+}
+
+/* Deliberate anomaly: an address with no device on the bus -> NACK. */
+static void cmd_bad_addr(void)
+{
+    const i2c_bus_t *bus = board_i2c_sensors();
+    const uint8_t dummy = 0x00;
+    bus_status_t st = bus->write(bus->ctx, BAD_I2C_ADDR, &dummy, 1);
+    out("CAP,i2c_bad_addr,%s,addr=0x%02X,err=%s", st == BUS_OK ? "UNEXPECTED_ACK" : "NACK",
+        BAD_I2C_ADDR, bus_status_str(st));
+}
+
+static void cmd_spi_speed(uint16_t div)
+{
+    bus_status_t st = board_spi_flash_set_clock_div(div);
+    out("CAP,spi2_speed,%s,prescaler=%u", cap_status(st), (unsigned)div);
+}
+
+/* OV7670 CLKRC: internal clock = XCLK / (n + 1); slows PCLK for the analyzer. */
+static void cmd_cam_clk(const char *arg)
+{
+    char *end = NULL;
+    unsigned long n = strtoul(arg, &end, 0);
+    if (end == arg || *end != '\0' || n > 0x3FUL) {
+        out("CAP,ov7670_clkrc,FAIL,err=%s", bus_status_str(BUS_ERR_PARAM));
+        return;
+    }
+    ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
+    uint8_t v = 0;
+    bus_status_t st = ov7670_write_reg(&cam, OV7670_REG_CLKRC, (uint8_t)n);
+    if (st == BUS_OK) {
+        st = ov7670_read_reg(&cam, OV7670_REG_CLKRC, &v);
+    }
+    if (st == BUS_OK && v != (uint8_t)n) {
+        st = BUS_ERR_DATA;
+    }
+    out("CAP,ov7670_clkrc,%s,clkrc=0x%02X", cap_status(st), v);
+}
+
+/* ------------------------------------------------------------------ public */
+void cli_exec(const char *s)
+{
+    const gpio_line_t *marker = board_debug_marker();
+    marker->write(marker->ctx, 1);
+
+    if (strcmp(s, "help") == 0) {
+        cmd_help();
+    } else if (strcmp(s, "selftest") == 0) {
+        const selftest_env_t e = env();
+        (void)selftest_run(&e);
+    } else if (strcmp(s, "i2c") == 0) {
+        cmd_i2c();
+    } else if (strcmp(s, "sccb") == 0) {
+        cmd_sccb();
+    } else if (strcmp(s, "spi_id") == 0) {
+        cmd_spi_id();
+    } else if (strcmp(s, "spi_write") == 0) {
+        cmd_spi_write();
+    } else if (strcmp(s, "bad_addr") == 0) {
+        cmd_bad_addr();
+    } else if (strcmp(s, "spi_slow") == 0) {
+        cmd_spi_speed(SPI_DIV_SLOW);
+    } else if (strcmp(s, "spi_fast") == 0) {
+        cmd_spi_speed(SPI_DIV_FAST);
+    } else if (strncmp(s, "cam_clk ", 8) == 0) {
+        cmd_cam_clk(s + 8);
+    } else if (strcmp(s, "uart") == 0) {
+        out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
+    } else if (s[0] != '\0') {
+        out("unknown command: %s (try help)", s);
+    }
+
+    marker->write(marker->ctx, 0);
+}
+
+void cli_start(void)
+{
+    line_len = 0;
+    out_raw("\r\n");
+    out("console ready, type help");
+    out_raw("> ");
+}
+
+void cli_poll(void)
+{
+    int c = board_console_getc(POLL_TIMEOUT_MS);
+    if (c < 0) {
+        return;
+    }
+    if (c == '\r' || c == '\n') {
+        if (line_len == 0U && c == '\n') {
+            return; /* second half of CR LF */
+        }
+        line_buf[line_len] = '\0';
+        out("%s", line_buf); /* echo the whole line: per-char echo loses RX bytes at 115200 */
+        cli_exec(line_buf);
+        line_len = 0;
+        out_raw("> ");
+    } else if ((c == 8 || c == 127) && line_len > 0U) {
+        line_len--;
+    } else if (c >= 32 && c < 127 && line_len < LINE_MAX - 1U) {
+        line_buf[line_len++] = (char)c;
+    }
+}

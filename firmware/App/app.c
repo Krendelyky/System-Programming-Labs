@@ -1,13 +1,11 @@
 #include "app.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include "board.h"
+#include "cli.h"
 #include "ov7670.h"
 #include "selftest.h"
-
-#define TICK_PERIOD_MS 1000U
 
 static void console_line(void *ctx, const char *line)
 {
@@ -34,16 +32,12 @@ void app_start(void)
     (void)selftest_scan_i2c(&env);
     (void)selftest_run(&env);
     console_line(NULL, "========================================");
+    cli_start();
 }
 
 void app_tick(void)
 {
-    const sys_clock_t *clk = board_clock();
-    clk->delay_ms(clk->ctx, TICK_PERIOD_MS);
-
-    char line[32];
-    (void)snprintf(line, sizeof line, "tick %lu", (unsigned long)(clk->now_ms(clk->ctx) / 1000U));
-    console_line(NULL, line);
+    cli_poll();
 }
 
 /* Never returns, so the host tests cannot call it: excluded from coverage. */

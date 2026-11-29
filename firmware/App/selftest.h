@@ -25,6 +25,16 @@ typedef struct {
 /* Lists every 7-bit address that acknowledges a one-byte read. Returns the count. */
 unsigned selftest_scan_i2c(const selftest_env_t *env);
 
+/* Identification groups for selftest_ids(). */
+#define SELFTEST_ID_GY89   0x1U /* lsm303d, l3gd20, bmp180 */
+#define SELFTEST_ID_CAMERA 0x2U /* ov7670_pid, ov7670_ver */
+#define SELFTEST_ID_FLASH  0x4U /* w25q32 */
+#define SELFTEST_ID_ALL    0x7U
+
+/* Phase 1 only, for the groups in which (no summary line). Returns the failures.
+ * The console commands i2c and sccb use it to repeat the ID reads on demand. */
+unsigned selftest_ids(const selftest_env_t *env, unsigned which);
+
 /* Prints one line per check and the summary. Returns the number of failed checks. */
 unsigned selftest_run(const selftest_env_t *env);
 
