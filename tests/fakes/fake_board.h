@@ -1,0 +1,40 @@
+/*
+ * Host implementation of Platform/board.h (allowed for tests/ by
+ * docs/contracts.md): every getter returns a fake, the console goes to a buffer.
+ * Lets App/ code that asks the board for its buses run unchanged on the host.
+ */
+#ifndef FAKE_BOARD_H
+#define FAKE_BOARD_H
+
+#include "board.h"
+#include "fake_clock.h"
+#include "fake_i2c.h"
+#include "fake_spi.h"
+
+#define FAKE_BOARD_CONSOLE 4096
+#define FAKE_GPIO_LOG      16
+
+typedef struct {
+    gpio_line_t line;
+    int level;
+    size_t writes;
+    int log[FAKE_GPIO_LOG];      /* levels in write order */
+    uint32_t log_ms[FAKE_GPIO_LOG]; /* fake time of each write */
+    const fake_clock_t *clock;
+} fake_gpio_t;
+
+extern fake_i2c_t fake_board_i2c;
+extern fake_spi_t fake_board_spi;
+extern fake_clock_t fake_board_clock;
+extern fake_gpio_t fake_board_cam_reset, fake_board_cam_pwdn, fake_board_marker;
+extern char fake_board_console[FAKE_BOARD_CONSOLE];
+extern size_t fake_board_console_len;
+extern unsigned fake_board_init_calls;
+
+/* Fresh fakes, empty console. Call from setUp(). */
+void fake_board_reset(void);
+
+/* GPIO fake usable on its own; clock (may be NULL) timestamps the writes. */
+void fake_gpio_init(fake_gpio_t *fake, int level, const fake_clock_t *clock);
+
+#endif /* FAKE_BOARD_H */

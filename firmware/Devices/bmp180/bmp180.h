@@ -4,8 +4,8 @@
 
 #include "bus.h"
 
-#define BMP180_I2C_ADDR 0x77U
-#define BMP180_CHIP_ID  0x55U
+#define BMP180_REG_ID  0xD0U
+#define BMP180_CHIP_ID 0x55U
 
 /* Oversampling setting. */
 typedef enum {
@@ -22,10 +22,11 @@ typedef struct {
 } bmp180_calib_t;
 
 typedef struct {
-    const i2c_bus_t *i2c;
-    const delay_if_t *delay;
-    bmp180_oss_t oss;
-    uint8_t chip_id; /* value read during init, also set on DEV_ERR_ID */
+    const i2c_bus_t *bus;
+    uint8_t addr;
+    const sys_clock_t *clk;
+    bmp180_oss_t oss;   /* BMP180_OSS_SINGLE after init, may be changed later */
+    uint8_t chip_id;    /* value read during init, also kept on BUS_ERR_ID */
     bmp180_calib_t calib;
 } bmp180_t;
 
@@ -35,14 +36,17 @@ typedef struct {
 } bmp180_data_t;
 
 /* Checks the chip ID and reads the factory calibration. */
-dev_status_t bmp180_init(bmp180_t *dev, const i2c_bus_t *i2c, const delay_if_t *delay,
-                         bmp180_oss_t oss);
+bus_status_t bmp180_init(bmp180_t *dev, const i2c_bus_t *bus, uint8_t addr7,
+                         const sys_clock_t *clk);
+
+/* Reads the ID register only. Needs dev->bus and dev->addr. */
+bus_status_t bmp180_read_id(bmp180_t *dev, uint8_t *id);
 
 /* Runs one temperature and one pressure conversion. */
-dev_status_t bmp180_measure(bmp180_t *dev, bmp180_data_t *out);
+bus_status_t bmp180_measure(bmp180_t *dev, bmp180_data_t *out);
 
-/* Pure datasheet compensation of raw values ut and up. */
-dev_status_t bmp180_compensate(const bmp180_calib_t *calib, bmp180_oss_t oss, int32_t ut,
+/* Pure datasheet compensation of raw values ut and up (section 3.5). */
+bus_status_t bmp180_compensate(const bmp180_calib_t *calib, bmp180_oss_t oss, int32_t ut,
                                int32_t up, bmp180_data_t *out);
 
 #endif /* BMP180_H */

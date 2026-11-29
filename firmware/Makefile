@@ -99,12 +99,14 @@ OBJECTS        = $(OWN_OBJECTS) $(VENDOR_OBJECTS) $(ASM_OBJECTS)
 $(OWN_OBJECTS): WARNINGS = $(OWN_WARNINGS)
 $(VENDOR_OBJECTS): WARNINGS = $(VENDOR_WARNINGS)
 
-# Include paths per layer. Devices/ and App/ get no HAL or CMSIS path at all.
+# Include paths per layer. Devices/ and App/ get no HAL or CMSIS path at all:
+# -IPlatform lets them reach bus.h and board.h, while board_config.h and
+# bus_hal.h fail to compile there (they need main.h and HAL).
 $(VENDOR_OBJECTS): INCLUDES = -ICore/Inc $(VENDOR_INCLUDES)
 $(BUILD_DIR)/Core/%.o: INCLUDES = -ICore/Inc -IPlatform -IApp $(DEVICE_INCLUDES) $(VENDOR_INCLUDES)
-$(BUILD_DIR)/Platform/%.o: INCLUDES = -ICore/Inc -IPlatform $(DEVICE_INCLUDES) $(VENDOR_INCLUDES)
-$(BUILD_DIR)/Devices/%.o: INCLUDES = $(DEVICE_INCLUDES)
-$(BUILD_DIR)/App/%.o: INCLUDES = -IApp $(DEVICE_INCLUDES)
+$(BUILD_DIR)/Platform/%.o: INCLUDES = -ICore/Inc -IPlatform $(VENDOR_INCLUDES)
+$(BUILD_DIR)/Devices/%.o: INCLUDES = $(DEVICE_INCLUDES) -IPlatform
+$(BUILD_DIR)/App/%.o: INCLUDES = -IApp $(DEVICE_INCLUDES) -IPlatform
 
 #######################################
 # rules

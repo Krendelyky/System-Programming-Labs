@@ -13,14 +13,14 @@ COVERAGE_MIN ?= 90
 SANITIZE ?= -fsanitize=address,undefined -fno-sanitize-recover=all
 COVERAGE_FLAGS ?=
 
-INCLUDES = -Ifakes -Ivendor/unity -I$(FW)/App \
+INCLUDES = -Ifakes -Ivendor/unity -I$(FW)/App -I$(FW)/Platform \
            $(addprefix -I,$(patsubst %/,%,$(sort $(dir $(wildcard $(FW)/Devices/*/*.h)))))
 
 CFLAGS  = -std=c11 -O0 -g $(SANITIZE) $(COVERAGE_FLAGS) $(INCLUDES) -MMD -MP
 LDFLAGS = $(SANITIZE) $(COVERAGE_FLAGS)
 WARNINGS = -Wall -Wextra -Werror
 
-FW_SOURCES   = $(wildcard $(FW)/Devices/*/*.c) $(wildcard $(FW)/App/*.c)
+FW_SOURCES   = $(wildcard $(FW)/Devices/*/*.c) $(wildcard $(FW)/App/*.c) $(FW)/Platform/bus.c
 FAKE_SOURCES = $(wildcard fakes/*.c)
 TEST_SOURCES = $(wildcard test_*.c)
 

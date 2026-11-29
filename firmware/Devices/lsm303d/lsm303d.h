@@ -5,23 +5,26 @@
 #include "bus.h"
 #include "vec3.h"
 
-#define LSM303D_I2C_ADDR 0x1DU /* SA0 high; 0x1E when SA0 is low */
-#define LSM303D_WHO_AM_I 0x49U
+#define LSM303D_REG_WHO_AM_I 0x0FU
+#define LSM303D_WHO_AM_I     0x49U
 
 typedef struct {
-    const i2c_bus_t *i2c;
+    const i2c_bus_t *bus;
     uint8_t addr;
-    uint8_t who_am_i;
+    uint8_t who_am_i; /* value read during init, also kept on BUS_ERR_ID */
 } lsm303d_t;
 
 /* Checks WHO_AM_I and starts continuous conversion on both sensors. */
-dev_status_t lsm303d_init(lsm303d_t *dev, const i2c_bus_t *i2c, uint8_t addr);
+bus_status_t lsm303d_init(lsm303d_t *dev, const i2c_bus_t *bus, uint8_t addr7);
+
+/* Reads WHO_AM_I only. Needs dev->bus and dev->addr. */
+bus_status_t lsm303d_read_id(lsm303d_t *dev, uint8_t *id);
 
 /* Acceleration in milli-g. */
-dev_status_t lsm303d_read_accel_mg(const lsm303d_t *dev, vec3_t *out);
+bus_status_t lsm303d_read_accel_mg(const lsm303d_t *dev, vec3_t *out);
 
 /* Magnetic field in milligauss. */
-dev_status_t lsm303d_read_mag_mgauss(const lsm303d_t *dev, vec3_t *out);
+bus_status_t lsm303d_read_mag_mgauss(const lsm303d_t *dev, vec3_t *out);
 
 /* 0.061 mg per LSB. */
 int32_t lsm303d_raw_to_mg(int16_t raw);

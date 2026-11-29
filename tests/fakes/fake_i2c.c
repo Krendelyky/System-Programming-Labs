@@ -28,7 +28,7 @@ static fake_i2c_entry_t *begin(fake_i2c_t *fake, fake_i2c_op_t op, uint8_t addr,
     if (index == fake->fail_index) {
         e->status = fake->fail_status;
     } else {
-        e->status = find(fake, addr) != NULL ? DEV_OK : DEV_ERR_NACK;
+        e->status = find(fake, addr) != NULL ? BUS_OK : BUS_ERR_NACK;
     }
     return e;
 }
@@ -45,12 +45,12 @@ static void copy_out(const fake_i2c_device_t *dev, uint8_t reg, uint8_t *data, s
     }
 }
 
-static dev_status_t fake_write(void *ctx, uint8_t addr, const uint8_t *data, size_t len)
+static bus_status_t fake_write(void *ctx, uint8_t addr, const uint8_t *data, size_t len)
 {
     fake_i2c_t *fake = ctx;
     fake_i2c_entry_t *e = begin(fake, I2C_OP_WRITE, addr, len);
     memcpy(e->data, data, len);
-    if (e->status != DEV_OK) {
+    if (e->status != BUS_OK) {
         return e->status;
     }
     fake_i2c_device_t *dev = find(fake, addr);
@@ -63,34 +63,36 @@ static dev_status_t fake_write(void *ctx, uint8_t addr, const uint8_t *data, siz
     if (fake->on_write != NULL) {
         fake->on_write(fake, dev, data, len);
     }
-    return DEV_OK;
+    return BUS_OK;
 }
 
-static dev_status_t fake_read(void *ctx, uint8_t addr, uint8_t *data, size_t len)
+static bus_status_t fake_read(void *ctx, uint8_t addr, uint8_t *data, size_t len)
 {
     fake_i2c_t *fake = ctx;
     fake_i2c_entry_t *e = begin(fake, I2C_OP_READ, addr, len);
-    if (e->status != DEV_OK) {
+    if (e->status != BUS_OK) {
         return e->status;
     }
     const fake_i2c_device_t *dev = find(fake, addr);
     copy_out(dev, dev->pointer, data, len);
     memcpy(e->data, data, len);
-    return DEV_OK;
+    return BUS_OK;
 }
 
-static dev_status_t fake_read_reg(void *ctx, uint8_t addr, uint8_t reg, uint8_t *data,
-                                  size_t len)
+static bus_status_t fake_write_read(void *ctx, uint8_t addr, const uint8_t *tx, size_t ntx,
+                                    uint8_t *data, size_t len)
 {
     fake_i2c_t *fake = ctx;
-    fake_i2c_entry_t *e = begin(fake, I2C_OP_READ_REG, addr, len);
+    TEST_ASSERT_EQUAL_MESSAGE(1, ntx, "only 8-bit register addresses are simulated");
+    const uint8_t reg = tx[0];
+    fake_i2c_entry_t *e = begin(fake, I2C_OP_WRITE_READ, addr, len);
     e->reg = reg;
-    if (e->status != DEV_OK) {
+    if (e->status != BUS_OK) {
         return e->status;
     }
     copy_out(find(fake, addr), reg, data, len);
     memcpy(e->data, data, len);
-    return DEV_OK;
+    return BUS_OK;
 }
 
 void fake_i2c_init(fake_i2c_t *fake)
@@ -99,7 +101,7 @@ void fake_i2c_init(fake_i2c_t *fake)
     fake->bus.ctx = fake;
     fake->bus.write = fake_write;
     fake->bus.read = fake_read;
-    fake->bus.read_reg = fake_read_reg;
+    fake->bus.write_read = fake_write_read;
     fake->fail_index = SIZE_MAX;
 }
 
@@ -118,7 +120,7 @@ void fake_i2c_set(fake_i2c_device_t *dev, uint8_t reg, const uint8_t *data, size
     }
 }
 
-void fake_i2c_fail_at(fake_i2c_t *fake, size_t index, dev_status_t status)
+void fake_i2c_fail_at(fake_i2c_t *fake, size_t index, bus_status_t status)
 {
     fake->fail_index = index;
     fake->fail_status = status;

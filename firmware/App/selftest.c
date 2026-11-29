@@ -4,15 +4,16 @@
 #include <stdbool.h>
 #include <stdio.h>
 
+#include "board.h"
 #include "bmp180.h"
-#include "l3gd20h.h"
+#include "l3gd20.h"
 #include "lsm303d.h"
 #include "ov7670.h"
-#include "w25qxx.h"
+#include "w25q.h"
 
-/* Operating range of the BMP180. */
-#define TEMP_MIN_DC (-400)
-#define TEMP_MAX_DC 850
+/* Operating range of the BMP180 (datasheet, table 1). */
+#define TEMP_MIN_DC  (-400)
+#define TEMP_MAX_DC  850
 #define PRESS_MIN_PA 30000
 #define PRESS_MAX_PA 110000
 
@@ -20,11 +21,20 @@
 #define ACCEL_MIN_MG 900
 #define ACCEL_MAX_MG 1100
 
-/* First conversion after enabling the sensors (50 Hz and 6.25 Hz). */
+/* First conversion after enabling the sensors (50 Hz and 6.25 Hz ODR). */
 #define SENSOR_STARTUP_MS 200U
 
+/* Valid 7-bit addresses: 0x00-0x07 and 0x78-0x7F are reserved (UM10204, 3.1.12). */
+#define SCAN_FIRST 0x08U
+#define SCAN_LAST  0x77U
+
+typedef struct {
+    const selftest_env_t *env;
+    unsigned pass, fail;
+} run_t;
+
 __attribute__((format(printf, 2, 3)))
-static void report(const selftest_env_t *env, const char *fmt, ...)
+static void print(const selftest_env_t *env, const char *fmt, ...)
 {
     char line[128];
     va_list args;
@@ -34,101 +44,211 @@ static void report(const selftest_env_t *env, const char *fmt, ...)
     env->print(env->print_ctx, line);
 }
 
-static bool accel_plausible(const vec3_t *a)
+/* One self-test line. details already starts with ',' or is empty. */
+static void report(run_t *run, const char *device, bus_status_t st, const char *details)
 {
-    /* Compare squares to avoid a square root. Inputs are within +-2 g. */
-    int32_t sq = a->x * a->x + a->y * a->y + a->z * a->z;
-    return sq >= ACCEL_MIN_MG * ACCEL_MIN_MG && sq <= ACCEL_MAX_MG * ACCEL_MAX_MG;
+    if (st == BUS_OK) {
+        run->pass++;
+        print(run->env, "SELFTEST,%s,OK%s", device, details);
+    } else {
+        run->fail++;
+        print(run->env, "SELFTEST,%s,FAIL%s,err=%s", device, details, bus_status_str(st));
+    }
 }
 
-static bool check_bmp180(const selftest_env_t *env)
+static void report_skip(run_t *run, const char *device)
 {
-    bmp180_t dev = { 0 };
-    bmp180_data_t data = { 0 };
-    dev_status_t st = bmp180_init(&dev, env->i2c, env->delay, BMP180_OSS_SINGLE);
-    if (st == DEV_OK) {
-        st = bmp180_measure(&dev, &data);
-    }
-    if (st == DEV_OK &&
-        (data.temperature_dc < TEMP_MIN_DC || data.temperature_dc > TEMP_MAX_DC ||
-         data.pressure_pa < PRESS_MIN_PA || data.pressure_pa > PRESS_MAX_PA)) {
-        st = DEV_ERR_DATA;
-    }
-    report(env, "SELFTEST;dev=bmp180;status=%s;id=0x%02X;temp_dC=%ld;press_Pa=%ld",
-           dev_status_str(st), dev.chip_id, (long)data.temperature_dc,
-           (long)data.pressure_pa);
-    return st == DEV_OK;
+    print(run->env, "SELFTEST,%s,SKIP", device);
 }
 
-static bool check_lsm303d(const selftest_env_t *env)
+/* A successful read with the wrong value is an identification error.
+ * Call it after the read, never as check_id(read(&id), id, ...): the order in
+ * which C evaluates arguments is unspecified. */
+static bus_status_t check_id(bus_status_t st, uint8_t got, uint8_t expected)
 {
-    lsm303d_t dev = { 0 };
-    vec3_t a = { 0 };
-    vec3_t m = { 0 };
-    dev_status_t st = lsm303d_init(&dev, env->i2c, LSM303D_I2C_ADDR);
-    if (st == DEV_OK) {
-        env->delay->delay_ms(env->delay->ctx, SENSOR_STARTUP_MS);
+    return (st == BUS_OK && got != expected) ? BUS_ERR_ID : st;
+}
+
+static void report_id(run_t *run, const char *device, bus_status_t st, uint8_t got,
+                      uint8_t expected)
+{
+    char details[32];
+    (void)snprintf(details, sizeof details, ",id=0x%02X,exp=0x%02X", got, expected);
+    report(run, device, check_id(st, got, expected), details);
+}
+
+/* Integer square root, enough for |a|^2 of a +-2 g sensor. */
+static int32_t isqrt(int32_t v)
+{
+    int32_t r = 0;
+    while ((r + 1) * (r + 1) <= v) {
+        r++;
+    }
+    return r;
+}
+
+/* t in 0.1 degC -> "-1.5", "23.4" (no float formatting on newlib-nano). */
+static void format_dc(char *buf, size_t size, int32_t dc)
+{
+    const char *sign = dc < 0 ? "-" : "";
+    int32_t mag = dc < 0 ? -dc : dc;
+    (void)snprintf(buf, size, "%s%ld.%ld", sign, (long)(mag / 10), (long)(mag % 10));
+}
+
+/* ------------------------------------------------------------ phase 2 */
+static void check_lsm303d(run_t *run, bool identified)
+{
+    if (!identified) {
+        report_skip(run, "lsm303d_acc");
+        report_skip(run, "lsm303d_mag");
+        return;
+    }
+    const selftest_env_t *env = run->env;
+    lsm303d_t dev;
+    vec3_t a = { 0 }, m = { 0 };
+    bus_status_t st = lsm303d_init(&dev, env->i2c, BOARD_ADDR_LSM303D);
+    if (st == BUS_OK) {
+        env->clk->delay_ms(env->clk->ctx, SENSOR_STARTUP_MS);
         st = lsm303d_read_accel_mg(&dev, &a);
     }
-    if (st == DEV_OK) {
+    int32_t norm = isqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+    bus_status_t acc_st = st;
+    if (acc_st == BUS_OK && (norm < ACCEL_MIN_MG || norm > ACCEL_MAX_MG)) {
+        acc_st = BUS_ERR_DATA;
+    }
+    char details[96];
+    (void)snprintf(details, sizeof details, ",x_mg=%ld,y_mg=%ld,z_mg=%ld,acc_mg=%ld",
+                   (long)a.x, (long)a.y, (long)a.z, (long)norm);
+    report(run, "lsm303d_acc", acc_st, details);
+
+    if (st == BUS_OK) {
         st = lsm303d_read_mag_mgauss(&dev, &m);
     }
-    if (st == DEV_OK && !accel_plausible(&a)) {
-        st = DEV_ERR_DATA;
-    }
-    report(env,
-           "SELFTEST;dev=lsm303d;status=%s;id=0x%02X;acc_mg=%ld,%ld,%ld;mag_mG=%ld,%ld,%ld",
-           dev_status_str(st), dev.who_am_i, (long)a.x, (long)a.y, (long)a.z, (long)m.x,
-           (long)m.y, (long)m.z);
-    return st == DEV_OK;
+    (void)snprintf(details, sizeof details, ",x_mgauss=%ld,y_mgauss=%ld,z_mgauss=%ld",
+                   (long)m.x, (long)m.y, (long)m.z);
+    report(run, "lsm303d_mag", st, details);
 }
 
-static bool check_l3gd20h(const selftest_env_t *env)
+static void check_l3gd20(run_t *run, bool identified)
 {
-    l3gd20h_t dev = { 0 };
+    if (!identified) {
+        report_skip(run, "l3gd20_gyro");
+        return;
+    }
+    const selftest_env_t *env = run->env;
+    l3gd20_t dev;
     vec3_t w = { 0 };
-    dev_status_t st = l3gd20h_init(&dev, env->i2c, L3GD20H_I2C_ADDR);
-    if (st == DEV_OK) {
-        env->delay->delay_ms(env->delay->ctx, SENSOR_STARTUP_MS);
-        st = l3gd20h_read_mdps(&dev, &w);
+    bus_status_t st = l3gd20_init(&dev, env->i2c, BOARD_ADDR_L3GD20);
+    if (st == BUS_OK) {
+        env->clk->delay_ms(env->clk->ctx, SENSOR_STARTUP_MS);
+        st = l3gd20_read_mdps(&dev, &w);
     }
-    report(env, "SELFTEST;dev=l3gd20h;status=%s;id=0x%02X;rate_mdps=%ld,%ld,%ld",
-           dev_status_str(st), dev.who_am_i, (long)w.x, (long)w.y, (long)w.z);
-    return st == DEV_OK;
+    char details[96];
+    (void)snprintf(details, sizeof details, ",x_mdps=%ld,y_mdps=%ld,z_mdps=%ld", (long)w.x,
+                   (long)w.y, (long)w.z);
+    report(run, "l3gd20_gyro", st, details);
 }
 
-static bool check_w25q32(const selftest_env_t *env)
+static void check_bmp180(run_t *run, bool identified)
 {
-    /* Identification only: erasing on every boot would wear the flash. */
-    w25qxx_t dev = { 0 };
-    dev_status_t st = w25qxx_init(&dev, env->flash_spi, env->delay);
-    report(env, "SELFTEST;dev=w25q32;status=%s;jedec=%02X%02X%02X", dev_status_str(st),
-           dev.id.manufacturer, dev.id.memory_type, dev.id.capacity);
-    return st == DEV_OK;
+    if (!identified) {
+        report_skip(run, "bmp180_data");
+        return;
+    }
+    const selftest_env_t *env = run->env;
+    bmp180_t dev;
+    bmp180_data_t data = { 0 };
+    bus_status_t st = bmp180_init(&dev, env->i2c, BOARD_ADDR_BMP180, env->clk);
+    if (st == BUS_OK) {
+        st = bmp180_measure(&dev, &data);
+    }
+    if (st == BUS_OK &&
+        (data.temperature_dc < TEMP_MIN_DC || data.temperature_dc > TEMP_MAX_DC ||
+         data.pressure_pa < PRESS_MIN_PA || data.pressure_pa > PRESS_MAX_PA)) {
+        st = BUS_ERR_DATA;
+    }
+    char t[16], details[64];
+    format_dc(t, sizeof t, data.temperature_dc);
+    (void)snprintf(details, sizeof details, ",t_c=%s,p_pa=%ld", t, (long)data.pressure_pa);
+    report(run, "bmp180_data", st, details);
 }
 
-static bool check_ov7670(const selftest_env_t *env)
+/* ------------------------------------------------------------- public */
+unsigned selftest_scan_i2c(const selftest_env_t *env)
 {
-    ov7670_t dev = { 0 };
-    dev_status_t st = ov7670_init(&dev, env->i2c);
-    report(env, "SELFTEST;dev=ov7670;status=%s;pid=0x%02X;ver=0x%02X", dev_status_str(st),
-           dev.pid, dev.ver);
-    return st == DEV_OK;
+    print(env, "[INIT] Scanning I2C sensor bus...");
+    unsigned found = 0;
+    for (uint8_t addr = SCAN_FIRST; addr <= SCAN_LAST; addr++) {
+        uint8_t byte;
+        if (env->i2c->read(env->i2c->ctx, addr, &byte, 1) == BUS_OK) {
+            print(env, "  -> Found I2C device at 0x%02X", addr);
+            found++;
+        }
+    }
+    if (found == 0U) {
+        print(env, "  -> [WARN] No I2C ACK received (check wiring)");
+    }
+    return found;
 }
 
 unsigned selftest_run(const selftest_env_t *env)
 {
-    static bool (*const checks[])(const selftest_env_t *) = {
-        check_bmp180, check_lsm303d, check_l3gd20h, check_w25q32, check_ov7670,
-    };
-    const unsigned total = sizeof checks / sizeof checks[0];
+    run_t run = { .env = env, .pass = 0, .fail = 0 };
 
-    unsigned failed = 0;
-    for (unsigned i = 0; i < total; i++) {
-        if (!checks[i](env)) {
-            failed++;
-        }
+    /* Phase 1: identification only (same order as the bring-up firmware). */
+    lsm303d_t acc = { .bus = env->i2c, .addr = BOARD_ADDR_LSM303D };
+    l3gd20_t gyro = { .bus = env->i2c, .addr = BOARD_ADDR_L3GD20 };
+    bmp180_t baro = { .bus = env->i2c, .addr = BOARD_ADDR_BMP180 };
+    ov7670_t cam = { .bus = env->i2c, .addr = BOARD_ADDR_OV7670 };
+    w25q_t flash = { .spi = env->flash, .clk = env->clk };
+    uint8_t id;
+
+    id = 0;
+    bus_status_t st = lsm303d_read_id(&acc, &id);
+    st = check_id(st, id, LSM303D_WHO_AM_I);
+    report_id(&run, "lsm303d", st, id, LSM303D_WHO_AM_I);
+    const bool acc_ok = st == BUS_OK;
+
+    id = 0;
+    st = l3gd20_read_id(&gyro, &id);
+    st = check_id(st, id, L3GD20_WHO_AM_I);
+    report_id(&run, "l3gd20", st, id, L3GD20_WHO_AM_I);
+    const bool gyro_ok = st == BUS_OK;
+
+    id = 0;
+    st = bmp180_read_id(&baro, &id);
+    st = check_id(st, id, BMP180_CHIP_ID);
+    report_id(&run, "bmp180", st, id, BMP180_CHIP_ID);
+    const bool baro_ok = st == BUS_OK;
+
+    /* PID and VER are separate SCCB reads, each reported on its own. */
+    id = 0;
+    st = ov7670_read_reg(&cam, OV7670_REG_PID, &id);
+    report_id(&run, "ov7670_pid", st, id, OV7670_PID);
+    id = 0;
+    st = ov7670_read_reg(&cam, OV7670_REG_VER, &id);
+    report_id(&run, "ov7670_ver", st, id, OV7670_VER);
+
+    /* Identification only: erasing on every boot would wear the flash. */
+    w25q_id_t jedec = { 0 };
+    st = w25q_read_id(&flash, &jedec);
+    if (st == BUS_OK && (jedec.manufacturer != W25Q32_JEDEC_MANUFACTURER ||
+                         jedec.memory_type != W25Q32_JEDEC_TYPE ||
+                         jedec.capacity != W25Q32_JEDEC_CAPACITY)) {
+        st = BUS_ERR_ID;
     }
-    report(env, "SELFTEST;summary;passed=%u;failed=%u", total - failed, failed);
-    return failed;
+    char details[40];
+    (void)snprintf(details, sizeof details, ",jedec=%02X%02X%02X,exp=%02X%02X%02X",
+                   jedec.manufacturer, jedec.memory_type, jedec.capacity,
+                   W25Q32_JEDEC_MANUFACTURER, W25Q32_JEDEC_TYPE, W25Q32_JEDEC_CAPACITY);
+    report(&run, "w25q32", st, details);
+
+    /* Phase 2: data of every identified sensor. */
+    check_lsm303d(&run, acc_ok);
+    check_l3gd20(&run, gyro_ok);
+    check_bmp180(&run, baro_ok);
+
+    print(env, "SELFTEST,summary,%s,pass=%u,fail=%u", run.fail == 0U ? "OK" : "FAIL", run.pass,
+          run.fail);
+    return run.fail;
 }
