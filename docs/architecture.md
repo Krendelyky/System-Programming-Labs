@@ -11,7 +11,7 @@
 | `firmware/Core/` | Код STM32CubeMX: тактування, `MX_*_Init`, IRQ, `main` | усе |
 | `firmware/Platform/` | Контракт шини `bus.h`, HAL-вільний `board.h`, знання про плату `board_config.h`, реалізація над HAL | HAL, `main.h`, власні заголовки |
 | `firmware/Devices/` | Драйвери пристроїв і спільні хелпери `common/` | `Platform/bus.h`, `Devices/common/`, свій каталог, libc |
-| `firmware/App/` | Прикладна логіка: самоперевірка, сканер I²C, цикл `app_run()` | `App/`, `Devices/`, `Platform/bus.h`, `Platform/board.h`, libc |
+| `firmware/App/` | Прикладна логіка: самоперевірка, сканер I²C, UART-консоль, цикл `app_run()` | `App/`, `Devices/`, `Platform/bus.h`, `Platform/board.h`, libc |
 | `tests/` | Хостові тести (Unity), fake і mock шин, fake-реалізація `board.h` | `App/`, `Devices/`, `Platform/bus.h`, `Platform/board.h` |
 
 `Middlewares/` немає: сторонніх бібліотек у прошивці поки немає.
@@ -22,7 +22,7 @@
 |---|---|---|
 | `bus.h` | `bus_status_t`, `i2c_bus_t`, `spi_dev_t`, `sys_clock_t`, `gpio_line_t` | ні |
 | `bus.c` | `bus_status_str()` — імена статусів для `err=` у самоперевірці | ні |
-| `board.h` | Гетери шин і ліній, `BOARD_ADDR_*`, `board_console_write()` | ні |
+| `board.h` | Гетери шин і ліній, `BOARD_ADDR_*`, консоль (`board_console_write()`, `board_console_getc()`), дільник SPI флешу | ні |
 | `board_config.h` | Єдине місце з хендлами (`hi2c1`, `hspi2`, `huart2`) і пінами через мітки CubeMX (`FLASH_CS`, `CAM_*`, `DBG_MARKER`) | так |
 | `bus_hal.h/.c` | Реалізація контракту шини над HAL: I²C, SPI-транзакції з програмним CS, GPIO, годинник, відображення помилок HAL | так |
 | `board.c` | `board_init()`, гетери, консоль UART; бере все з `board_config.h` | так |
@@ -40,6 +40,7 @@ flowchart TB
     subgraph app["App"]
         appc["app.c: банер, скидання камери, цикл"]
         selftest["selftest.c: сканер I²C, SELFTEST,..."]
+        cli["cli.c: команди для записів аналізатора, CAP,..."]
     end
     subgraph devices["Devices"]
         bmp180["bmp180"]
@@ -63,11 +64,15 @@ flowchart TB
     subgraph host["tests (host)"]
         fakes["fake_i2c, fake_spi, mock_spi, fake_clock"]
         fboard["fake_board.c"]
+        capture["capture.c: replay docs/captures/*.txt"]
     end
 
     main --> board
     main --> appc
     appc --> selftest
+    appc --> cli
+    cli --> selftest
+    cli --> boardh
     appc --> boardh
     selftest --> bmp180 & lsm303d & l3gd20 & w25q & ov7670
     selftest --> boardh
@@ -83,6 +88,7 @@ flowchart TB
     cfg --> hal
     fakes -. implements .-> bus
     fboard -. implements .-> boardh
+    capture -. implements .-> bus
 ```
 
 Суцільна стрілка — залежність під час компіляції, пунктирна — реалізація інтерфейсу.
@@ -129,6 +135,27 @@ flowchart TB
 
 Рядок `summary` рахує `OK` і `FAIL`; `SKIP` не рахується.
 
+## Консоль для записів аналізатора
+
+`App/cli.c` (п. 4.3: запис має бути відтворюваним). `main.c` після `MX_*_Init()` викликає лише
+`board_init(); app_run();`, а `app_tick()` обслуговує консоль. Кожна команда запускає один тип транзакції;
+`DBG_MARKER` (PB0) високий, поки команда виконується, — природний тригер для аналізатора.
+
+| Команда | Транзакція | Запис |
+|---|---|---|
+| `i2c` | 3 × WHO_AM_I + 22 байти калібровки BMP180 | `i2c_all_ids_calib` |
+| `sccb` | PID/VER камери двофазним читанням | `sccb_ov7670_pid_ver` |
+| `spi_id` | JEDEC ID `9F` | `spi_w25q32_jedec` |
+| `spi_write` | erase → program 16 байт → read сектору `0x3FF000` | `spi_w25q32_wren_erase_program` |
+| `bad_addr` | запис на `0x50` → NACK (свідома аномалія) | `i2c_bad_addr_nack` |
+| `spi_slow` / `spi_fast` | SPI2 /32 (1,3125 МГц) / /4 (10,5 МГц) | — |
+| `cam_clk <n>` | CLKRC камери, сповільнює PCLK | `cam_ov7670_vsync_href_pclk` |
+| `uart`, `selftest`, `help` | вивід у UART | `uart_console_fragment` |
+
+Після перенесення на драйвери кадри на шині ті самі, з двома відмінностями. `spi_write` тепер читає STATUS
+перед кожним WREN і перевіряє біт WEL після нього. Фіктивні байти читання SPI тепер `0xFF` (так вимагає контракт),
+а раніше були `0x00`. У `CAP,i2c_bad_addr` замість кодів HAL (`hal=1,i2c_err=0x04`) тепер друкується `err=NACK`.
+
 ## Модулі HAL
 
 Увімкнені в `Core/Inc/stm32f4xx_hal_conf.h`, причина вказана біля кожного. Збираються лише
@@ -170,7 +197,12 @@ flowchart TB
   транзакцій, впровадження помилок. `fake_spi` журналює цілі кадри CS із сегментами.
 - **mock** (`mock_spi`) задає точну очікувану послідовність кадрів. Ним перевіряється, що WREN
   (окремий кадр) передує program та erase, а після невдалого WREN запис не надсилається.
-- **fake board** (`fake_board.c`) реалізує `board.h` на fake-шинах, тож `App/app.c` тестується без змін.
+- **fake board** (`fake_board.c`) реалізує `board.h` на fake-шинах, тож `App/app.c` і `App/cli.c` тестуються без змін.
+- **записи аналізатора** (`capture.c`, `test_capture_vectors.c`) — тестові вектори з `docs/captures/*.txt` (п. 4.6).
+  Експорт `sigrok-cli` розбирається в кадри й відтворюється як сувора шина: драйвер має надіслати ті самі байти,
+  що й стенд, і отримує ті байти, які побачив аналізатор. Результат драйвера порівнюється з рядком UART із
+  відповідного `.md`: калібровка BMP180 (11 коефіцієнтів = `CAP,bmp180_calib,OK,data=...`), ID LSM303D/L3GD20/BMP180,
+  PID/VER камери, NACK на `0x50`, JEDEC `EF4016`, 16 байт, прочитаних з флешу після запису.
 
 Знайдені тестами дефекти:
 
@@ -198,8 +230,6 @@ flowchart TB
 
 ## Ще не зроблено
 
-- `main.c` ще містить bring-up-код ЛР2: перенесення в `board_init(); app_run();` чекає на UART-команди
-  для записів аналізатора (вони переїдуть в `App/cli.c`).
-- Тестові вектори з реальних записів логічного аналізатора (після появи `docs/captures/*.txt`).
-- Читання та запис даних flash у самоперевірці (зараз лише JEDEC ID; запис — через команду CLI).
-- Налаштування камери й захоплення кадрів.
+- Налаштування камери й захоплення кадрів (ЛР3+).
+- Рядок самоперевірки з температурою/тиском, зібраний на стенді, як ще один тестовий вектор (потрібен запис
+  із перетворенням BMP180, а не лише з калібровкою).

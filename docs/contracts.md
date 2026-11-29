@@ -45,6 +45,7 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 - `sys_clock_t`: `delay_ms`, `now_ms`. У тестах — fake-годинник без реального очікування.
 - `bus_status_str()` реалізовано в HAL-вільному `Platform/bus.c` (не в `bus_hal.c`), щоб тести лінкували ту саму функцію, що й прошивка.
 - `gpio_line_t`: `write(level)`, `read()` — RESET/PWDN камери, маркер для аналізатора (`board_debug_marker()`, PB0 = Arduino A3, `docs/pinout.md`).
+- `board.h` також дає `board_console_getc(timeout_ms)` (консоль `App/cli.c`) і `board_spi_flash_set_clock_div(div)` (команди `spi_slow`/`spi_fast` для запису SPI аналізатором).
 
 Відображення помилок HAL у реалізації `Platform/`:
 
