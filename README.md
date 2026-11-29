@@ -5,6 +5,8 @@
 **Платформа:** STM32F411RET6 / NUCLEO-F411RE  
 **Група:** ІО-34
 
+**Проєкт:** Incident Recorder (Cargo + Site) — **[PRD](docs/PRD.md)**
+
 ## Лабораторна робота №1 — налаштування середовища та bring-up STM32
 
 Результат роботи — технічна основа для наступних лабораторних: збірка прошивки в Docker, проєкт STM32CubeMX, тестова прошивка з виводом у UART, скануванням I²C1 і зчитуванням JEDEC ID SPI-флешу.
@@ -20,7 +22,7 @@
 | `firmware/` | Проєкт, згенерований STM32CubeMX (`firmware.ioc`, `Core/`, `Drivers/`, `firmware/Makefile`, лінкер-скрипт) та шари `Platform/`, `Devices/`, `App/` |
 | `tests/` | Хостові тести (Unity), fake і mock шин |
 | `tools/` | Перевірка залежностей між шарами |
-| `docs/` | Звіт і скриншоти |
+| `docs/` | PRD, pinout, контракти між напрямами, архітектура, звіт і скриншоти |
 | `docx-result/` | Звіт у форматі DOCX |
 
 Опис шарів і правил залежностей: **[docs/architecture.md](docs/architecture.md)**.
@@ -60,9 +62,13 @@ make monitor SERIAL_PORT=/dev/ttyACM1
 |---|---|---|
 | USART2 | PA2 (TX), PA3 (RX) | 115200, 8N1; `printf` через `_write()` |
 | I2C1 | PB8 (SCL), PB9 (SDA) | 100 кГц, 7-бітна адресація |
-| SPI1 | PA5 (SCK), PA6 (MISO), PA7 (MOSI) | Master, 8 біт, програмний NSS |
-| GPIO | PB6 | CS SPI-флешу |
-| MCO1 | PA8 | Вихід тактового сигналу |
+| SPI2 | PB13 (SCK), PB14 (MISO), PB15 (MOSI) | Master, mode 0, 8 біт, 10,5 МГц, програмний NSS |
+| GPIO | PB12 | CS SPI-флешу (`FLASH_CS`) |
+| GPIO | PC0–PC7, PC8, PC10, PA10, PC11, PC12 | OV7670: D0–D7, VSYNC, HREF, PCLK, RESET, PWDN |
+| GPIO | PB0 | Маркер для логічного аналізатора (`DBG_MARKER`) |
+| MCO1 | PA8 | XCLK камери (HSI 16 МГц) |
+
+Повна таблиця з обґрунтуванням: **[docs/pinout.md](docs/pinout.md)**.
 
 Тактування: HSI 16 МГц → PLL (M = 8, N = 84, P = 2) → SYSCLK = 84 МГц.
 

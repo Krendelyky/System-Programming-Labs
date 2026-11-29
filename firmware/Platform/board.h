@@ -1,25 +1,54 @@
-/*
- * Board knowledge: pins and peripheral handles of the NUCLEO-F411RE setup.
- * This is the only place outside Core/ that names them. Keep it in sync with
- * the pinout table and firmware.ioc.
+/**
+ * @file    board.h
+ * @brief   Public, HAL-free API of the board layer (NUCLEO-F411RE stand, LR2).
+ *
+ * App/ and main.c obtain every bus and line through these getters and hand
+ * them to drivers. Nothing here exposes HAL types, so App/ can include it
+ * without breaking the dependency rule (App/ must not see stm32f4xx_hal*.h).
+ *
+ * Which pin / peripheral is behind each getter is defined in exactly one
+ * place: board_config.h (mirrors docs/pinout.md and firmware.ioc).
  */
-#ifndef BOARD_H
-#define BOARD_H
+#ifndef PLATFORM_BOARD_H
+#define PLATFORM_BOARD_H
 
-#include "stm32f4xx_hal.h"
+#include "bus.h"
 
-/* Handles are defined and initialised by the CubeMX code in Core/. */
-extern I2C_HandleTypeDef hi2c1;   /* PB8 SCL, PB9 SDA */
-extern SPI_HandleTypeDef hspi1;   /* PA5 SCK, PA6 MISO, PA7 MOSI */
-extern UART_HandleTypeDef huart2; /* PA2 TX, PA3 RX (ST-LINK VCP) */
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-#define BOARD_I2C            (&hi2c1)
-#define BOARD_FLASH_SPI      (&hspi1)
-#define BOARD_CONSOLE_UART   (&huart2)
+/* 7-bit I2C addresses on this stand (depend on module straps, so they live here,
+ * not in the drivers). App/ passes them to the device init functions. */
+#define BOARD_ADDR_LSM303D   0x1Du   /* GY-89 SDO/SA0 = 1 (module pull-up) */
+#define BOARD_ADDR_L3GD20    0x6Bu   /* GY-89 SDO/SA0 = 1                  */
+#define BOARD_ADDR_BMP180    0x77u   /* fixed by the chip                  */
+#define BOARD_ADDR_OV7670    0x21u   /* SCCB: 0x42 write / 0x43 read       */
 
-#define BOARD_FLASH_CS_PORT  GPIOB
-#define BOARD_FLASH_CS_PIN   GPIO_PIN_6
+/** Call once after the CubeMX MX_*_Init() functions. */
+void board_init(void);
 
-#define BOARD_BUS_TIMEOUT_MS 50U
+/** I2C1 @ 100 kHz: GY-89 (LSM303D 0x1D, L3GD20 0x6B, BMP180 0x77) + OV7670 SCCB 0x21. */
+const i2c_bus_t *board_i2c_sensors(void);
 
-#endif /* BOARD_H */
+/** SPI2 mode 0 @ 10.5 MHz with software CS on PB12: W25Q32 flash. */
+const spi_dev_t *board_spi_flash(void);
+
+/** SysTick-based millisecond clock. */
+const sys_clock_t *board_clock(void);
+
+/** OV7670 control lines. RESET: 0 = in reset. PWDN: 1 = powered down. */
+const gpio_line_t *board_cam_reset(void);
+const gpio_line_t *board_cam_pwdn(void);
+
+/** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
+const gpio_line_t *board_debug_marker(void);
+
+/** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1). */
+void board_console_write(const char *buf, size_t len);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PLATFORM_BOARD_H */
