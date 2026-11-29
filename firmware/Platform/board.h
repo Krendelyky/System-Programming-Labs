@@ -47,6 +47,16 @@ const gpio_line_t *board_debug_marker(void);
 /** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1). */
 void board_console_write(const char *buf, size_t len);
 
+/** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1. */
+int board_console_getc(uint32_t timeout_ms);
+
+/**
+ * Change the SPI2 clock divider of the flash bus (APB1 42 MHz / div).
+ * div: 2, 4, 8, ..., 256. 4 = 10.5 MHz (default), 32 = 1.3125 MHz (slow enough
+ * for the logic analyzer). Anything else -> BUS_ERR_PARAM, bus unchanged.
+ */
+bus_status_t board_spi_flash_set_clock_div(uint16_t div);
+
 #ifdef __cplusplus
 }
 #endif

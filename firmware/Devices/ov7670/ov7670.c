@@ -27,6 +27,14 @@ bus_status_t ov7670_read_reg(const ov7670_t *dev, uint8_t reg, uint8_t *value)
     return dev->bus->read(dev->bus->ctx, dev->addr, value, 1);
 }
 
+bus_status_t ov7670_write_reg(const ov7670_t *dev, uint8_t reg, uint8_t value)
+{
+    if (dev == NULL || dev->bus == NULL) {
+        return BUS_ERR_PARAM;
+    }
+    return i2c_write_reg(dev->bus, dev->addr, reg, value);
+}
+
 bus_status_t ov7670_read_id(ov7670_t *dev, uint8_t *pid, uint8_t *ver)
 {
     if (pid == NULL || ver == NULL) {

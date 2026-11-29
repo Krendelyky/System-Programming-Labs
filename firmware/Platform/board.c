@@ -85,3 +85,32 @@ void board_console_write(const char *buf, size_t len)
         len -= chunk;
     }
 }
+
+int board_console_getc(uint32_t timeout_ms)
+{
+    uint8_t c;
+    if (HAL_UART_Receive(BOARD_CONSOLE_UART, &c, 1, timeout_ms) != HAL_OK) {
+        return -1;
+    }
+    return c;
+}
+
+bus_status_t board_spi_flash_set_clock_div(uint16_t div)
+{
+    static const struct {
+        uint16_t div;
+        uint32_t prescaler;
+    } table[] = {
+        { 2, SPI_BAUDRATEPRESCALER_2 },     { 4, SPI_BAUDRATEPRESCALER_4 },
+        { 8, SPI_BAUDRATEPRESCALER_8 },     { 16, SPI_BAUDRATEPRESCALER_16 },
+        { 32, SPI_BAUDRATEPRESCALER_32 },   { 64, SPI_BAUDRATEPRESCALER_64 },
+        { 128, SPI_BAUDRATEPRESCALER_128 }, { 256, SPI_BAUDRATEPRESCALER_256 },
+    };
+    for (size_t i = 0; i < sizeof table / sizeof table[0]; i++) {
+        if (table[i].div == div) {
+            BOARD_SPI_FLASH->Init.BaudRatePrescaler = table[i].prescaler;
+            return bus_hal_status(HAL_SPI_Init(BOARD_SPI_FLASH));
+        }
+    }
+    return BUS_ERR_PARAM;
+}

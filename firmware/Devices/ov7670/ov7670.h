@@ -14,6 +14,7 @@
 #define OV7670_REG_VER 0x0BU
 #define OV7670_PID     0x76U
 #define OV7670_VER     0x73U
+#define OV7670_REG_CLKRC 0x11U /* internal clock = XCLK / (CLKRC[5:0] + 1) */
 
 /* Hold times of the hardware reset (datasheet: >= 1 ms low, >= 1 ms before SCCB). */
 #define OV7670_RESET_LOW_MS  5U
@@ -40,5 +41,8 @@ bus_status_t ov7670_read_id(ov7670_t *dev, uint8_t *pid, uint8_t *ver);
 
 /* One SCCB register read. Needs dev->bus and dev->addr. */
 bus_status_t ov7670_read_reg(const ov7670_t *dev, uint8_t reg, uint8_t *value);
+
+/* One SCCB register write (3-phase write: ID, sub-address, data). */
+bus_status_t ov7670_write_reg(const ov7670_t *dev, uint8_t reg, uint8_t value);
 
 #endif /* OV7670_H */
