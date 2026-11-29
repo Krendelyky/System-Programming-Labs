@@ -1,0 +1,257 @@
+#include <string.h>
+
+#include "board.h"
+#include "cli.h"
+#include "fake_board.h"
+#include "sensor_fixtures.h"
+#include "unity.h"
+
+static fake_i2c_device_t *camera;
+
+/* The stand of docs/pinout.md on fake buses. */
+void setUp(void)
+{
+    fake_board_reset();
+    (void)fixture_bmp180(&fake_board_i2c);
+    fake_i2c_device_t *lsm = fake_i2c_add(&fake_board_i2c, BOARD_ADDR_LSM303D);
+    lsm->regs[0x0F] = 0x49;
+    fake_i2c_device_t *gyro = fake_i2c_add(&fake_board_i2c, BOARD_ADDR_L3GD20);
+    gyro->regs[0x0F] = 0xD4;
+    camera = fake_i2c_add(&fake_board_i2c, BOARD_ADDR_OV7670);
+    camera->regs[0x0A] = 0x76;
+    camera->regs[0x0B] = 0x73;
+}
+
+void tearDown(void) {}
+
+static const char *out(void)
+{
+    return fake_board_console;
+}
+
+static void test_help(void)
+{
+    cli_exec("help");
+    TEST_ASSERT_EQUAL_STRING(
+        "commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,\r\n"
+        "          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, uart\r\n",
+        out());
+}
+
+/* Marker high for exactly the duration of the command (analyzer trigger). */
+static void test_marker_frames_every_command(void)
+{
+    cli_exec("uart");
+    TEST_ASSERT_EQUAL(2, fake_board_marker.writes);
+    TEST_ASSERT_EQUAL(1, fake_board_marker.log[0]);
+    TEST_ASSERT_EQUAL(0, fake_board_marker.log[1]);
+    TEST_ASSERT_EQUAL_STRING("CAP,uart,OK,text=UART 0123456789 ABCDEF\r\n", out());
+}
+
+/* Same transactions as capture i2c_all_ids_calib: 3 ID reads + 22-byte read from 0xAA. */
+static void test_i2c_ids_and_calibration(void)
+{
+    cli_exec("i2c");
+    TEST_ASSERT_EQUAL_STRING(
+        "SELFTEST,lsm303d,OK,id=0x49,exp=0x49\r\n"
+        "SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4\r\n"
+        "SELFTEST,bmp180,OK,id=0x55,exp=0x55\r\n"
+        "CAP,bmp180_calib,OK,data=0198FFB8C7D17FE57FF55A71182E00048000DDF90B34\r\n",
+        out());
+    TEST_ASSERT_EQUAL(4, fake_board_i2c.count);
+    TEST_ASSERT_EQUAL_HEX8(0xAA, fake_board_i2c.journal[3].reg);
+    TEST_ASSERT_EQUAL(22, fake_board_i2c.journal[3].len);
+}
+
+static void test_i2c_calibration_read_failure(void)
+{
+    fake_i2c_fail_at(&fake_board_i2c, 3, BUS_ERR_TIMEOUT);
+    cli_exec("i2c");
+    TEST_ASSERT_NOT_NULL(strstr(out(), "CAP,bmp180_calib,FAIL,data=0000"));
+}
+
+static void test_sccb(void)
+{
+    cli_exec("sccb");
+    TEST_ASSERT_EQUAL_STRING("SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76\r\n"
+                             "SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73\r\n",
+                             out());
+}
+
+static void test_selftest_command(void)
+{
+    cli_exec("selftest");
+    TEST_ASSERT_NOT_NULL(strstr(out(), "SELFTEST,summary,"));
+}
+
+static void test_spi_id(void)
+{
+    static const uint8_t id[] = { 0xEF, 0x40, 0x16 };
+    fake_spi_reply(&fake_board_spi, id, sizeof id);
+    cli_exec("spi_id");
+    TEST_ASSERT_EQUAL_STRING("CAP,w25q32_jedec,OK,jedec=EF4016\r\n", out());
+}
+
+static void test_spi_id_wrong_chip(void)
+{
+    static const uint8_t id[] = { 0xEF, 0x40, 0x17 };
+    fake_spi_reply(&fake_board_spi, id, sizeof id);
+    cli_exec("spi_id");
+    TEST_ASSERT_EQUAL_STRING("CAP,w25q32_jedec,FAIL,jedec=EF4017\r\n", out());
+}
+
+/* Status bytes the driver reads during erase + program, then the 16 data bytes. */
+static void flash_replies(uint8_t first_data_byte)
+{
+    uint8_t r[6 + 16] = { 0x00, 0x02, 0x00, 0x00, 0x02, 0x00 };
+    for (unsigned i = 0; i < 16; i++) {
+        r[6 + i] = (uint8_t)(first_data_byte + i);
+    }
+    fake_spi_reply(&fake_board_spi, r, sizeof r);
+}
+
+static void test_spi_write_round_trip(void)
+{
+    flash_replies(0xA0);
+    cli_exec("spi_write");
+    TEST_ASSERT_EQUAL_STRING(
+        "CAP,w25q32_write,OK,addr=0x3FF000,read=A0A1A2A3A4A5A6A7A8A9AAABACADAEAF\r\n", out());
+    /* Erase and program both target the last sector. */
+    static const uint8_t erase[] = { 0x20, 0x3F, 0xF0, 0x00 };
+    static const uint8_t program[] = { 0x02, 0x3F, 0xF0, 0x00, 0xA0, 0xA1 };
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(erase, fake_board_spi.journal[3].mosi, 4);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(program, fake_board_spi.journal[8].mosi, 6);
+}
+
+static void test_spi_write_mismatch_is_data_error(void)
+{
+    flash_replies(0xB0);
+    cli_exec("spi_write");
+    TEST_ASSERT_EQUAL_STRING("CAP,w25q32_write,FAIL,addr=0x3FF000,"
+                             "read=B0B1B2B3B4B5B6B7B8B9BABBBCBDBEBF,err=DATA\r\n",
+                             out());
+}
+
+static void test_bad_addr_is_nack(void)
+{
+    cli_exec("bad_addr");
+    TEST_ASSERT_EQUAL_STRING("CAP,i2c_bad_addr,NACK,addr=0x50,err=NACK\r\n", out());
+    TEST_ASSERT_EQUAL_HEX8(0x50, fake_board_i2c.journal[0].addr);
+}
+
+static void test_bad_addr_unexpected_ack(void)
+{
+    (void)fake_i2c_add(&fake_board_i2c, 0x50);
+    cli_exec("bad_addr");
+    TEST_ASSERT_EQUAL_STRING("CAP,i2c_bad_addr,UNEXPECTED_ACK,addr=0x50,err=OK\r\n", out());
+}
+
+static void test_spi_speed(void)
+{
+    cli_exec("spi_slow");
+    TEST_ASSERT_EQUAL_UINT16(32, fake_board_spi_div);
+    cli_exec("spi_fast");
+    TEST_ASSERT_EQUAL_UINT16(4, fake_board_spi_div);
+    TEST_ASSERT_EQUAL_STRING("CAP,spi2_speed,OK,prescaler=32\r\nCAP,spi2_speed,OK,prescaler=4\r\n",
+                             out());
+}
+
+static void test_cam_clk_writes_and_verifies_clkrc(void)
+{
+    cli_exec("cam_clk 15");
+    TEST_ASSERT_EQUAL_STRING("CAP,ov7670_clkrc,OK,clkrc=0x0F\r\n", out());
+    TEST_ASSERT_EQUAL_HEX8(0x0F, camera->regs[0x11]);
+}
+
+static void test_cam_clk_rejects_bad_values(void)
+{
+    cli_exec("cam_clk 64");
+    cli_exec("cam_clk x");
+    TEST_ASSERT_EQUAL_STRING("CAP,ov7670_clkrc,FAIL,err=PARAM\r\nCAP,ov7670_clkrc,FAIL,err=PARAM\r\n",
+                             out());
+    TEST_ASSERT_EQUAL(0, fake_board_i2c.count);
+}
+
+static void test_cam_clk_silent_camera(void)
+{
+    camera->addr = 0x30;
+    cli_exec("cam_clk 1");
+    TEST_ASSERT_EQUAL_STRING("CAP,ov7670_clkrc,FAIL,clkrc=0x00\r\n", out());
+}
+
+static void test_unknown_and_empty(void)
+{
+    cli_exec("");
+    cli_exec("reboot");
+    TEST_ASSERT_EQUAL_STRING("unknown command: reboot (try help)\r\n", out());
+}
+
+static void poll_all(void)
+{
+    for (int i = 0; i < 64; i++) {
+        cli_poll();
+    }
+}
+
+static void test_start_prints_prompt(void)
+{
+    cli_start();
+    TEST_ASSERT_EQUAL_STRING("\r\nconsole ready, type help\r\n> ", out());
+}
+
+/* CR LF counts once; backspace edits; the line is echoed only on Enter. */
+static void test_poll_line_editing(void)
+{
+    cli_start();
+    fake_board_reset();
+    fake_board_type("uarx\bt\r\n");
+    poll_all();
+    TEST_ASSERT_EQUAL_STRING("uart\r\nCAP,uart,OK,text=UART 0123456789 ABCDEF\r\n> ", out());
+}
+
+static void test_poll_ignores_control_bytes_and_overflow(void)
+{
+    cli_start();
+    fake_board_reset();
+    fake_board_type("\x01\x7f");
+    fake_board_type("0123456789012345678901234567890123456789\r");
+    poll_all();
+    /* 31 characters kept (buffer of 32), the rest dropped. */
+    TEST_ASSERT_EQUAL_STRING("0123456789012345678901234567890\r\n"
+                             "unknown command: 0123456789012345678901234567890 (try help)\r\n> ",
+                             out());
+}
+
+static void test_poll_without_input_does_nothing(void)
+{
+    cli_poll();
+    TEST_ASSERT_EQUAL_STRING("", out());
+    TEST_ASSERT_EQUAL_UINT32(10, fake_board_clock.now_ms);
+}
+
+int main(void)
+{
+    UNITY_BEGIN();
+    RUN_TEST(test_help);
+    RUN_TEST(test_marker_frames_every_command);
+    RUN_TEST(test_i2c_ids_and_calibration);
+    RUN_TEST(test_i2c_calibration_read_failure);
+    RUN_TEST(test_sccb);
+    RUN_TEST(test_selftest_command);
+    RUN_TEST(test_spi_id);
+    RUN_TEST(test_spi_id_wrong_chip);
+    RUN_TEST(test_spi_write_round_trip);
+    RUN_TEST(test_spi_write_mismatch_is_data_error);
+    RUN_TEST(test_bad_addr_is_nack);
+    RUN_TEST(test_bad_addr_unexpected_ack);
+    RUN_TEST(test_spi_speed);
+    RUN_TEST(test_cam_clk_writes_and_verifies_clkrc);
+    RUN_TEST(test_cam_clk_rejects_bad_values);
+    RUN_TEST(test_cam_clk_silent_camera);
+    RUN_TEST(test_unknown_and_empty);
+    RUN_TEST(test_start_prints_prompt);
+    RUN_TEST(test_poll_line_editing);
+    RUN_TEST(test_poll_ignores_control_bytes_and_overflow);
+    RUN_TEST(test_poll_without_input_does_nothing);
+    return UNITY_END();
+}

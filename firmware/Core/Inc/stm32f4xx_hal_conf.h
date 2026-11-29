@@ -53,7 +53,7 @@
 /* #define HAL_SRAM_MODULE_ENABLED */
 /* #define HAL_SDRAM_MODULE_ENABLED */
 /* #define HAL_HASH_MODULE_ENABLED */
-#define HAL_I2C_MODULE_ENABLED
+#define HAL_I2C_MODULE_ENABLED    /* I2C1: GY-89 sensors and camera SCCB */
 /* #define HAL_I2S_MODULE_ENABLED */
 /* #define HAL_IWDG_MODULE_ENABLED */
 /* #define HAL_LTDC_MODULE_ENABLED */
@@ -62,9 +62,9 @@
 /* #define HAL_SAI_MODULE_ENABLED */
 /* #define HAL_SD_MODULE_ENABLED */
 /* #define HAL_MMC_MODULE_ENABLED */
-#define HAL_SPI_MODULE_ENABLED
+#define HAL_SPI_MODULE_ENABLED    /* SPI1: W25Q32 flash */
 /* #define HAL_TIM_MODULE_ENABLED */
-#define HAL_UART_MODULE_ENABLED
+#define HAL_UART_MODULE_ENABLED    /* USART2: console over ST-LINK VCP */
 /* #define HAL_USART_MODULE_ENABLED */
 /* #define HAL_IRDA_MODULE_ENABLED */
 /* #define HAL_SMARTCARD_MODULE_ENABLED */
@@ -81,13 +81,13 @@
 /* #define HAL_SPDIFRX_MODULE_ENABLED */
 /* #define HAL_DFSDM_MODULE_ENABLED */
 /* #define HAL_LPTIM_MODULE_ENABLED */
-#define HAL_GPIO_MODULE_ENABLED
-#define HAL_EXTI_MODULE_ENABLED
-#define HAL_DMA_MODULE_ENABLED
-#define HAL_RCC_MODULE_ENABLED
-#define HAL_FLASH_MODULE_ENABLED
-#define HAL_PWR_MODULE_ENABLED
-#define HAL_CORTEX_MODULE_ENABLED
+#define HAL_GPIO_MODULE_ENABLED    /* pins and flash chip select */
+/* #define HAL_EXTI_MODULE_ENABLED */
+#define HAL_DMA_MODULE_ENABLED    /* DMA handle types required by the I2C, SPI and UART modules */
+#define HAL_RCC_MODULE_ENABLED    /* clock tree and MCO1 (camera clock) */
+#define HAL_FLASH_MODULE_ENABLED    /* flash latency macros used by the RCC and HAL core modules */
+#define HAL_PWR_MODULE_ENABLED    /* voltage scaling macros in SystemClock_Config */
+#define HAL_CORTEX_MODULE_ENABLED    /* SysTick and NVIC */
 
 /* ########################## HSE/HSI Values adaptation ##################### */
 /**

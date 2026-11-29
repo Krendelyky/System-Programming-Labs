@@ -25,12 +25,12 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 | Шар | Може включати | Не може включати |
 |---|---|---|
 | `App/` | `Devices/*.h`, `Platform/board.h`, `Platform/bus.h`, libc | `stm32f4xx_hal*.h`, `main.h`, `board_config.h` |
-| `Devices/` | `Platform/bus.h`, libc | усе з HAL/CMSIS, `board.h`, `board_config.h`, `main.h`, інші драйвери |
+| `Devices/` | `Platform/bus.h`, `Devices/common/*.h` (байтовий порядок, масштабування — без доступу до шини), libc | усе з HAL/CMSIS, `board.h`, `board_config.h`, `main.h`, інші драйвери |
 | `Platform/` | HAL, `main.h`, `bus.h`, `board_config.h` | `Devices/`, `App/` |
 | `Core/` | усе (тут лише ініціалізація і виклик `App`) | — |
 | `tests/` | `Devices/`, `App/`, `Platform/bus.h`, `Platform/board.h` (з fake-реалізацією `board_*()`), fake-реалізації шин | HAL, `board_config.h` |
 
-Правило перевіряється автоматично (`make check-deps`, також у CI): grep за `#include` у `App/` і `Devices/`.
+Правило перевіряється автоматично (`make check-deps`, також у CI): текстова перевірка `#include` у `App/`, `Devices/`, `Platform/` і перевірка транзитивних залежностей компілятором (`gcc -MM`), див. `docs/architecture.md`.
 Будь-який збіг із забороненим заголовком ламає збірку.
 
 ## 2. Інтерфейс шини (`Platform/bus.h`)
@@ -43,7 +43,9 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 - `spi_dev_t::transaction(segs, n)` тримає CS низьким на всі сегменти. `tx == NULL` → передаються `0xFF`, `rx == NULL` → прийняте відкидається.
   Команда WREN (`0x06`) — окрема транзакція, щоб mock-тест міг перевірити послідовність WREN → PROGRAM → READ STATUS.
 - `sys_clock_t`: `delay_ms`, `now_ms`. У тестах — fake-годинник без реального очікування.
+- `bus_status_str()` реалізовано в HAL-вільному `Platform/bus.c` (не в `bus_hal.c`), щоб тести лінкували ту саму функцію, що й прошивка.
 - `gpio_line_t`: `write(level)`, `read()` — RESET/PWDN камери, маркер для аналізатора (`board_debug_marker()`, PB0 = Arduino A3, `docs/pinout.md`).
+- `board.h` також дає `board_console_getc(timeout_ms)` (консоль `App/cli.c`) і `board_spi_flash_set_clock_div(div)` (команди `spi_slow`/`spi_fast` для запису SPI аналізатором).
 
 Відображення помилок HAL у реалізації `Platform/`:
 
