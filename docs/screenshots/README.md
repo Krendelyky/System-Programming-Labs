@@ -15,7 +15,7 @@
 | Файл | Зміст |
 |---|---|
 | [`Screenshot_2026-11-28_18-53-20.png`](lab2/Screenshot_2026-11-28_18-53-20.png) | UART-термінал: I²C-скан (0x1D, 0x21, 0x6B, 0x77) і рядки `SELFTEST` з ID усіх пристроїв (усі OK) |
-| [`Screenshot_2026-11-28_19-27-11.png`](lab2/Screenshot_2026-11-28_19-27-11.png) | STM32CubeMX, Pinout view: I2C1, SPI2 + FLASH_CS, піни OV7670 (D0–D7, VSYNC, HREF, PCLK, RESET, PWDN), MCO1 |
+| [`Screenshot_2026-11-29_12-56-25.png`](lab2/Screenshot_2026-11-29_12-56-25.png) | STM32CubeMX, Pinout view: I2C1, SPI2 + FLASH_CS, піни OV7670 (D0–D7, VSYNC, HREF, PCLK, RESET, PWDN), MCO1, маркер DBG_MARKER (PB0) |
 | [`Screenshot_2026-11-28_19-31-43.png`](lab2/Screenshot_2026-11-28_19-31-43.png) | STM32CubeMX, SPI2: Full-Duplex Master, mode 0, prescaler 4 → 10.5 Мбіт/с, NSS програмний |
 | [`Screenshot_2026-11-28_19-33-23.png`](lab2/Screenshot_2026-11-28_19-33-23.png) | STM32CubeMX, GPIO: початкові рівні (FLASH_CS = High), входи камери без підтяжки |
 | [`Screenshot_2026-11-28_19-34-13.png`](lab2/Screenshot_2026-11-28_19-34-13.png) | STM32CubeMX, Clock Configuration: MCO1 = HSI 16 МГц (XCLK камери) |

@@ -69,6 +69,8 @@ void Error_Handler(void);
 #define CAM_D4_GPIO_Port GPIOC
 #define CAM_D5_Pin GPIO_PIN_5
 #define CAM_D5_GPIO_Port GPIOC
+#define DBG_MARKER_Pin GPIO_PIN_0
+#define DBG_MARKER_GPIO_Port GPIOB
 #define FLASH_CS_Pin GPIO_PIN_12
 #define FLASH_CS_GPIO_Port GPIOB
 #define CAM_D6_Pin GPIO_PIN_6
