@@ -16,7 +16,10 @@ COVERAGE_FLAGS ?=
 INCLUDES = -Ifakes -Ivendor/unity -I$(FW)/App -I$(FW)/Platform \
            $(addprefix -I,$(patsubst %/,%,$(sort $(dir $(wildcard $(FW)/Devices/*/*.h)))))
 
-CFLAGS  = -std=c11 -O0 -g $(SANITIZE) $(COVERAGE_FLAGS) $(INCLUDES) -MMD -MP
+# Logic analyzer exports used as test vectors (fakes/capture.c).
+CAPTURES_DIR = $(abspath ../docs/captures)
+CFLAGS  = -std=c11 -O0 -g $(SANITIZE) $(COVERAGE_FLAGS) $(INCLUDES) -MMD -MP \
+          -DCAPTURES_DIR=\"$(CAPTURES_DIR)\"
 LDFLAGS = $(SANITIZE) $(COVERAGE_FLAGS)
 WARNINGS = -Wall -Wextra -Werror
 
