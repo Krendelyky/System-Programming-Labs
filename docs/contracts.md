@@ -1,0 +1,113 @@
+# Контракти між напрямами ЛР2
+
+Цей документ фіксує домовленості, від яких залежать усі напрями.
+Змінювати їх можна лише через PR, у якому погодилися обидві сторони контракту.
+
+| Контракт | Хто постачає → хто використовує | Де в коді |
+|---|---|---|
+| Інтерфейс шини | Структура проєкту (5) → драйвери і тести (6) | `firmware/Platform/bus.h` |
+| Знання про плату | Pinout (2) → платформений шар (5) | `firmware/Platform/board_config.h`, `board.h`, `docs/pinout.md` |
+| Формат самоперевірки | Прошивка → тести, звіт (1), скрипти розбору | цей документ, розділ 4 |
+| Записи аналізатора | Апаратура (3) → аналіз (4) → тести (6) | цей документ, розділ 5 |
+
+## 1. Шари і правило залежностей
+
+```
+firmware/
+├── Core/        ← CubeMX: main.c, MX_*_Init, IRQ. Свій код лише в USER CODE.
+├── Drivers/     ← CMSIS + HAL від ST. Не редагуються.
+├── Platform/    ← bus.h, board.h, board_config.h, реалізації шин над HAL
+├── Devices/     ← драйвери: lsm303d, l3gd20, bmp180, w25q, ov7670
+└── App/         ← самоперевірка, логіка продукту
+tests/           ← хостові тести (gcc + Unity), fake/mock шин
+```
+
+| Шар | Може включати | Не може включати |
+|---|---|---|
+| `App/` | `Devices/*.h`, `Platform/board.h`, `Platform/bus.h`, libc | `stm32f4xx_hal*.h`, `main.h`, `board_config.h` |
+| `Devices/` | `Platform/bus.h`, `Devices/common/*.h` (байтовий порядок, масштабування — без доступу до шини), libc | усе з HAL/CMSIS, `board.h`, `board_config.h`, `main.h`, інші драйвери |
+| `Platform/` | HAL, `main.h`, `bus.h`, `board_config.h` | `Devices/`, `App/` |
+| `Core/` | усе (тут лише ініціалізація і виклик `App`) | — |
+| `tests/` | `Devices/`, `App/`, `Platform/bus.h`, `Platform/board.h` (з fake-реалізацією `board_*()`), fake-реалізації шин | HAL, `board_config.h` |
+
+Правило перевіряється автоматично (`make check-deps`, також у CI): текстова перевірка `#include` у `App/`, `Devices/`, `Platform/` і перевірка транзитивних залежностей компілятором (`gcc -MM`), див. `docs/architecture.md`.
+Будь-який збіг із забороненим заголовком ламає збірку.
+
+## 2. Інтерфейс шини (`Platform/bus.h`)
+
+- Усі виклики блокувальні й повертають `bus_status_t`: `BUS_OK`, `BUS_ERR_NACK`, `BUS_ERR_TIMEOUT`, `BUS_ERR_BUSY`, `BUS_ERR_PARAM`, `BUS_ERR_IO`.
+- Ще два коди повертають лише драйвери (`Devices/`), реалізація шини в `Platform/` їх ніколи не видає: `BUS_ERR_ID` — чип відповів, але ID-регістр має неочікуване значення; `BUS_ERR_DATA` — обмін успішний, але дані некоректні (наприклад, калібрувальні коефіцієнти BMP180 `0x0000` або `0xFFFF`).
+- Адреси I²C 7-бітні (`0x1D`, `0x6B`, `0x77`, `0x21`); зсув на R/W робить реалізація.
+- `i2c_bus_t`: `write`, `read`, `write_read` (повторний START). Хелпери: `i2c_read_regs`, `i2c_write_reg`.
+- **SCCB (OV7670) не підтримує повторного START**: драйвер камери використовує `write()`, потім `read()`, і ніколи `write_read()`.
+- `spi_dev_t::transaction(segs, n)` тримає CS низьким на всі сегменти. `tx == NULL` → передаються `0xFF`, `rx == NULL` → прийняте відкидається.
+  Команда WREN (`0x06`) — окрема транзакція, щоб mock-тест міг перевірити послідовність WREN → PROGRAM → READ STATUS.
+- `sys_clock_t`: `delay_ms`, `now_ms`. У тестах — fake-годинник без реального очікування.
+- `bus_status_str()` реалізовано в HAL-вільному `Platform/bus.c` (не в `bus_hal.c`), щоб тести лінкували ту саму функцію, що й прошивка.
+- `gpio_line_t`: `write(level)`, `read()` — RESET/PWDN камери, маркер для аналізатора (`board_debug_marker()`, PB0 = Arduino A3, `docs/pinout.md`).
+- `board.h` також дає `board_console_getc(timeout_ms)` (консоль `App/cli.c`) і `board_spi_flash_set_clock_div(div)` (команди `spi_slow`/`spi_fast` для запису SPI аналізатором).
+
+Відображення помилок HAL у реалізації `Platform/`:
+
+| HAL | `bus_status_t` |
+|---|---|
+| `HAL_OK` | `BUS_OK` |
+| `HAL_TIMEOUT` | `BUS_ERR_TIMEOUT` |
+| `HAL_BUSY` | `BUS_ERR_BUSY` |
+| `HAL_ERROR` + `HAL_I2C_GetError() & HAL_I2C_ERROR_AF` | `BUS_ERR_NACK` |
+| `HAL_ERROR`, інше | `BUS_ERR_IO` |
+
+## 3. Конвенція драйвера (`Devices/`)
+
+```c
+typedef struct {
+    const i2c_bus_t *bus;
+    uint8_t addr;
+    /* калібрування, поточні налаштування */
+} bmp180_t;
+
+bus_status_t bmp180_init(bmp180_t *dev, const i2c_bus_t *bus, uint8_t addr7, const sys_clock_t *clk);
+bus_status_t bmp180_read_id(bmp180_t *dev, uint8_t *id);
+
+/* Чисті функції перетворення — без шини, тестуються напряму прикладами з datasheet */
+int32_t bmp180_compensate_temp(const bmp180_calib_t *c, int32_t ut, int32_t *b5_out);
+```
+
+- Драйвер не знає адреси «за замовчуванням»: адресу передає `App/` з `BOARD_ADDR_*` (`board.h`).
+- Очікувані ID — константи драйвера: LSM303D `0x49` (reg `0x0F`), L3GD20 `0xD4` (reg `0x0F`), BMP180 `0x55` (reg `0xD0`), OV7670 PID `0x76` / VER `0x73` (reg `0x0A`/`0x0B`), W25Q32 JEDEC `EF 40 16` (cmd `0x9F`).
+- Неочікуваний ID — помилка ініціалізації (`BUS_ERR_ID`), а не попередження. Некоректна калібровка — `BUS_ERR_DATA`.
+
+## 4. Формат самоперевірки (UART, 115200 8N1)
+
+Кожен рядок — CSV без пробілів, закінчується `\r\n`:
+
+```
+SELFTEST,<device>,<status>[,<key>=<value>]...
+```
+
+- `<device>`: `lsm303d`, `l3gd20`, `bmp180`, `ov7670_pid`, `ov7670_ver`, `w25q32`, далі за потреби з тим самим префіксом.
+- `<status>`: `OK` | `FAIL` | `SKIP`.
+- `<key>`: `[a-z0-9_]+`. Фізичні величини мають одиницю в імені ключа: `t_c=23.4`, `p_pa=100812`, `acc_mg=1003`, `gyro_dps=0.4`.
+- `<value>`: hex з префіксом `0x` або `0x`-без для JEDEC (`jedec=EF4016`), десяткові числа — з крапкою. Без пробілів і ком.
+- При `FAIL` додається `err=<bus_status_str()>`: `NACK`, `TIMEOUT`, `BUSY`, `PARAM`, `IO`, `ID`, `DATA`.
+- Завершальний рядок: `SELFTEST,summary,<OK|FAIL>,pass=<n>,fail=<m>`.
+
+Регулярний вираз для розбору: `^SELFTEST,([a-z0-9_]+),(OK|FAIL|SKIP)((,[a-z0-9_]+=[^,\s]+)*)$`
+
+Приклад (реальний вивід стенда, 2026-11-28):
+
+```
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+```
+
+## 5. Записи логічного аналізатора (`docs/captures/`)
+
+- Ім'я: `<інтерфейс>_<пристрій>_<операція>.sr`, наприклад `i2c_lsm303d_whoami.sr`, `spi_w25q32_jedec.sr`, `sccb_ov7670_pid.sr`, `i2c_all_selftest.sr`.
+- Поруч — `<те саме ім'я>.md`: частота дискретизації, тригер, призначення каналів (профіль A/B — `docs/pinout.md`, розд. 8), коміт прошивки, команда, що ініціює транзакцію.
+- Декодовані байти (експорт `sigrok-cli`) — `<ім'я>.txt`; з них беруться тестові вектори для `tests/`.
+

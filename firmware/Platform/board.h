@@ -1,0 +1,64 @@
+/**
+ * @file    board.h
+ * @brief   Public, HAL-free API of the board layer (NUCLEO-F411RE stand, LR2).
+ *
+ * App/ and main.c obtain every bus and line through these getters and hand
+ * them to drivers. Nothing here exposes HAL types, so App/ can include it
+ * without breaking the dependency rule (App/ must not see stm32f4xx_hal*.h).
+ *
+ * Which pin / peripheral is behind each getter is defined in exactly one
+ * place: board_config.h (mirrors docs/pinout.md and firmware.ioc).
+ */
+#ifndef PLATFORM_BOARD_H
+#define PLATFORM_BOARD_H
+
+#include "bus.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* 7-bit I2C addresses on this stand (depend on module straps, so they live here,
+ * not in the drivers). App/ passes them to the device init functions. */
+#define BOARD_ADDR_LSM303D   0x1Du   /* GY-89 SDO/SA0 = 1 (module pull-up) */
+#define BOARD_ADDR_L3GD20    0x6Bu   /* GY-89 SDO/SA0 = 1                  */
+#define BOARD_ADDR_BMP180    0x77u   /* fixed by the chip                  */
+#define BOARD_ADDR_OV7670    0x21u   /* SCCB: 0x42 write / 0x43 read       */
+
+/** Call once after the CubeMX MX_*_Init() functions. */
+void board_init(void);
+
+/** I2C1 @ 100 kHz: GY-89 (LSM303D 0x1D, L3GD20 0x6B, BMP180 0x77) + OV7670 SCCB 0x21. */
+const i2c_bus_t *board_i2c_sensors(void);
+
+/** SPI2 mode 0 @ 10.5 MHz with software CS on PB12: W25Q32 flash. */
+const spi_dev_t *board_spi_flash(void);
+
+/** SysTick-based millisecond clock. */
+const sys_clock_t *board_clock(void);
+
+/** OV7670 control lines. RESET: 0 = in reset. PWDN: 1 = powered down. */
+const gpio_line_t *board_cam_reset(void);
+const gpio_line_t *board_cam_pwdn(void);
+
+/** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
+const gpio_line_t *board_debug_marker(void);
+
+/** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1). */
+void board_console_write(const char *buf, size_t len);
+
+/** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1. */
+int board_console_getc(uint32_t timeout_ms);
+
+/**
+ * Change the SPI2 clock divider of the flash bus (APB1 42 MHz / div).
+ * div: 2, 4, 8, ..., 256. 4 = 10.5 MHz (default), 32 = 1.3125 MHz (slow enough
+ * for the logic analyzer). Anything else -> BUS_ERR_PARAM, bus unchanged.
+ */
+bus_status_t board_spi_flash_set_clock_div(uint16_t div);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PLATFORM_BOARD_H */
