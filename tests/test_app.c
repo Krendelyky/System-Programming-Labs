@@ -2,6 +2,7 @@
 
 #include "app.h"
 #include "fake_board.h"
+#include "fake_flash.h"
 #include "sensor_fixtures.h"
 #include "unity.h"
 
@@ -69,6 +70,26 @@ static void test_tick_logs_queued_events(void)
         strstr(fake_board_console, "EVT t_us=12500123 name=shock boot=0 value=3500\r\n"));
 }
 
+/* With a flash on the board the boot is counted and events are journalled. */
+static void test_events_reach_the_journal(void)
+{
+    static fake_flash_t chip;
+    fake_flash_init(&chip);
+    fake_board_flash = &chip.dev;
+    app_start();
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "JOURNAL,OK,boot=1,records=0\r\n"));
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_DOOR, 77, 200));
+    for (int i = 0; i < 200; i++) {
+        app_tick();
+        fake_board_clock.now_ms++;
+    }
+    TEST_ASSERT_EQUAL_UINT32(1, journal_count(app_journal()));
+    journal_record_t r;
+    TEST_ASSERT_EQUAL(BUS_OK, journal_get(app_journal(), 0, &r));
+    TEST_ASSERT_EQUAL(EVENT_DOOR, r.event.type);
+    TEST_ASSERT_EQUAL_UINT32(1, r.event.boot);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -77,5 +98,6 @@ int main(void)
     RUN_TEST(test_start_ends_with_console_prompt);
     RUN_TEST(test_tick_serves_the_console);
     RUN_TEST(test_tick_logs_queued_events);
+    RUN_TEST(test_events_reach_the_journal);
     return UNITY_END();
 }

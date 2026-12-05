@@ -1,10 +1,12 @@
 #include "app.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "board.h"
 #include "cli.h"
 #include "events.h"
+#include "journal.h"
 #include "monitor.h"
 #include "ov7670.h"
 #include "sched.h"
@@ -23,6 +25,7 @@ static sched_t sched;
 static events_t events;
 static config_t config;
 static monitor_t monitor;
+static journal_t journal;
 
 static bool task_console(void *ctx)
 {
@@ -60,6 +63,11 @@ static bool task_monitor(void *ctx)
     return monitor_run(ctx, &sensors, board_micros());
 }
 
+static bool task_journal(void *ctx)
+{
+    return journal_task(ctx);
+}
+
 /* One event per pass: printing a line takes milliseconds of UART time. */
 static bool task_events(void *ctx)
 {
@@ -70,6 +78,7 @@ static bool task_events(void *ctx)
     char line[96];
     event_format(line, sizeof line, &e);
     console_line(NULL, line);
+    (void)journal_add(&journal, &e, NULL, 0);
     return true;
 }
 
@@ -83,6 +92,7 @@ static sched_task_t tasks[] = {
     { .name = "baro_poll", .run = task_baro_poll, .ctx = &sensors },
     { .name = "monitor", .run = task_monitor, .ctx = &monitor },
     { .name = "events", .run = task_events, .ctx = &events },
+    { .name = "journal", .run = task_journal, .ctx = &journal },
     { .name = "console", .run = task_console },
 };
 
@@ -103,9 +113,14 @@ void app_start(void)
     (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), board_clock());
     (void)selftest_scan_i2c(&env);
     (void)selftest_run(&env);
-    console_line(NULL, "========================================");
     sensors_init(&sensors, board_i2c_sensors(), board_clock());
-    events_init(&events, 0); /* the boot number comes with the journal */
+    const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
+    char line[96];
+    (void)snprintf(line, sizeof line, "JOURNAL,%s,boot=%lu,records=%lu", bus_status_str(st),
+                   (unsigned long)journal.boot, (unsigned long)journal_count(&journal));
+    console_line(NULL, line);
+    events_init(&events, journal.boot);
+    console_line(NULL, "========================================");
     config = config_default();
     monitor_init(&monitor, &config, &events);
     cli_start();
@@ -120,6 +135,11 @@ void app_tick(void)
 events_t *app_events(void)
 {
     return &events;
+}
+
+journal_t *app_journal(void)
+{
+    return &journal;
 }
 
 /* Never returns, so the host tests cannot call it: excluded from coverage. */

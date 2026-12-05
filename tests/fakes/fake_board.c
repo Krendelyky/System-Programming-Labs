@@ -13,6 +13,7 @@ size_t fake_board_console_len;
 unsigned fake_board_init_calls;
 uint16_t fake_board_spi_div;
 uint64_t fake_board_extra_us;
+const spi_dev_t *fake_board_flash;
 
 static char typed[256];
 static size_t typed_len, typed_pos;
@@ -54,6 +55,7 @@ void fake_board_reset(void)
     fake_board_init_calls = 0;
     fake_board_spi_div = 4;
     fake_board_extra_us = 0;
+    fake_board_flash = NULL;
     typed_len = 0;
     typed_pos = 0;
 }
@@ -96,7 +98,7 @@ const i2c_bus_t *board_i2c_sensors(void)
 
 const spi_dev_t *board_spi_flash(void)
 {
-    return &fake_board_spi.dev;
+    return fake_board_flash != NULL ? fake_board_flash : &fake_board_spi.dev;
 }
 
 const sys_clock_t *board_clock(void)

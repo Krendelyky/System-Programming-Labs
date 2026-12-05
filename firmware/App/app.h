@@ -6,6 +6,7 @@
 #define APP_APP_H
 
 #include "events.h"
+#include "journal.h"
 
 /* Boot sequence: banner, camera reset, I2C scan, self-test, sensors, console prompt. */
 void app_start(void);
@@ -15,6 +16,7 @@ void app_tick(void);
 
 /* The event queue of the running application (valid after app_start()). */
 events_t *app_events(void);
+journal_t *app_journal(void);
 
 /* app_start(), then app_tick() forever. Never returns. */
 void app_run(void);
