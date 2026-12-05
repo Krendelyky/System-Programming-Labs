@@ -8,17 +8,20 @@
 #include "config.h"
 #include "detect_env.h"
 #include "detect_motion.h"
+#include "detect_site.h"
 #include "events.h"
 #include "sensors.h"
 
 typedef struct {
     const config_t *cfg;
     events_t *events;
-    uint32_t seen_accel, seen_rate, seen_air; /* sample counters already processed */
+    uint32_t seen_accel, seen_rate, seen_mag, seen_air; /* samples already processed */
     peak_t shock, rotation;
     tilt_t tilt;
     altitude_t altitude;
     corridor_t temperature;
+    vibration_t vibration;
+    door_t door;
 } monitor_t;
 
 void monitor_init(monitor_t *m, const config_t *cfg, events_t *events);

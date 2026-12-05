@@ -9,6 +9,8 @@ void monitor_reset(monitor_t *m)
     memset(&m->tilt, 0, sizeof m->tilt);
     memset(&m->altitude, 0, sizeof m->altitude);
     memset(&m->temperature, 0, sizeof m->temperature);
+    memset(&m->vibration, 0, sizeof m->vibration);
+    memset(&m->door, 0, sizeof m->door);
 }
 
 void monitor_init(monitor_t *m, const config_t *cfg, events_t *events)
@@ -32,7 +34,10 @@ static void on_accel(monitor_t *m, const vec3_t *a, uint64_t now_us)
 {
     const uint32_t now_ms = (uint32_t)(now_us / 1000U);
     int32_t value = 0;
-    if (m->cfg->mode != MODE_CARGO) {
+    if (m->cfg->mode == MODE_SITE) {
+        if (vibration_feed(&m->vibration, a, m->cfg->vibration_mg, now_ms, &value)) {
+            (void)events_push(m->events, EVENT_VIBRATION, now_us, value);
+        }
         return;
     }
     if (peak_feed(&m->shock, (int32_t)vec3_norm(a), m->cfg->shock_mg, now_ms, &value)) {
@@ -52,6 +57,15 @@ static void on_rate(monitor_t *m, const vec3_t *w_mdps, uint64_t now_us)
     if (peak_feed(&m->rotation, (int32_t)(vec3_norm(w_mdps) / 1000U), m->cfg->rotation_dps,
                   (uint32_t)(now_us / 1000U), &value)) {
         (void)events_push(m->events, EVENT_ROTATION, now_us, value);
+    }
+}
+
+static void on_mag(monitor_t *m, const vec3_t *field, uint64_t now_us)
+{
+    int32_t change = 0;
+    if (m->cfg->mode == MODE_SITE &&
+        door_feed(&m->door, field, m->cfg->door_mgauss, &change)) {
+        (void)events_push(m->events, EVENT_DOOR, now_us, change);
     }
 }
 
@@ -75,6 +89,7 @@ bool monitor_run(monitor_t *m, const sensors_t *s, uint64_t now_us)
 {
     const bool accel = fresh(&m->seen_accel, s->accel_count);
     const bool rate = fresh(&m->seen_rate, s->rate_count);
+    const bool mag = fresh(&m->seen_mag, s->mag_count);
     const bool air = fresh(&m->seen_air, s->air_count);
     if (!m->cfg->armed) {
         monitor_reset(m);
@@ -86,8 +101,11 @@ bool monitor_run(monitor_t *m, const sensors_t *s, uint64_t now_us)
     if (rate) {
         on_rate(m, &s->rate_mdps, now_us);
     }
+    if (mag) {
+        on_mag(m, &s->mag_mgauss, now_us);
+    }
     if (air) {
         on_air(m, &s->air, now_us);
     }
-    return accel || rate || air;
+    return accel || rate || mag || air;
 }

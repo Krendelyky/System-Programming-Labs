@@ -122,6 +122,33 @@ static void test_climb_and_warm_box_become_events(void)
     expect_none();
 }
 
+static void mag(int32_t x)
+{
+    s.mag_mgauss = (vec3_t){ x, 0, 400 };
+    s.mag_count++;
+    now_us += 160000;
+    (void)monitor_run(&m, &s, now_us);
+}
+
+static void test_site_mode_reports_vibration_and_door(void)
+{
+    cfg.mode = MODE_SITE;
+    for (int i = 0; i < 4; i++) {
+        mag(0);
+    }
+    mag(300);
+    mag(300);
+    expect(EVENT_DOOR, 300);
+    for (int i = 0; i <= 100; i++) {
+        accel(i % 2 ? 300 : -300, 1000);
+    }
+    event_t e;
+    TEST_ASSERT_TRUE(events_pop(&events, &e));
+    TEST_ASSERT_EQUAL(EVENT_VIBRATION, e.type);
+    TEST_ASSERT_INT32_WITHIN(5, 300, e.value);
+    expect_none();
+}
+
 static void test_a_sample_is_evaluated_once(void)
 {
     accel(0, 1000);
@@ -136,6 +163,7 @@ int main(void)
     RUN_TEST(test_nothing_while_disarmed_and_pose_is_taken_on_arming);
     RUN_TEST(test_cargo_detectors_are_off_in_site_mode);
     RUN_TEST(test_climb_and_warm_box_become_events);
+    RUN_TEST(test_site_mode_reports_vibration_and_door);
     RUN_TEST(test_a_sample_is_evaluated_once);
     return UNITY_END();
 }

@@ -21,6 +21,8 @@ typedef struct {
     int32_t temp_min_dc;  /* FR-05: temperature corridor, 0.1 degC ...  */
     int32_t temp_max_dc;
     int32_t temp_ms;      /* ... left for longer than this              */
+    int32_t vibration_mg; /* FR-06: RMS over one second                 */
+    int32_t door_mgauss;  /* FR-07: change of the magnetic field        */
 } config_t;
 
 static inline config_t config_default(void)
@@ -36,6 +38,8 @@ static inline config_t config_default(void)
         .temp_min_dc = 20,
         .temp_max_dc = 80,
         .temp_ms = 60000,
+        .vibration_mg = 100, /* starting values: tune on the stand */
+        .door_mgauss = 150,
     };
 }
 
