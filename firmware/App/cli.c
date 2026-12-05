@@ -30,6 +30,7 @@
 
 static char line_buf[LINE_MAX];
 static unsigned line_len;
+static cli_product_t product;
 
 static void out_raw(const char *s)
 {
@@ -84,6 +85,8 @@ static void cmd_help(void)
 {
     out("commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,");
     out("          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, uart");
+    out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
+    out("          seal <password>, unseal <password>");
 }
 
 /* IDs of the GY-89 sensors, then a multi-byte read: the 22 BMP180 calibration bytes. */
@@ -186,7 +189,103 @@ static void cmd_cam_clk(const char *arg)
     out("CAP,ov7670_clkrc,%s,clkrc=0x%02X", cap_status(st), v);
 }
 
+/* ------------------------------------------------------- product commands */
+static void print_state(void)
+{
+    const settings_t *s = product.settings;
+    out("CFG,OK,mode=%s,armed=%u,sealed=%u", s->cfg.mode == MODE_SITE ? "site" : "cargo",
+        (unsigned)s->cfg.armed, (unsigned)s->sealed);
+}
+
+static void cmd_config(void)
+{
+    print_state();
+    const char *name;
+    int32_t value;
+    for (size_t i = 0; settings_value_at(product.settings, i, &name, &value); i++) {
+        out("CFG,%s=%ld", name, (long)value);
+    }
+}
+
+/* Reports the outcome of a change and stores it. restart: the detectors have to
+ * forget the old pose and history. */
+static void apply(set_status_t st, bool restart)
+{
+    if (st != SET_OK) {
+        out("CFG,FAIL,err=%s", settings_status_str(st));
+        return;
+    }
+    if (restart) {
+        monitor_reset(product.monitor);
+    }
+    const bus_status_t saved =
+        product.flash != NULL ? settings_save(product.settings, product.flash) : BUS_ERR_IO;
+    if (saved != BUS_OK) {
+        out("CFG,WARN,not stored,err=%s", bus_status_str(saved));
+    }
+    print_state();
+}
+
+static void cmd_set(const char *args)
+{
+    char name[LINE_MAX];
+    const char *space = strchr(args, ' ');
+    if (space == NULL) {
+        out("CFG,FAIL,err=%s", settings_status_str(SET_UNKNOWN));
+        return;
+    }
+    const size_t n = (size_t)(space - args);
+    memcpy(name, args, n);
+    name[n] = '\0';
+    char *end = NULL;
+    const long value = strtol(space + 1, &end, 10);
+    if (end == space + 1 || *end != '\0') {
+        out("CFG,FAIL,err=%s", settings_status_str(SET_RANGE));
+        return;
+    }
+    apply(settings_set_value(product.settings, name, (int32_t)value), false);
+}
+
+/* True if s is a product command. */
+static bool product_command(const char *s)
+{
+    const bool known = strcmp(s, "config") == 0 || strcmp(s, "arm") == 0 ||
+                       strcmp(s, "disarm") == 0 || strncmp(s, "mode ", 5) == 0 ||
+                       strncmp(s, "set ", 4) == 0 || strncmp(s, "seal ", 5) == 0 ||
+                       strncmp(s, "unseal ", 7) == 0;
+    if (!known) {
+        return false;
+    }
+    if (product.settings == NULL) {
+        out("CFG,FAIL,err=UNAVAILABLE");
+    } else if (strcmp(s, "config") == 0) {
+        cmd_config();
+    } else if (strcmp(s, "arm") == 0) {
+        apply(settings_set_armed(product.settings, true), true);
+    } else if (strcmp(s, "disarm") == 0) {
+        apply(settings_set_armed(product.settings, false), true);
+    } else if (strcmp(s, "mode cargo") == 0) {
+        apply(settings_set_mode(product.settings, MODE_CARGO), true);
+    } else if (strcmp(s, "mode site") == 0) {
+        apply(settings_set_mode(product.settings, MODE_SITE), true);
+    } else if (strncmp(s, "mode ", 5) == 0) {
+        out("CFG,FAIL,err=%s", settings_status_str(SET_UNKNOWN));
+    } else if (strncmp(s, "set ", 4) == 0) {
+        cmd_set(s + 4);
+    } else if (strncmp(s, "seal ", 5) == 0) {
+        apply(settings_seal(product.settings, s + 5), false);
+    } else {
+        apply(settings_unseal(product.settings, s + 7), false);
+    }
+    return true;
+}
+
 /* ------------------------------------------------------------------ public */
+void cli_bind(const cli_product_t *p)
+{
+    product = p != NULL ? *p : (cli_product_t){ 0 };
+}
+
 void cli_exec(const char *s)
 {
     const gpio_line_t *marker = board_debug_marker();
@@ -215,7 +314,7 @@ void cli_exec(const char *s)
         cmd_cam_clk(s + 8);
     } else if (strcmp(s, "uart") == 0) {
         out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
-    } else if (s[0] != '\0') {
+    } else if (s[0] != '\0' && !product_command(s)) {
         out("unknown command: %s (try help)", s);
     }
 
@@ -230,6 +329,18 @@ void cli_start(void)
     out_raw("> ");
 }
 
+/* Echo of a typed line, with passwords masked. */
+static void echo(const char *s)
+{
+    if (strncmp(s, "seal ", 5) == 0) {
+        out("seal ****");
+    } else if (strncmp(s, "unseal ", 7) == 0) {
+        out("unseal ****");
+    } else {
+        out("%s", s);
+    }
+}
+
 /* Returns true when the byte completed a line and a command ran. */
 static bool take_byte(int c)
 {
@@ -238,7 +349,7 @@ static bool take_byte(int c)
             return false; /* second half of CR LF */
         }
         line_buf[line_len] = '\0';
-        out("%s", line_buf); /* echo the whole line: per-char echo loses RX bytes at 115200 */
+        echo(line_buf); /* the whole line: per-char echo loses RX bytes at 115200 */
         cli_exec(line_buf);
         line_len = 0;
         out_raw("> ");

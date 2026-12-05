@@ -12,6 +12,7 @@
 #include "sched.h"
 #include "selftest.h"
 #include "sensors.h"
+#include "settings.h"
 #include "snapshot.h"
 
 static void console_line(void *ctx, const char *line)
@@ -24,7 +25,7 @@ static void console_line(void *ctx, const char *line)
 static sensors_t sensors;
 static sched_t sched;
 static events_t events;
-static config_t config;
+static settings_t settings;
 static monitor_t monitor;
 static journal_t journal;
 static snapshot_t snapshot;
@@ -151,8 +152,17 @@ void app_start(void)
     events_init(&events, journal.boot);
     snapshot_init(&snapshot);
     console_line(NULL, "========================================");
-    config = config_default();
-    monitor_init(&monitor, &config, &events);
+    settings_defaults(&settings);
+    if (journal.ok && settings_load(&settings, &journal.flash) != BUS_OK) {
+        settings_defaults(&settings);
+    }
+    monitor_init(&monitor, &settings.cfg, &events);
+    const cli_product_t product = {
+        .settings = &settings,
+        .monitor = &monitor,
+        .flash = journal.ok ? &journal.flash : NULL,
+    };
+    cli_bind(&product);
     cli_start();
     sched_init(&sched, tasks, sizeof tasks / sizeof tasks[0], board_clock(), board_micros);
 }

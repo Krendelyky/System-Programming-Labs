@@ -6,11 +6,26 @@
  *
  * Commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,
  *           spi_slow, spi_fast, cam_clk <0..63>, uart.
+ * Product (FR-11): config, mode cargo|site, set <name> <value>, arm, disarm,
+ *           seal <password>, unseal <password>. Replies start with CFG,.
  */
 #ifndef APP_CLI_H
 #define APP_CLI_H
 
 #include <stdbool.h>
+
+#include "monitor.h"
+#include "settings.h"
+
+/* What the product commands act on. */
+typedef struct {
+    settings_t *settings;
+    monitor_t *monitor;     /* reset after arming or a mode change */
+    const w25q_t *flash;    /* NULL: settings are not stored */
+} cli_product_t;
+
+/* Connects the product commands; without it they answer err=UNAVAILABLE. */
+void cli_bind(const cli_product_t *product);
 
 /* Empties the line buffer and prints the "console ready" banner and prompt. */
 void cli_start(void);

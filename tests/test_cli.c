@@ -2,16 +2,34 @@
 
 #include "board.h"
 #include "cli.h"
+#include "fake_flash.h"
 #include "fake_board.h"
 #include "sensor_fixtures.h"
 #include "unity.h"
 
 static fake_i2c_device_t *camera;
+static fake_flash_t chip;
+static w25q_t flash;
+static settings_t settings;
+static events_t events;
+static monitor_t monitor;
+
+static void bind_product(void)
+{
+    fake_flash_init(&chip);
+    flash = (w25q_t){ .spi = &chip.dev, .clk = board_clock() };
+    settings_defaults(&settings);
+    events_init(&events, 1);
+    monitor_init(&monitor, &settings.cfg, &events);
+    const cli_product_t product = { .settings = &settings, .monitor = &monitor, .flash = &flash };
+    cli_bind(&product);
+}
 
 /* The stand of docs/pinout.md on fake buses. */
 void setUp(void)
 {
     fake_board_reset();
+    cli_bind(NULL);
     (void)fixture_bmp180(&fake_board_i2c);
     fake_i2c_device_t *lsm = fake_i2c_add(&fake_board_i2c, BOARD_ADDR_LSM303D);
     lsm->regs[0x0F] = 0x49;
@@ -34,7 +52,9 @@ static void test_help(void)
     cli_exec("help");
     TEST_ASSERT_EQUAL_STRING(
         "commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,\r\n"
-        "          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, uart\r\n",
+        "          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, uart\r\n"
+        "          config, mode cargo|site, set <name> <value>, arm, disarm,\r\n"
+        "          seal <password>, unseal <password>\r\n",
         out());
 }
 
@@ -241,6 +261,110 @@ static void test_poll_runs_one_command_per_pass(void)
     TEST_ASSERT_EQUAL(4, fake_board_marker.writes);
 }
 
+static void clear(void)
+{
+    fake_board_console_len = 0;
+    fake_board_console[0] = '\0';
+    fake_board_marker.writes = 0;
+}
+
+static void test_product_commands_need_the_application(void)
+{
+    cli_exec("arm");
+    TEST_ASSERT_EQUAL_STRING("CFG,FAIL,err=UNAVAILABLE\r\n", out());
+}
+
+static void test_config_lists_state_and_thresholds(void)
+{
+    bind_product();
+    cli_exec("config");
+    TEST_ASSERT_NOT_NULL(strstr(out(), "CFG,OK,mode=cargo,armed=1,sealed=0\r\nCFG,shock_mg=3000\r\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out(), "CFG,door_mgauss=150\r\n"));
+}
+
+static void test_changes_are_applied_and_stored(void)
+{
+    bind_product();
+    cli_exec("mode site");
+    clear();
+    cli_exec("set temp_min_dc -50");
+    clear();
+    monitor.tilt.has_reference = true;
+    cli_exec("disarm");
+    TEST_ASSERT_EQUAL_STRING("CFG,OK,mode=site,armed=0,sealed=0\r\n", out());
+    TEST_ASSERT_FALSE(monitor.tilt.has_reference);
+    clear();
+    cli_exec("arm");
+    TEST_ASSERT_TRUE(settings.cfg.armed);
+    settings_t loaded;
+    TEST_ASSERT_EQUAL(BUS_OK, settings_load(&loaded, &flash));
+    TEST_ASSERT_EQUAL(MODE_SITE, loaded.cfg.mode);
+    TEST_ASSERT_EQUAL_INT32(-50, loaded.cfg.temp_min_dc);
+    TEST_ASSERT_TRUE(loaded.cfg.armed);
+}
+
+static void test_bad_values_are_rejected(void)
+{
+    bind_product();
+    cli_exec("set shock_mg 100");
+    cli_exec("set shock_mg 3g");
+    cli_exec("set speed 3");
+    cli_exec("set shock_mg");
+    cli_exec("set temp_min_dc 90");
+    cli_exec("mode moon");
+    TEST_ASSERT_EQUAL_STRING("CFG,FAIL,err=RANGE\r\nCFG,FAIL,err=RANGE\r\nCFG,FAIL,err=UNKNOWN\r\n"
+                             "CFG,FAIL,err=UNKNOWN\r\nCFG,FAIL,err=RANGE\r\nCFG,FAIL,err=UNKNOWN\r\n",
+                             out());
+    TEST_ASSERT_EQUAL_INT32(3000, settings.cfg.shock_mg);
+}
+
+/* PRD test of FR-11: sealed, a wrong password is refused. */
+static void test_seal_blocks_changes_until_the_right_password(void)
+{
+    bind_product();
+    cli_exec("seal abc");
+    TEST_ASSERT_EQUAL_STRING("CFG,FAIL,err=PASSWORD\r\n", out());
+    cli_exec("seal secret1");
+    clear();
+    cli_exec("disarm");
+    cli_exec("mode site");
+    cli_exec("set shock_mg 4000");
+    cli_exec("seal other1");
+    cli_exec("unseal secret2");
+    TEST_ASSERT_EQUAL_STRING("CFG,FAIL,err=SEALED\r\nCFG,FAIL,err=SEALED\r\nCFG,FAIL,err=SEALED\r\n"
+                             "CFG,FAIL,err=SEALED\r\nCFG,FAIL,err=PASSWORD\r\n",
+                             out());
+    settings_t loaded; /* the seal survives a power cycle */
+    TEST_ASSERT_EQUAL(BUS_OK, settings_load(&loaded, &flash));
+    TEST_ASSERT_TRUE(loaded.sealed);
+    clear();
+    cli_exec("unseal secret1");
+    TEST_ASSERT_EQUAL_STRING("CFG,OK,mode=cargo,armed=1,sealed=0\r\n", out());
+}
+
+static void test_passwords_are_not_echoed(void)
+{
+    bind_product();
+    cli_start();
+    clear();
+    fake_board_type("seal topsecret\r");
+    poll_all();
+    clear();
+    fake_board_type("unseal topsecret\r");
+    poll_all();
+    TEST_ASSERT_NOT_NULL(strstr(out(), "unseal ****\r\n"));
+    TEST_ASSERT_NULL(strstr(out(), "topsecret"));
+}
+
+static void test_a_flash_failure_is_reported(void)
+{
+    bind_product();
+    chip.ops_until_failure = 0;
+    cli_exec("disarm");
+    TEST_ASSERT_EQUAL_STRING("CFG,WARN,not stored,err=IO\r\nCFG,OK,mode=cargo,armed=0,sealed=0\r\n",
+                             out());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -266,5 +390,12 @@ int main(void)
     RUN_TEST(test_poll_ignores_control_bytes_and_overflow);
     RUN_TEST(test_poll_without_input_does_not_wait);
     RUN_TEST(test_poll_runs_one_command_per_pass);
+    RUN_TEST(test_product_commands_need_the_application);
+    RUN_TEST(test_config_lists_state_and_thresholds);
+    RUN_TEST(test_changes_are_applied_and_stored);
+    RUN_TEST(test_bad_values_are_rejected);
+    RUN_TEST(test_seal_blocks_changes_until_the_right_password);
+    RUN_TEST(test_passwords_are_not_echoed);
+    RUN_TEST(test_a_flash_failure_is_reported);
     return UNITY_END();
 }
