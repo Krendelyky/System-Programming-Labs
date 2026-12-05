@@ -86,6 +86,13 @@ const gpio_line_t *board_debug_marker(void)
     return &dbg_marker;
 }
 
+bus_status_t board_camera_capture(uint8_t *frame, size_t len)
+{
+    (void)frame;
+    (void)len;
+    return BUS_ERR_IO; /* the pixel read-out over GPIOC is not written yet */
+}
+
 void board_console_write(const char *buf, size_t len)
 {
     /* Long writes go out in chunks: the HAL length is 16-bit. */

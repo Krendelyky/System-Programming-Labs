@@ -14,6 +14,9 @@ unsigned fake_board_init_calls;
 uint16_t fake_board_spi_div;
 uint64_t fake_board_extra_us;
 const spi_dev_t *fake_board_flash;
+bus_status_t fake_board_camera_status;
+uint8_t fake_board_camera_fill;
+unsigned fake_board_captures;
 
 static char typed[256];
 static size_t typed_len, typed_pos;
@@ -56,6 +59,9 @@ void fake_board_reset(void)
     fake_board_spi_div = 4;
     fake_board_extra_us = 0;
     fake_board_flash = NULL;
+    fake_board_camera_status = BUS_OK;
+    fake_board_camera_fill = 0x80;
+    fake_board_captures = 0;
     typed_len = 0;
     typed_pos = 0;
 }
@@ -109,6 +115,15 @@ const sys_clock_t *board_clock(void)
 uint64_t board_micros(void)
 {
     return (uint64_t)fake_board_clock.now_ms * 1000U + fake_board_extra_us;
+}
+
+bus_status_t board_camera_capture(uint8_t *frame, size_t len)
+{
+    fake_board_captures++;
+    if (fake_board_camera_status == BUS_OK) {
+        memset(frame, fake_board_camera_fill, len);
+    }
+    return fake_board_camera_status;
 }
 
 const gpio_line_t *board_cam_reset(void)

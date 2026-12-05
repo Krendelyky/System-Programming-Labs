@@ -12,6 +12,7 @@
 #include "sched.h"
 #include "selftest.h"
 #include "sensors.h"
+#include "snapshot.h"
 
 static void console_line(void *ctx, const char *line)
 {
@@ -26,6 +27,7 @@ static events_t events;
 static config_t config;
 static monitor_t monitor;
 static journal_t journal;
+static snapshot_t snapshot;
 
 static bool task_console(void *ctx)
 {
@@ -68,17 +70,44 @@ static bool task_journal(void *ctx)
     return journal_task(ctx);
 }
 
-/* One event per pass: printing a line takes milliseconds of UART time. */
+static void log_mark(const char *name)
+{
+    const event_t mark = { .t_us = board_micros() };
+    char line[96];
+    (void)snprintf(line, sizeof line, "EVT t_us=%lu%06lu name=%s",
+                   (unsigned long)(mark.t_us / 1000000U), (unsigned long)(mark.t_us % 1000000U),
+                   name);
+    console_line(NULL, line);
+}
+
+/* Sensor loss and return are logged but are no reason for a picture. */
+static bool is_incident(event_type_t type)
+{
+    return type != EVENT_SENSOR_LOST && type != EVENT_SENSOR_BACK;
+}
+
+/*
+ * One event per pass. The picture comes first (FR-09 counts from the incident),
+ * then the log lines, which cost milliseconds of UART time.
+ */
 static bool task_events(void *ctx)
 {
     event_t e;
     if (!events_pop(ctx, &e)) {
         return false;
     }
+    const uint8_t *frame = NULL;
+    if (is_incident(e.type)) {
+        const uint32_t taken = snapshot.taken;
+        frame = snapshot_take(&snapshot, &journal, board_clock()->now_ms(board_clock()->ctx));
+        if (snapshot.taken != taken) {
+            log_mark("capture_done");
+        }
+    }
     char line[96];
     event_format(line, sizeof line, &e);
     console_line(NULL, line);
-    (void)journal_add(&journal, &e, NULL, 0);
+    (void)journal_add(&journal, &e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U);
     return true;
 }
 
@@ -120,6 +149,7 @@ void app_start(void)
                    (unsigned long)journal.boot, (unsigned long)journal_count(&journal));
     console_line(NULL, line);
     events_init(&events, journal.boot);
+    snapshot_init(&snapshot);
     console_line(NULL, "========================================");
     config = config_default();
     monitor_init(&monitor, &config, &events);
@@ -140,6 +170,11 @@ events_t *app_events(void)
 journal_t *app_journal(void)
 {
     return &journal;
+}
+
+const snapshot_t *app_snapshot(void)
+{
+    return &snapshot;
 }
 
 /* Never returns, so the host tests cannot call it: excluded from coverage. */

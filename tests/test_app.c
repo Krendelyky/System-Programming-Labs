@@ -78,16 +78,31 @@ static void test_events_reach_the_journal(void)
     fake_board_flash = &chip.dev;
     app_start();
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "JOURNAL,OK,boot=1,records=0\r\n"));
+    fake_board_camera_fill = 0x5A;
     TEST_ASSERT_TRUE(events_push(app_events(), EVENT_DOOR, 77, 200));
-    for (int i = 0; i < 200; i++) {
+    for (int i = 0; i < 600; i++) {
         app_tick();
         fake_board_clock.now_ms++;
     }
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "name=capture_done"));
     TEST_ASSERT_EQUAL_UINT32(1, journal_count(app_journal()));
     journal_record_t r;
     TEST_ASSERT_EQUAL(BUS_OK, journal_get(app_journal(), 0, &r));
     TEST_ASSERT_EQUAL(EVENT_DOOR, r.event.type);
     TEST_ASSERT_EQUAL_UINT32(1, r.event.boot);
+    TEST_ASSERT_EQUAL_UINT32(SNAPSHOT_SIZE, r.image_len);
+    uint8_t pixel = 0;
+    TEST_ASSERT_EQUAL(BUS_OK, journal_read_image(app_journal(), &r, SNAPSHOT_SIZE - 1U, &pixel, 1));
+    TEST_ASSERT_EQUAL_HEX8(0x5A, pixel);
+}
+
+/* Losing a sensor is logged without taking a picture. */
+static void test_no_snapshot_for_a_lost_sensor(void)
+{
+    app_start();
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SENSOR_LOST, 1, 0x1D));
+    app_tick();
+    TEST_ASSERT_EQUAL(0, fake_board_captures);
 }
 
 int main(void)
@@ -99,5 +114,6 @@ int main(void)
     RUN_TEST(test_tick_serves_the_console);
     RUN_TEST(test_tick_logs_queued_events);
     RUN_TEST(test_events_reach_the_journal);
+    RUN_TEST(test_no_snapshot_for_a_lost_sensor);
     return UNITY_END();
 }

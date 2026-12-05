@@ -44,6 +44,12 @@ uint64_t board_micros(void);
 const gpio_line_t *board_cam_reset(void);
 const gpio_line_t *board_cam_pwdn(void);
 
+/**
+ * One OV7670 frame as len bytes of grayscale (160 x 120 = 19200), blocking.
+ * Not implemented yet (LR3 stage 2, camera): returns BUS_ERR_IO.
+ */
+bus_status_t board_camera_capture(uint8_t *frame, size_t len);
+
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 
