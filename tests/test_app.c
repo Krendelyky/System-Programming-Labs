@@ -58,6 +58,17 @@ static void test_tick_serves_the_console(void)
                              fake_board_console);
 }
 
+/* A queued event becomes one EVT line in the main loop. */
+static void test_tick_logs_queued_events(void)
+{
+    app_start();
+    fake_board_reset();
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SHOCK, 12500123, 3500));
+    app_tick();
+    TEST_ASSERT_NOT_NULL(
+        strstr(fake_board_console, "EVT t_us=12500123 name=shock boot=0 value=3500\r\n"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -65,5 +76,6 @@ int main(void)
     RUN_TEST(test_start_resets_camera_first);
     RUN_TEST(test_start_ends_with_console_prompt);
     RUN_TEST(test_tick_serves_the_console);
+    RUN_TEST(test_tick_logs_queued_events);
     return UNITY_END();
 }

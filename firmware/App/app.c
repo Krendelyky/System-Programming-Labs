@@ -4,6 +4,7 @@
 
 #include "board.h"
 #include "cli.h"
+#include "events.h"
 #include "ov7670.h"
 #include "sched.h"
 #include "selftest.h"
@@ -18,6 +19,7 @@ static void console_line(void *ctx, const char *line)
 
 static sensors_t sensors;
 static sched_t sched;
+static events_t events;
 
 static bool task_console(void *ctx)
 {
@@ -50,6 +52,19 @@ static bool task_baro_poll(void *ctx)
     return sensors_poll_baro(ctx);
 }
 
+/* One event per pass: printing a line takes milliseconds of UART time. */
+static bool task_events(void *ctx)
+{
+    event_t e;
+    if (!events_pop(ctx, &e)) {
+        return false;
+    }
+    char line[96];
+    event_format(line, sizeof line, &e);
+    console_line(NULL, line);
+    return true;
+}
+
 /* The main loop, in the order the tasks run within one pass. */
 static sched_task_t tasks[] = {
     { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
@@ -58,6 +73,7 @@ static sched_task_t tasks[] = {
     { .name = "baro", .period_ms = SENSORS_BARO_PERIOD_MS, .run = task_baro_start,
       .ctx = &sensors },
     { .name = "baro_poll", .run = task_baro_poll, .ctx = &sensors },
+    { .name = "events", .run = task_events, .ctx = &events },
     { .name = "console", .run = task_console },
 };
 
@@ -80,6 +96,7 @@ void app_start(void)
     (void)selftest_run(&env);
     console_line(NULL, "========================================");
     sensors_init(&sensors, board_i2c_sensors(), board_clock());
+    events_init(&events, 0); /* the boot number comes with the journal */
     cli_start();
     sched_init(&sched, tasks, sizeof tasks / sizeof tasks[0], board_clock(), board_micros);
 }
@@ -87,6 +104,11 @@ void app_start(void)
 void app_tick(void)
 {
     sched_pass(&sched);
+}
+
+events_t *app_events(void)
+{
+    return &events;
 }
 
 /* Never returns, so the host tests cannot call it: excluded from coverage. */
