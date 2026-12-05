@@ -161,6 +161,11 @@ void app_start(void)
         .settings = &settings,
         .monitor = &monitor,
         .flash = journal.ok ? &journal.flash : NULL,
+        .journal = &journal,
+        .sched = &sched,
+        .snapshot = &snapshot,
+        .sensors = &sensors,
+        .events = &events,
     };
     cli_bind(&product);
     cli_start();

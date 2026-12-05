@@ -13,6 +13,11 @@ static w25q_t flash;
 static settings_t settings;
 static events_t events;
 static monitor_t monitor;
+static journal_t journal;
+static sched_t sched;
+static sched_task_t no_tasks[1];
+static snapshot_t snapshot;
+static sensors_t sensors;
 
 static void bind_product(void)
 {
@@ -21,7 +26,14 @@ static void bind_product(void)
     settings_defaults(&settings);
     events_init(&events, 1);
     monitor_init(&monitor, &settings.cfg, &events);
-    const cli_product_t product = { .settings = &settings, .monitor = &monitor, .flash = &flash };
+    TEST_ASSERT_EQUAL(BUS_OK, journal_init(&journal, &chip.dev, board_clock()));
+    sched_init(&sched, no_tasks, 0, board_clock(), board_micros);
+    snapshot_init(&snapshot);
+    memset(&sensors, 0, sizeof sensors);
+    const cli_product_t product = {
+        .settings = &settings, .monitor = &monitor, .flash = &flash, .journal = &journal,
+        .sched = &sched, .snapshot = &snapshot, .sensors = &sensors, .events = &events,
+    };
     cli_bind(&product);
 }
 
@@ -54,7 +66,8 @@ static void test_help(void)
         "commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,\r\n"
         "          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, uart\r\n"
         "          config, mode cargo|site, set <name> <value>, arm, disarm,\r\n"
-        "          seal <password>, unseal <password>\r\n",
+        "          seal <password>, unseal <password>\r\n"
+        "          log, dump <n>, stats, stats_reset\r\n",
         out());
 }
 
@@ -365,6 +378,78 @@ static void test_a_flash_failure_is_reported(void)
                              out());
 }
 
+static void write_record(int32_t value, const uint8_t *image, size_t len)
+{
+    const event_t e = { .type = EVENT_SHOCK, .boot = 1, .t_us = 1500000, .value = value };
+    TEST_ASSERT_TRUE(journal_add(&journal, &e, image, len));
+    for (int i = 0; i < 200 && !journal_idle(&journal); i++) {
+        (void)journal_task(&journal);
+    }
+}
+
+static void test_log_lists_newest_first(void)
+{
+    bind_product();
+    write_record(3100, NULL, 0);
+    write_record(4200, NULL, 0);
+    cli_exec("log");
+    TEST_ASSERT_EQUAL_STRING(
+        "LOG,count=2\r\n"
+        "LOG,n=0,seq=2,image=0,EVT t_us=1500000 name=shock boot=1 value=4200\r\n"
+        "LOG,n=1,seq=1,image=0,EVT t_us=1500000 name=shock boot=1 value=3100\r\n",
+        out());
+}
+
+static void test_dump_prints_the_snapshot_and_checks_it(void)
+{
+    bind_product();
+    static uint8_t image[40];
+    for (unsigned i = 0; i < sizeof image; i++) {
+        image[i] = (uint8_t)i;
+    }
+    write_record(1, image, sizeof image);
+    cli_exec("dump 0");
+    TEST_ASSERT_NOT_NULL(strstr(out(), "DUMP,n=0,len=40,crc="));
+    TEST_ASSERT_NOT_NULL(strstr(
+        out(), "D,00000,000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F\r\n"
+               "D,00020,2021222324252627\r\nDUMP,end,OK\r\n"));
+    /* A bit that rotted in the flash is reported. */
+    fake_flash_memory()[W25Q_SECTOR_SIZE + 3] = 0;
+    clear();
+    cli_exec("dump 0");
+    TEST_ASSERT_NOT_NULL(strstr(out(), "DUMP,end,DATA\r\n"));
+    clear();
+    cli_exec("dump 7");
+    cli_exec("dump x");
+    TEST_ASSERT_EQUAL_STRING("DUMP,FAIL,err=PARAM\r\nDUMP,FAIL,err=PARAM\r\n", out());
+}
+
+static void test_stats_and_reset(void)
+{
+    bind_product();
+    fake_board_overflows = 3;
+    cli_exec("stats");
+    TEST_ASSERT_NOT_NULL(strstr(out(), "STAT name=loop n=0 "));
+    TEST_ASSERT_NOT_NULL(strstr(out(), "LOAD pct=0 max_pct=0\r\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out(), "COUNT sensor_errors=0 events_dropped=0 rx_lost=3\r\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out(), "COUNT snap_taken=0 "));
+    clear();
+    cli_exec("stats_reset");
+    TEST_ASSERT_EQUAL_STRING("STAT,reset\r\n", out());
+}
+
+static void test_reports_need_the_application_and_a_flash(void)
+{
+    cli_exec("log");
+    TEST_ASSERT_EQUAL_STRING("CFG,FAIL,err=UNAVAILABLE\r\n", out());
+    bind_product();
+    journal.ok = false;
+    clear();
+    cli_exec("log");
+    cli_exec("dump 0");
+    TEST_ASSERT_EQUAL_STRING("LOG,FAIL,err=UNAVAILABLE\r\nDUMP,FAIL,err=PARAM\r\n", out());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -397,5 +482,9 @@ int main(void)
     RUN_TEST(test_seal_blocks_changes_until_the_right_password);
     RUN_TEST(test_passwords_are_not_echoed);
     RUN_TEST(test_a_flash_failure_is_reported);
+    RUN_TEST(test_log_lists_newest_first);
+    RUN_TEST(test_dump_prints_the_snapshot_and_checks_it);
+    RUN_TEST(test_stats_and_reset);
+    RUN_TEST(test_reports_need_the_application_and_a_flash);
     return UNITY_END();
 }

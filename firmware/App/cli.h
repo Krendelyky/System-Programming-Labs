@@ -8,20 +8,31 @@
  *           spi_slow, spi_fast, cam_clk <0..63>, uart.
  * Product (FR-11): config, mode cargo|site, set <name> <value>, arm, disarm,
  *           seal <password>, unseal <password>. Replies start with CFG,.
+ * Reports:  log (journal, newest first), dump <n> (snapshot of record n as hex),
+ *           stats (STAT, LOAD and COUNT lines), stats_reset. A dump blocks the
+ *           loop for seconds at 115200 baud.
  */
 #ifndef APP_CLI_H
 #define APP_CLI_H
 
 #include <stdbool.h>
 
+#include "journal.h"
 #include "monitor.h"
+#include "sched.h"
 #include "settings.h"
+#include "snapshot.h"
 
 /* What the product commands act on. */
 typedef struct {
     settings_t *settings;
     monitor_t *monitor;     /* reset after arming or a mode change */
     const w25q_t *flash;    /* NULL: settings are not stored */
+    journal_t *journal;
+    sched_t *sched;
+    const snapshot_t *snapshot;
+    const sensors_t *sensors;
+    const events_t *events;
 } cli_product_t;
 
 /* Connects the product commands; without it they answer err=UNAVAILABLE. */

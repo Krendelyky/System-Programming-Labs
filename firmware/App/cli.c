@@ -7,6 +7,7 @@
 
 #include "board.h"
 #include "bmp180.h"
+#include "crc32.h"
 #include "ov7670.h"
 #include "selftest.h"
 #include "w25q.h"
@@ -87,6 +88,7 @@ static void cmd_help(void)
     out("          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, uart");
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
+    out("          log, dump <n>, stats, stats_reset");
 }
 
 /* IDs of the GY-89 sensors, then a multi-byte read: the 22 BMP180 calibration bytes. */
@@ -246,6 +248,104 @@ static void cmd_set(const char *args)
     apply(settings_set_value(product.settings, name, (int32_t)value), false);
 }
 
+/* --------------------------------------------------------------- reports */
+#define DUMP_LINE 32U
+
+static void cmd_log(void)
+{
+    journal_t *j = product.journal;
+    if (!j->ok) {
+        out("LOG,FAIL,err=UNAVAILABLE");
+        return;
+    }
+    const uint32_t count = journal_count(j);
+    out("LOG,count=%lu", (unsigned long)count);
+    for (uint32_t n = 0; n < count; n++) {
+        journal_record_t r;
+        const bus_status_t st = journal_get(j, n, &r);
+        if (st != BUS_OK) {
+            out("LOG,n=%lu,FAIL,err=%s", (unsigned long)n, bus_status_str(st));
+            continue;
+        }
+        char event[96];
+        event_format(event, sizeof event, &r.event);
+        out("LOG,n=%lu,seq=%lu,image=%lu,%s", (unsigned long)n, (unsigned long)r.seq,
+            (unsigned long)r.image_len, event);
+    }
+}
+
+/* Snapshot of record n: "D,<offset>,<hex>" lines, then the CRC check of what
+ * was read against the CRC in the record header. */
+static void cmd_dump(const char *arg)
+{
+    char *end = NULL;
+    const unsigned long n = strtoul(arg, &end, 10);
+    journal_record_t r;
+    bus_status_t st = BUS_ERR_PARAM;
+    if (end != arg && *end == '\0' && product.journal->ok) {
+        st = journal_get(product.journal, (uint32_t)n, &r);
+    }
+    if (st != BUS_OK) {
+        out("DUMP,FAIL,err=%s", bus_status_str(st));
+        return;
+    }
+    out("DUMP,n=%lu,len=%lu,crc=%08lX", n, (unsigned long)r.image_len,
+        (unsigned long)r.image_crc);
+    uint32_t crc = 0;
+    for (uint32_t offset = 0; offset < r.image_len && st == BUS_OK; offset += DUMP_LINE) {
+        uint8_t data[DUMP_LINE];
+        const uint32_t left = r.image_len - offset;
+        const size_t len = left < DUMP_LINE ? left : DUMP_LINE;
+        st = journal_read_image(product.journal, &r, offset, data, len);
+        if (st == BUS_OK) {
+            crc = crc32_update(crc, data, len);
+            char text[2 * DUMP_LINE + 1];
+            hex(text, data, len);
+            out("D,%05lX,%s", (unsigned long)offset, text);
+        }
+    }
+    if (st == BUS_OK && crc != r.image_crc) {
+        st = BUS_ERR_DATA;
+    }
+    out("DUMP,end,%s", bus_status_str(st));
+}
+
+static void cmd_stats(void)
+{
+    sched_report(product.sched, print_line, NULL);
+    out("COUNT sensor_errors=%lu events_dropped=%lu rx_lost=%lu",
+        (unsigned long)product.sensors->errors, (unsigned long)product.events->dropped,
+        (unsigned long)board_console_overflows());
+    out("COUNT journal_written=%lu journal_dropped=%lu journal_errors=%lu",
+        (unsigned long)product.journal->written, (unsigned long)product.journal->dropped,
+        (unsigned long)product.journal->errors);
+    out("COUNT snap_taken=%lu snap_limited=%lu snap_busy=%lu snap_failed=%lu",
+        (unsigned long)product.snapshot->taken, (unsigned long)product.snapshot->limited,
+        (unsigned long)product.snapshot->busy, (unsigned long)product.snapshot->failed);
+}
+
+static bool report_command(const char *s)
+{
+    const bool known = strcmp(s, "log") == 0 || strncmp(s, "dump ", 5) == 0 ||
+                       strcmp(s, "stats") == 0 || strcmp(s, "stats_reset") == 0;
+    if (!known) {
+        return false;
+    }
+    if (product.journal == NULL || product.sched == NULL) {
+        out("CFG,FAIL,err=UNAVAILABLE");
+    } else if (strcmp(s, "log") == 0) {
+        cmd_log();
+    } else if (strcmp(s, "stats") == 0) {
+        cmd_stats();
+    } else if (strcmp(s, "stats_reset") == 0) {
+        sched_reset_stats(product.sched);
+        out("STAT,reset");
+    } else {
+        cmd_dump(s + 5);
+    }
+    return true;
+}
+
 /* True if s is a product command. */
 static bool product_command(const char *s)
 {
@@ -314,7 +414,7 @@ void cli_exec(const char *s)
         cmd_cam_clk(s + 8);
     } else if (strcmp(s, "uart") == 0) {
         out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
-    } else if (s[0] != '\0' && !product_command(s)) {
+    } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
         out("unknown command: %s (try help)", s);
     }
 
