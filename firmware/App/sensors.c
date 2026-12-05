@@ -63,16 +63,25 @@ bool sensors_read_gyro(sensors_t *s)
     return store_vec(s, st, &v, &s->rate_mdps, &s->rate_count);
 }
 
-bool sensors_read_baro(sensors_t *s)
+bool sensors_start_baro(sensors_t *s)
 {
-    if (!s->baro_ok) {
+    return s->baro_ok && count_error(s, bmp180_start(&s->baro));
+}
+
+bool sensors_poll_baro(sensors_t *s)
+{
+    if (!s->baro_ok || s->baro.phase == BMP180_IDLE) {
         return false;
     }
+    const bmp180_phase_t before = s->baro.phase;
     bmp180_data_t data;
-    if (!count_error(s, bmp180_measure(&s->baro, &data))) {
+    bool done = false;
+    if (!count_error(s, bmp180_poll(&s->baro, &data, &done))) {
         return false;
     }
-    s->air = data;
-    s->air_count++;
-    return true;
+    if (done) {
+        s->air = data;
+        s->air_count++;
+    }
+    return s->baro.phase != before;
 }

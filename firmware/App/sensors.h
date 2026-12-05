@@ -32,10 +32,13 @@ typedef struct {
 /* Initialises whatever answers; a missing device only disables its tasks. */
 void sensors_init(sensors_t *s, const i2c_bus_t *bus, const sys_clock_t *clk);
 
-/* Tasks: true if a new sample was stored. */
+/* Tasks: true if the bus was used successfully. */
 bool sensors_read_accel(sensors_t *s);
 bool sensors_read_gyro(sensors_t *s);
 bool sensors_read_mag(sensors_t *s);
-bool sensors_read_baro(sensors_t *s);
+/* The barometer converts for several milliseconds: one task starts a
+ * measurement every period, another collects it without waiting. */
+bool sensors_start_baro(sensors_t *s);
+bool sensors_poll_baro(sensors_t *s);
 
 #endif /* APP_SENSORS_H */

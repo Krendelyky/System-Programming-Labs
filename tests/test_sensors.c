@@ -38,7 +38,11 @@ static void test_every_task_stores_a_sample(void)
     TEST_ASSERT_TRUE(sensors_read_accel(&s));
     TEST_ASSERT_TRUE(sensors_read_gyro(&s));
     TEST_ASSERT_TRUE(sensors_read_mag(&s));
-    TEST_ASSERT_TRUE(sensors_read_baro(&s));
+    TEST_ASSERT_TRUE(sensors_start_baro(&s));
+    for (int ms = 0; ms < 20; ms++) {
+        clk.now_ms++;
+        (void)sensors_poll_baro(&s);
+    }
     TEST_ASSERT_EQUAL_INT32(1000, s.accel_mg.z);
     TEST_ASSERT_EQUAL_INT32(150, s.air.temperature_dc);
     TEST_ASSERT_EQUAL_UINT32(1, s.accel_count);
@@ -55,7 +59,8 @@ static void test_missing_devices_only_disable_their_tasks(void)
     TEST_ASSERT_FALSE(sensors_read_accel(&s));
     TEST_ASSERT_FALSE(sensors_read_gyro(&s));
     TEST_ASSERT_FALSE(sensors_read_mag(&s));
-    TEST_ASSERT_FALSE(sensors_read_baro(&s));
+    TEST_ASSERT_FALSE(sensors_start_baro(&s));
+    TEST_ASSERT_FALSE(sensors_poll_baro(&s));
     TEST_ASSERT_EQUAL(after_init, i2c.count);
 }
 
@@ -70,7 +75,8 @@ static void test_failed_read_keeps_the_previous_sample(void)
     TEST_ASSERT_EQUAL_UINT32(1, s.accel_count);
     TEST_ASSERT_EQUAL_UINT32(1, s.errors);
     fake_i2c_fail_at(&i2c, i2c.count, BUS_ERR_NACK);
-    TEST_ASSERT_FALSE(sensors_read_baro(&s));
+    TEST_ASSERT_FALSE(sensors_start_baro(&s));
+    TEST_ASSERT_FALSE(sensors_poll_baro(&s));
     TEST_ASSERT_EQUAL_UINT32(0, s.air_count);
 }
 

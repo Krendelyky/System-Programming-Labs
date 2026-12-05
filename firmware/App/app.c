@@ -40,9 +40,14 @@ static bool task_mag(void *ctx)
     return sensors_read_mag(ctx);
 }
 
-static bool task_baro(void *ctx)
+static bool task_baro_start(void *ctx)
 {
-    return sensors_read_baro(ctx);
+    return sensors_start_baro(ctx);
+}
+
+static bool task_baro_poll(void *ctx)
+{
+    return sensors_poll_baro(ctx);
 }
 
 /* The main loop, in the order the tasks run within one pass. */
@@ -50,7 +55,9 @@ static sched_task_t tasks[] = {
     { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
     { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
     { .name = "mag", .period_ms = SENSORS_MAG_PERIOD_MS, .run = task_mag, .ctx = &sensors },
-    { .name = "baro", .period_ms = SENSORS_BARO_PERIOD_MS, .run = task_baro, .ctx = &sensors },
+    { .name = "baro", .period_ms = SENSORS_BARO_PERIOD_MS, .run = task_baro_start,
+      .ctx = &sensors },
+    { .name = "baro_poll", .run = task_baro_poll, .ctx = &sensors },
     { .name = "console", .run = task_console },
 };
 
