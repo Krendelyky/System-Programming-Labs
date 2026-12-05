@@ -31,6 +31,7 @@
 
 static char line_buf[LINE_MAX];
 static unsigned line_len;
+static size_t line_excess; /* characters that did not fit */
 static cli_product_t product;
 
 static void out_raw(const char *s)
@@ -462,6 +463,7 @@ void cli_exec(const char *s)
 void cli_start(void)
 {
     line_len = 0;
+    line_excess = 0;
     out_raw("\r\n");
     out("console ready, type help");
     out_raw("> ");
@@ -487,16 +489,31 @@ static bool take_byte(int c)
             return false; /* second half of CR LF */
         }
         line_buf[line_len] = '\0';
-        echo(line_buf); /* the whole line: per-char echo loses RX bytes at 115200 */
-        cli_exec(line_buf);
+        if (line_excess != 0U) {
+            /* Running the part that fitted would do something else than asked.
+             * Not echoed: it may be a password. */
+            out("line too long, ignored");
+        } else {
+            echo(line_buf); /* the whole line: per-char echo loses RX bytes at 115200 */
+            cli_exec(line_buf);
+        }
         line_len = 0;
+        line_excess = 0;
         out_raw("> ");
         return true;
     }
-    if ((c == 8 || c == 127) && line_len > 0U) {
-        line_len--;
-    } else if (c >= 32 && c < 127 && line_len < LINE_MAX - 1U) {
-        line_buf[line_len++] = (char)c;
+    if (c == 8 || c == 127) {
+        if (line_excess != 0U) {
+            line_excess--;
+        } else if (line_len > 0U) {
+            line_len--;
+        }
+    } else if (c >= 32 && c < 127) {
+        if (line_len < LINE_MAX - 1U) {
+            line_buf[line_len++] = (char)c;
+        } else {
+            line_excess++;
+        }
     }
     return false;
 }

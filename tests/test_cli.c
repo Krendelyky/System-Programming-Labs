@@ -249,10 +249,18 @@ static void test_poll_ignores_control_bytes_and_overflow(void)
     fake_board_type("\x01\x7f");
     fake_board_type("0123456789012345678901234567890123456789\r");
     poll_all();
-    /* 31 characters kept (buffer of 32), the rest dropped. */
-    TEST_ASSERT_EQUAL_STRING("0123456789012345678901234567890\r\n"
-                             "unknown command: 0123456789012345678901234567890 (try help)\r\n> ",
-                             out());
+    /* The buffer takes 31 characters: a longer line is not run at all. */
+    TEST_ASSERT_EQUAL_STRING("line too long, ignored\r\n> ", out());
+
+    /* Erased back to a fitting length, it runs again. */
+    fake_board_reset();
+    fake_board_type("uart                             "); /* 33 characters */
+    for (int i = 0; i < 29; i++) {
+        fake_board_type("\b");
+    }
+    fake_board_type("\r");
+    poll_all();
+    TEST_ASSERT_NOT_NULL(strstr(out(), "CAP,uart,OK"));
 }
 
 static void test_poll_without_input_does_not_wait(void)
