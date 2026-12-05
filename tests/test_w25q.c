@@ -227,6 +227,48 @@ static void test_rejects_bad_arguments_without_touching_the_bus(void)
     mock_spi_verify();
 }
 
+/* Start only: one status read, WREN with its check, the command, no waiting. */
+static void test_start_erase_does_not_wait(void)
+{
+    w25q_t flash = { .spi = &spi.dev, .clk = &clk.clock };
+    static const uint8_t replies[] = { 0x00, 0x02 }; /* ready, then WEL set */
+    fake_spi_init(&spi);
+    fake_spi_reply(&spi, replies, sizeof replies);
+    TEST_ASSERT_EQUAL(BUS_OK, w25q_start_sector_erase(&flash, 0x1000));
+    TEST_ASSERT_EQUAL(4, spi.count);
+    TEST_ASSERT_EQUAL_HEX8(0x06, spi.journal[1].mosi[0]);
+    TEST_ASSERT_EQUAL_HEX8(0x20, spi.journal[3].mosi[0]);
+    TEST_ASSERT_EQUAL_UINT32(0, clk.total_ms);
+}
+
+static void test_start_while_busy_sends_nothing_else(void)
+{
+    w25q_t flash = { .spi = &spi.dev, .clk = &clk.clock };
+    static const uint8_t busy_status[] = { 0x01, 0x01, 0x01 };
+    static const uint8_t data[] = { 0x55 };
+    fake_spi_init(&spi);
+    fake_spi_reply(&spi, busy_status, sizeof busy_status);
+    TEST_ASSERT_EQUAL(BUS_ERR_BUSY, w25q_start_page_program(&flash, 0, data, 1));
+    TEST_ASSERT_EQUAL(BUS_ERR_BUSY, w25q_start_sector_erase(&flash, 0));
+    bool busy = false;
+    TEST_ASSERT_EQUAL(BUS_OK, w25q_busy(&flash, &busy));
+    TEST_ASSERT_TRUE(busy);
+    TEST_ASSERT_EQUAL(3, spi.count);
+}
+
+static void test_start_rejects_bad_arguments_and_reports_bus_errors(void)
+{
+    w25q_t flash = { .spi = &spi.dev, .clk = &clk.clock };
+    static const uint8_t data[] = { 0x55 };
+    fake_spi_init(&spi);
+    TEST_ASSERT_EQUAL(BUS_ERR_PARAM, w25q_start_sector_erase(&flash, 1));
+    TEST_ASSERT_EQUAL(BUS_ERR_PARAM, w25q_start_page_program(&flash, 0, data, 0));
+    TEST_ASSERT_EQUAL(BUS_ERR_PARAM, w25q_busy(&flash, NULL));
+    TEST_ASSERT_EQUAL(0, spi.count);
+    fake_spi_fail_at(&spi, 0, BUS_ERR_TIMEOUT);
+    TEST_ASSERT_EQUAL(BUS_ERR_TIMEOUT, w25q_start_page_program(&flash, 0, data, 1));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -243,5 +285,8 @@ int main(void)
     RUN_TEST(test_erase_propagates_every_bus_error);
     RUN_TEST(test_program_then_read_round_trip);
     RUN_TEST(test_rejects_bad_arguments_without_touching_the_bus);
+    RUN_TEST(test_start_erase_does_not_wait);
+    RUN_TEST(test_start_while_busy_sends_nothing_else);
+    RUN_TEST(test_start_rejects_bad_arguments_and_reports_bus_errors);
     return UNITY_END();
 }

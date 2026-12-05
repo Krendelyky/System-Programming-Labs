@@ -121,49 +121,100 @@ bus_status_t w25q_read(const w25q_t *dev, uint32_t address, uint8_t *data, size_
     return frame(dev->spi, cmd, sizeof cmd, NULL, data, len);
 }
 
-bus_status_t w25q_page_program(const w25q_t *dev, uint32_t address, const uint8_t *data,
-                               size_t len)
+static bool program_range_ok(const w25q_t *dev, uint32_t address, const uint8_t *data,
+                             size_t len)
 {
     /* Crossing a page boundary would wrap around and overwrite its start. */
-    if (dev == NULL || data == NULL || len == 0U || address >= W25Q32_SIZE ||
-        len > W25Q_PAGE_SIZE - (address % W25Q_PAGE_SIZE)) {
-        return BUS_ERR_PARAM;
-    }
-    bus_status_t st = wait_ready(dev, ERASE_TIMEOUT_MS);
-    if (st != BUS_OK) {
-        return st;
-    }
-    st = write_enable(dev);
+    return dev != NULL && data != NULL && len != 0U && address < W25Q32_SIZE &&
+           len <= W25Q_PAGE_SIZE - (address % W25Q_PAGE_SIZE);
+}
+
+static bool sector_ok(const w25q_t *dev, uint32_t address)
+{
+    return dev != NULL && address < W25Q32_SIZE && (address % W25Q_SECTOR_SIZE) == 0U;
+}
+
+/* WREN, then the command with its address and data. The chip must be ready. */
+static bus_status_t issue(const w25q_t *dev, uint8_t opcode, uint32_t address,
+                          const uint8_t *data, size_t len)
+{
+    bus_status_t st = write_enable(dev);
     if (st != BUS_OK) {
         return st;
     }
     uint8_t cmd[4];
-    put_address(cmd, CMD_PAGE_PROGRAM, address);
-    st = frame(dev->spi, cmd, sizeof cmd, data, NULL, len);
+    put_address(cmd, opcode, address);
+    return frame(dev->spi, cmd, sizeof cmd, data, NULL, len);
+}
+
+bus_status_t w25q_busy(const w25q_t *dev, bool *busy)
+{
+    if (dev == NULL || busy == NULL) {
+        return BUS_ERR_PARAM;
+    }
+    uint8_t status = 0;
+    bus_status_t st = read_status(dev, &status);
+    if (st == BUS_OK) {
+        *busy = (status & STATUS_BUSY) != 0U;
+    }
+    return st;
+}
+
+static bus_status_t start_if_ready(const w25q_t *dev, uint8_t opcode, uint32_t address,
+                                   const uint8_t *data, size_t len)
+{
+    bool busy = false;
+    bus_status_t st = w25q_busy(dev, &busy);
     if (st != BUS_OK) {
         return st;
     }
-    return wait_ready(dev, PROGRAM_TIMEOUT_MS);
+    return busy ? BUS_ERR_BUSY : issue(dev, opcode, address, data, len);
+}
+
+bus_status_t w25q_start_page_program(const w25q_t *dev, uint32_t address, const uint8_t *data,
+                                     size_t len)
+{
+    if (!program_range_ok(dev, address, data, len)) {
+        return BUS_ERR_PARAM;
+    }
+    return start_if_ready(dev, CMD_PAGE_PROGRAM, address, data, len);
+}
+
+bus_status_t w25q_start_sector_erase(const w25q_t *dev, uint32_t address)
+{
+    if (!sector_ok(dev, address)) {
+        return BUS_ERR_PARAM;
+    }
+    return start_if_ready(dev, CMD_SECTOR_ERASE, address, NULL, 0);
+}
+
+/* The blocking operation: wait until ready, start, wait until done. */
+static bus_status_t run(const w25q_t *dev, uint8_t opcode, uint32_t address, const uint8_t *data,
+                        size_t len, uint32_t timeout_ms)
+{
+    bus_status_t st = wait_ready(dev, ERASE_TIMEOUT_MS);
+    if (st == BUS_OK) {
+        st = issue(dev, opcode, address, data, len);
+    }
+    if (st == BUS_OK) {
+        st = wait_ready(dev, timeout_ms);
+    }
+    return st;
+}
+
+bus_status_t w25q_page_program(const w25q_t *dev, uint32_t address, const uint8_t *data,
+                               size_t len)
+{
+    if (!program_range_ok(dev, address, data, len)) {
+        return BUS_ERR_PARAM;
+    }
+    return run(dev, CMD_PAGE_PROGRAM, address, data, len, PROGRAM_TIMEOUT_MS);
 }
 
 bus_status_t w25q_sector_erase(const w25q_t *dev, uint32_t address)
 {
-    if (dev == NULL || address >= W25Q32_SIZE || (address % W25Q_SECTOR_SIZE) != 0U) {
+    if (!sector_ok(dev, address)) {
         return BUS_ERR_PARAM;
     }
-    bus_status_t st = wait_ready(dev, ERASE_TIMEOUT_MS);
-    if (st != BUS_OK) {
-        return st;
-    }
-    st = write_enable(dev);
-    if (st != BUS_OK) {
-        return st;
-    }
-    uint8_t cmd[4];
-    put_address(cmd, CMD_SECTOR_ERASE, address);
-    st = frame(dev->spi, cmd, sizeof cmd, NULL, NULL, 0);
-    if (st != BUS_OK) {
-        return st;
-    }
-    return wait_ready(dev, ERASE_TIMEOUT_MS);
+    return run(dev, CMD_SECTOR_ERASE, address, NULL, 0, ERASE_TIMEOUT_MS);
 }

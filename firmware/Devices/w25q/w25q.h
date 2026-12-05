@@ -2,6 +2,8 @@
 #ifndef W25Q_H
 #define W25Q_H
 
+#include <stdbool.h>
+
 #include "bus.h"
 
 #define W25Q_PAGE_SIZE   256U
@@ -37,5 +39,16 @@ bus_status_t w25q_page_program(const w25q_t *dev, uint32_t address, const uint8_
 
 /* Erases the 4 KiB sector starting at address. Blocks until the chip is ready. */
 bus_status_t w25q_sector_erase(const w25q_t *dev, uint32_t address);
+
+/*
+ * Non-blocking variants for the super loop: they only start the operation.
+ * The chip then stays busy (page program: up to 3 ms, sector erase: up to
+ * 400 ms) and the caller polls w25q_busy(). Starting while it is busy returns
+ * BUS_ERR_BUSY and sends nothing but the status read.
+ */
+bus_status_t w25q_busy(const w25q_t *dev, bool *busy);
+bus_status_t w25q_start_page_program(const w25q_t *dev, uint32_t address, const uint8_t *data,
+                                     size_t len);
+bus_status_t w25q_start_sector_erase(const w25q_t *dev, uint32_t address);
 
 #endif /* W25Q_H */
