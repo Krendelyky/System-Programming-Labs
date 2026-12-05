@@ -19,6 +19,11 @@ extern UART_HandleTypeDef huart2;  /* PA2 TX / PA3 RX, AF7, ST-LINK VCP      */
 #define BOARD_I2C_SENSORS      (&hi2c1)
 #define BOARD_SPI_FLASH        (&hspi2)
 #define BOARD_CONSOLE_UART     (&huart2)
+/* Receive interrupt of the console. Not enabled in CubeMX: board.c owns it. */
+#define BOARD_CONSOLE_IRQn        USART2_IRQn
+#define BOARD_CONSOLE_IRQHandler  USART2_IRQHandler
+#define BOARD_CONSOLE_IRQ_PRIORITY 5u
+#define BOARD_CONSOLE_RX_SIZE     256u /* power of two */
 
 /* --------------------------------------------------------------- timeouts */
 #define BOARD_I2C_TIMEOUT_MS   20u

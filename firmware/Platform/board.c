@@ -23,6 +23,34 @@ static bus_hal_gpio_t cam_reset_ctx = { BOARD_CAM_RESET_PORT, BOARD_CAM_RESET_PI
 static bus_hal_gpio_t cam_pwdn_ctx = { BOARD_CAM_PWDN_PORT, BOARD_CAM_PWDN_PIN };
 static bus_hal_gpio_t dbg_marker_ctx = { BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN };
 
+/* Console receive ring: written by the interrupt only (head), read by the main
+ * loop only (tail). One writer per index, so volatile is enough. */
+static volatile uint8_t rx_ring[BOARD_CONSOLE_RX_SIZE];
+static volatile uint32_t rx_head, rx_tail;
+static volatile uint32_t rx_lost; /* ring full or hardware overrun */
+
+void BOARD_CONSOLE_IRQHandler(void)
+{
+    USART_TypeDef *uart = BOARD_CONSOLE_UART->Instance;
+    const uint32_t sr = uart->SR;
+    if ((sr & (USART_SR_RXNE | USART_SR_ORE)) == 0U) {
+        return;
+    }
+    const uint8_t byte = (uint8_t)uart->DR; /* reading DR clears RXNE and ORE */
+    if ((sr & USART_SR_ORE) != 0U) {
+        rx_lost++;
+    }
+    if ((sr & USART_SR_RXNE) != 0U) {
+        const uint32_t next = (rx_head + 1U) % BOARD_CONSOLE_RX_SIZE;
+        if (next == rx_tail) {
+            rx_lost++;
+        } else {
+            rx_ring[rx_head] = byte;
+            rx_head = next;
+        }
+    }
+}
+
 static i2c_bus_t i2c_sensors;
 static spi_dev_t spi_flash;
 static sys_clock_t clock_ms;
@@ -43,6 +71,10 @@ void board_init(void)
      * a safe state: flash deselected, marker low. */
     HAL_GPIO_WritePin(BOARD_FLASH_CS_PORT, BOARD_FLASH_CS_PIN, GPIO_PIN_SET);
     HAL_GPIO_WritePin(BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN, GPIO_PIN_RESET);
+
+    __HAL_UART_ENABLE_IT(BOARD_CONSOLE_UART, UART_IT_RXNE);
+    HAL_NVIC_SetPriority(BOARD_CONSOLE_IRQn, BOARD_CONSOLE_IRQ_PRIORITY, 0);
+    HAL_NVIC_EnableIRQ(BOARD_CONSOLE_IRQn);
 }
 
 const i2c_bus_t *board_i2c_sensors(void)
@@ -106,11 +138,20 @@ void board_console_write(const char *buf, size_t len)
 
 int board_console_getc(uint32_t timeout_ms)
 {
-    uint8_t c;
-    if (HAL_UART_Receive(BOARD_CONSOLE_UART, &c, 1, timeout_ms) != HAL_OK) {
-        return -1;
+    const uint32_t start = HAL_GetTick();
+    while (rx_tail == rx_head) {
+        if (HAL_GetTick() - start >= timeout_ms) {
+            return -1;
+        }
     }
-    return c;
+    const uint8_t byte = rx_ring[rx_tail];
+    rx_tail = (rx_tail + 1U) % BOARD_CONSOLE_RX_SIZE;
+    return byte;
+}
+
+uint32_t board_console_overflows(void)
+{
+    return rx_lost;
 }
 
 bus_status_t board_spi_flash_set_clock_div(uint16_t div)

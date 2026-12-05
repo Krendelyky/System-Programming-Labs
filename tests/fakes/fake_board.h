@@ -34,6 +34,7 @@ extern uint16_t fake_board_spi_div;          /* last accepted divider, 4 after r
 extern bus_status_t fake_board_camera_status; /* BUS_OK after reset        */
 extern uint8_t fake_board_camera_fill;        /* every pixel of a capture  */
 extern unsigned fake_board_captures;
+extern uint32_t fake_board_overflows;         /* board_console_overflows()  */
 extern const spi_dev_t *fake_board_flash;     /* NULL: fake_board_spi        */
 extern uint64_t fake_board_extra_us;         /* added to fake time by board_micros() */
 

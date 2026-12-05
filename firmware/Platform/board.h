@@ -56,8 +56,12 @@ const gpio_line_t *board_debug_marker(void);
 /** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1). */
 void board_console_write(const char *buf, size_t len);
 
-/** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1. */
+/** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1.
+ * Bytes are received by interrupt into a 255 byte buffer. */
 int board_console_getc(uint32_t timeout_ms);
+
+/** Console bytes lost since boot: receive buffer full or UART overrun. */
+uint32_t board_console_overflows(void);
 
 /**
  * Change the SPI2 clock divider of the flash bus (APB1 42 MHz / div).

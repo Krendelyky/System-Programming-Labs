@@ -14,6 +14,7 @@ unsigned fake_board_init_calls;
 uint16_t fake_board_spi_div;
 uint64_t fake_board_extra_us;
 const spi_dev_t *fake_board_flash;
+uint32_t fake_board_overflows;
 bus_status_t fake_board_camera_status;
 uint8_t fake_board_camera_fill;
 unsigned fake_board_captures;
@@ -59,6 +60,7 @@ void fake_board_reset(void)
     fake_board_spi_div = 4;
     fake_board_extra_us = 0;
     fake_board_flash = NULL;
+    fake_board_overflows = 0;
     fake_board_camera_status = BUS_OK;
     fake_board_camera_fill = 0x80;
     fake_board_captures = 0;
@@ -81,6 +83,11 @@ int board_console_getc(uint32_t timeout_ms)
     }
     fake_board_clock.now_ms += timeout_ms; /* nothing arrived: the wait elapsed */
     return -1;
+}
+
+uint32_t board_console_overflows(void)
+{
+    return fake_board_overflows;
 }
 
 bus_status_t board_spi_flash_set_clock_div(uint16_t div)
