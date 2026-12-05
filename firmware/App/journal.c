@@ -285,7 +285,7 @@ bool journal_task(journal_t *j)
             return false;
         }
         if (busy) {
-            return false;
+            return true; /* the status read is bus time too */
         }
         complete_step(j);
     }

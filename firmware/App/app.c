@@ -79,11 +79,9 @@ static bool task_journal(void *ctx)
 
 static void log_mark(const char *name)
 {
-    const event_t mark = { .t_us = board_micros() };
-    char line[96];
-    (void)snprintf(line, sizeof line, "EVT t_us=%lu%06lu name=%s",
-                   (unsigned long)(mark.t_us / 1000000U), (unsigned long)(mark.t_us % 1000000U),
-                   name);
+    char t[24], line[96];
+    event_format_time(t, sizeof t, board_micros());
+    (void)snprintf(line, sizeof line, "EVT t_us=%s name=%s", t, name);
     console_line(NULL, line);
 }
 

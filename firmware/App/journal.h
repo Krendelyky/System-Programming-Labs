@@ -76,7 +76,7 @@ bus_status_t journal_init(journal_t *j, const spi_dev_t *spi, const sys_clock_t 
  * is full, the image is too large or there is no flash. */
 bool journal_add(journal_t *j, const event_t *e, const uint8_t *image, size_t len);
 
-/* One step of the writer. True if it started a flash operation. */
+/* One step of the writer. True if it started a flash operation or polled one. */
 bool journal_task(journal_t *j);
 
 /* Blocks until an erase or program that the writer started has finished: a busy

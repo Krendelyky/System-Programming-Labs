@@ -42,7 +42,7 @@ const char *event_name(event_type_t type)
 }
 
 /* newlib-nano has no %llu: print seconds and microseconds separately. */
-static void format_u64_us(char *buf, size_t size, uint64_t us)
+void event_format_time(char *buf, size_t size, uint64_t us)
 {
     const unsigned long seconds = (unsigned long)(us / 1000000U);
     const unsigned long rest = (unsigned long)(us % 1000000U);
@@ -56,7 +56,7 @@ static void format_u64_us(char *buf, size_t size, uint64_t us)
 void event_format(char *buf, size_t size, const event_t *e)
 {
     char t[24];
-    format_u64_us(t, sizeof t, e->t_us);
+    event_format_time(t, sizeof t, e->t_us);
     (void)snprintf(buf, size, "EVT t_us=%s name=%s boot=%lu value=%ld", t, event_name(e->type),
                    (unsigned long)e->boot, (long)e->value);
 }

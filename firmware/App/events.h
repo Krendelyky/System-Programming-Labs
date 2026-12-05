@@ -49,6 +49,9 @@ bool events_pop(events_t *q, event_t *out);
 
 const char *event_name(event_type_t type);
 
+/* Microseconds as a plain decimal number; newlib-nano cannot print 64 bits. */
+void event_format_time(char *buf, size_t size, uint64_t us);
+
 /* "EVT t_us=<us> name=<name> boot=<n> value=<v>" (LR3 section 5.2). */
 void event_format(char *buf, size_t size, const event_t *e);
 
