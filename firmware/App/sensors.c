@@ -19,6 +19,9 @@ void sensors_init(sensors_t *s, const i2c_bus_t *bus, const sys_clock_t *clk)
     s->acc_ok = count_error(s, lsm303d_init(&s->acc, bus, BOARD_ADDR_LSM303D));
     s->gyro_ok = count_error(s, l3gd20_init(&s->gyro, bus, BOARD_ADDR_L3GD20));
     s->baro_ok = count_error(s, bmp180_init(&s->baro, bus, BOARD_ADDR_BMP180, clk));
+    /* Eight samples per measurement: about 0.25 m of noise for the 5 m of FR-04.
+     * The longer conversion costs nothing, it is not waited for. */
+    s->baro.oss = BMP180_OSS_8;
 }
 
 /* Stores a sample only if the whole read succeeded. */

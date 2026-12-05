@@ -36,6 +36,14 @@ static void rate(int32_t z_dps)
     (void)monitor_run(&m, &s, now_us);
 }
 
+static void air(int32_t pressure_pa, int32_t temperature_dc)
+{
+    s.air = (bmp180_data_t){ .temperature_dc = temperature_dc, .pressure_pa = pressure_pa };
+    s.air_count++;
+    now_us += 1000000;
+    (void)monitor_run(&m, &s, now_us);
+}
+
 static void expect(event_type_t type, int32_t value)
 {
     event_t e;
@@ -98,6 +106,22 @@ static void test_cargo_detectors_are_off_in_site_mode(void)
     expect_none();
 }
 
+/* 6 m up (about 71 Pa) and a warm box for longer than a minute. */
+static void test_climb_and_warm_box_become_events(void)
+{
+    air(100000, 50);
+    air(99929, 50);
+    event_t e;
+    TEST_ASSERT_TRUE(events_pop(&events, &e));
+    TEST_ASSERT_EQUAL(EVENT_ALTITUDE, e.type);
+    TEST_ASSERT_INT32_WITHIN(3, 60, e.value);
+    for (int i = 0; i < 62; i++) {
+        air(99929, 120);
+    }
+    expect(EVENT_TEMPERATURE, 120);
+    expect_none();
+}
+
 static void test_a_sample_is_evaluated_once(void)
 {
     accel(0, 1000);
@@ -111,6 +135,7 @@ int main(void)
     RUN_TEST(test_tilt_becomes_an_event);
     RUN_TEST(test_nothing_while_disarmed_and_pose_is_taken_on_arming);
     RUN_TEST(test_cargo_detectors_are_off_in_site_mode);
+    RUN_TEST(test_climb_and_warm_box_become_events);
     RUN_TEST(test_a_sample_is_evaluated_once);
     return UNITY_END();
 }

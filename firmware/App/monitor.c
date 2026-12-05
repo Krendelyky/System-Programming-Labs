@@ -7,6 +7,8 @@ void monitor_reset(monitor_t *m)
     memset(&m->shock, 0, sizeof m->shock);
     memset(&m->rotation, 0, sizeof m->rotation);
     memset(&m->tilt, 0, sizeof m->tilt);
+    memset(&m->altitude, 0, sizeof m->altitude);
+    memset(&m->temperature, 0, sizeof m->temperature);
 }
 
 void monitor_init(monitor_t *m, const config_t *cfg, events_t *events)
@@ -53,10 +55,27 @@ static void on_rate(monitor_t *m, const vec3_t *w_mdps, uint64_t now_us)
     }
 }
 
+static void on_air(monitor_t *m, const bmp180_data_t *air, uint64_t now_us)
+{
+    const uint32_t now_ms = (uint32_t)(now_us / 1000U);
+    int32_t change = 0;
+    if (m->cfg->mode != MODE_CARGO) {
+        return;
+    }
+    if (altitude_feed(&m->altitude, air->pressure_pa, m->cfg->altitude_dm, now_ms, &change)) {
+        (void)events_push(m->events, EVENT_ALTITUDE, now_us, change);
+    }
+    if (corridor_feed(&m->temperature, air->temperature_dc, m->cfg->temp_min_dc,
+                      m->cfg->temp_max_dc, (uint32_t)m->cfg->temp_ms, now_ms)) {
+        (void)events_push(m->events, EVENT_TEMPERATURE, now_us, air->temperature_dc);
+    }
+}
+
 bool monitor_run(monitor_t *m, const sensors_t *s, uint64_t now_us)
 {
     const bool accel = fresh(&m->seen_accel, s->accel_count);
     const bool rate = fresh(&m->seen_rate, s->rate_count);
+    const bool air = fresh(&m->seen_air, s->air_count);
     if (!m->cfg->armed) {
         monitor_reset(m);
         return false;
@@ -67,5 +86,8 @@ bool monitor_run(monitor_t *m, const sensors_t *s, uint64_t now_us)
     if (rate) {
         on_rate(m, &s->rate_mdps, now_us);
     }
-    return accel || rate;
+    if (air) {
+        on_air(m, &s->air, now_us);
+    }
+    return accel || rate || air;
 }

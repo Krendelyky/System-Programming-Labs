@@ -39,7 +39,7 @@ static void test_every_task_stores_a_sample(void)
     TEST_ASSERT_TRUE(sensors_read_gyro(&s));
     TEST_ASSERT_TRUE(sensors_read_mag(&s));
     TEST_ASSERT_TRUE(sensors_start_baro(&s));
-    for (int ms = 0; ms < 20; ms++) {
+    for (int ms = 0; ms < 40; ms++) {
         clk.now_ms++;
         (void)sensors_poll_baro(&s);
     }
