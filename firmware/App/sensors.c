@@ -79,7 +79,7 @@ bool sensors_recover(sensors_t *s)
     if (s->acc_ok && s->gyro_ok && s->baro_ok) {
         return false;
     }
-    /* A line that was held low can leave the peripheral stuck in "busy". */
+    /* A slave may hold the bus, and the peripheral may be stuck in "busy". */
     (void)board_i2c_sensors_reset();
     probe(s, &s->acc_ok, init_acc, BOARD_ADDR_LSM303D);
     probe(s, &s->gyro_ok, init_gyro, BOARD_ADDR_L3GD20);

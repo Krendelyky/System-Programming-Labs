@@ -82,9 +82,54 @@ const i2c_bus_t *board_i2c_sensors(void)
     return &i2c_sensors;
 }
 
+static void i2c_half_bit(void)
+{
+    const uint64_t until = board_micros() + BOARD_I2C_HALF_BIT_US;
+    while (board_micros() <= until) {
+    }
+}
+
+static void i2c_drive(uint16_t pin, GPIO_PinState level)
+{
+    HAL_GPIO_WritePin(BOARD_I2C_PORT, pin, level);
+    i2c_half_bit();
+}
+
+/*
+ * A slave interrupted in the middle of a byte keeps SDA low until it has been
+ * clocked to the end of it, and no reset of our peripheral gives it clocks.
+ * Up to nine SCL pulses by hand, then a STOP.
+ */
+static void i2c_release_bus(void)
+{
+    GPIO_InitTypeDef pins = {
+        .Pin = BOARD_I2C_SCL_PIN | BOARD_I2C_SDA_PIN,
+        .Mode = GPIO_MODE_OUTPUT_OD,
+        .Pull = GPIO_NOPULL, /* the pull-ups are on the sensor board */
+        .Speed = GPIO_SPEED_FREQ_LOW,
+    };
+    BOARD_I2C_PORT_CLK_ENABLE();
+    HAL_GPIO_WritePin(BOARD_I2C_PORT, pins.Pin, GPIO_PIN_SET);
+    HAL_GPIO_Init(BOARD_I2C_PORT, &pins);
+    i2c_half_bit();
+    for (int i = 0; i < 9; i++) {
+        if (HAL_GPIO_ReadPin(BOARD_I2C_PORT, BOARD_I2C_SDA_PIN) == GPIO_PIN_SET) {
+            break;
+        }
+        i2c_drive(BOARD_I2C_SCL_PIN, GPIO_PIN_RESET);
+        i2c_drive(BOARD_I2C_SCL_PIN, GPIO_PIN_SET);
+    }
+    i2c_drive(BOARD_I2C_SCL_PIN, GPIO_PIN_RESET);
+    i2c_drive(BOARD_I2C_SDA_PIN, GPIO_PIN_RESET);
+    i2c_drive(BOARD_I2C_SCL_PIN, GPIO_PIN_SET);
+    i2c_drive(BOARD_I2C_SDA_PIN, GPIO_PIN_SET); /* STOP */
+}
+
 bus_status_t board_i2c_sensors_reset(void)
 {
     (void)HAL_I2C_DeInit(BOARD_I2C_SENSORS);
+    i2c_release_bus();
+    /* HAL_I2C_Init gives the pins back to the peripheral and resets it. */
     return bus_hal_status(HAL_I2C_Init(BOARD_I2C_SENSORS));
 }
 

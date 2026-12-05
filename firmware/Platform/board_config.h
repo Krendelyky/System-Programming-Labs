@@ -19,6 +19,13 @@ extern UART_HandleTypeDef huart2;  /* PA2 TX / PA3 RX, AF7, ST-LINK VCP      */
 #define BOARD_I2C_SENSORS      (&hi2c1)
 #define BOARD_SPI_FLASH        (&hspi2)
 #define BOARD_CONSOLE_UART     (&huart2)
+/* The I2C1 pins as plain GPIO, to free a bus a slave is holding. */
+#define BOARD_I2C_PORT            GPIOB
+#define BOARD_I2C_SCL_PIN         GPIO_PIN_8
+#define BOARD_I2C_SDA_PIN         GPIO_PIN_9
+#define BOARD_I2C_PORT_CLK_ENABLE() __HAL_RCC_GPIOB_CLK_ENABLE()
+#define BOARD_I2C_HALF_BIT_US     5u /* 100 kHz */
+
 /* Receive interrupt of the console. Not enabled in CubeMX: board.c owns it. */
 #define BOARD_CONSOLE_IRQn        USART2_IRQn
 #define BOARD_CONSOLE_IRQHandler  USART2_IRQHandler
