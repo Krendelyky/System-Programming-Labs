@@ -88,7 +88,7 @@
 | `refactor(w25q): add non-blocking erase and program` | запуск операції окремо від перевірки BUSY (стирання сектора — до сотень мс) |
 | `feat(platform): receive console bytes by interrupt` | кільцевий буфер, лічильник переповнень |
 | `feat(cli): add mode, thresholds, arm and seal` | FR-11, зокрема відмова на неправильний пароль |
-| `feat(cli): add journal dump and metric commands` | вивантаження журналу, `STATS`, `MEM`, скидання статистики |
+| `feat(cli): add journal dump and metric commands` | вивантаження журналу, `STATS`, скидання статистики |
 | `feat(app): extend self-test and survive device loss` | FR-12; `FAIL` замість зависання, повторна ініціалізація пристрою |
 | `docs(architecture): describe the main loop` | діаграма циклу, переривання, формула найгіршої затримки |
 

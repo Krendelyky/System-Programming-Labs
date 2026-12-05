@@ -2,7 +2,8 @@
  * Snapshot of an incident (FR-09): 160x120 grayscale, at most one every 3 s.
  * The pixels come from board_camera_capture(); the buffer stays untouched while
  * the journal still writes it. DBG_MARKER is high during the capture, so the
- * analyzer can measure event -> VSYNC and the capture time.
+ * analyzer can measure the capture time; it rises after detection, not at the
+ * incident itself.
  */
 #ifndef APP_SNAPSHOT_H
 #define APP_SNAPSHOT_H
