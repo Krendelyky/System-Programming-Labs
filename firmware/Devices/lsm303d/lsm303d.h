@@ -1,4 +1,4 @@
-/* ST LSM303D accelerometer and magnetometer (GY-89 module). +-2 g, +-2 gauss. */
+/* ST LSM303D accelerometer and magnetometer (GY-89 module). +-8 g, +-2 gauss. */
 #ifndef LSM303D_H
 #define LSM303D_H
 
@@ -26,7 +26,7 @@ bus_status_t lsm303d_read_accel_mg(const lsm303d_t *dev, vec3_t *out);
 /* Magnetic field in milligauss. */
 bus_status_t lsm303d_read_mag_mgauss(const lsm303d_t *dev, vec3_t *out);
 
-/* 0.061 mg per LSB. */
+/* 0.244 mg per LSB at +-8 g. */
 int32_t lsm303d_raw_to_mg(int16_t raw);
 
 /* 0.080 mgauss per LSB. */

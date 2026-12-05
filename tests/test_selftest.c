@@ -34,7 +34,7 @@ static void capture(void *ctx, const char *line)
 void setUp(void)
 {
     static const uint8_t jedec[] = { 0xEF, 0x40, 0x16 };
-    static const uint8_t one_g_on_z[] = { 0x00, 0x00, 0x00, 0x00, 0x09, 0x40 };
+    static const uint8_t one_g_on_z[] = { 0x00, 0x00, 0x00, 0x00, 0x02, 0x10 };
 
     line_count = 0;
     fake_clock_init(&clk);

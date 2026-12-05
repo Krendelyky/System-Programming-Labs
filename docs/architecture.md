@@ -115,8 +115,8 @@ flowchart TB
 
 | Пристрій | Шина | Адреса / CS | Ідентифікація | Налаштування |
 |---|---|---|---|---|
-| LSM303D (GY-89) | I2C1 | `0x1D` | `0x0F` = `0x49` | ±2 g (0,061 mg/LSB), ±2 гаус (0,080 мГс/LSB) |
-| L3GD20 (GY-89) | I2C1 | `0x6B` | `0x0F` = `0xD4` | ±250 dps (8,75 mdps/LSB) |
+| LSM303D (GY-89) | I2C1 | `0x1D` | `0x0F` = `0x49` | ±8 g (0,244 mg/LSB), ±2 гаус (0,080 мГс/LSB) |
+| L3GD20 (GY-89) | I2C1 | `0x6B` | `0x0F` = `0xD4` | ±500 dps (17,5 mdps/LSB) |
 | BMP180 (GY-89) | I2C1 | `0x77` | `0xD0` = `0x55` | oss = 0 |
 | OV7670 | SCCB на I2C1 | `0x21` | `0x0A` = `0x76`, `0x0B` = `0x73` | XCLK з MCO1 (PA8); RESET PC11, PWDN PC12 |
 | W25Q32 | SPI2, mode 0, 10,5 МГц | CS = PB12 | JEDEC `EF 40 16` | — |
