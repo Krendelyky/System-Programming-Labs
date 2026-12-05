@@ -1,18 +1,17 @@
 #include "board.h"
-#include "fake_clock.h"
-#include "fake_i2c.h"
+#include "fake_board.h"
 #include "sensor_fixtures.h"
 #include "sensors.h"
 #include "unity.h"
 
-static fake_i2c_t i2c;
-static fake_clock_t clk;
+#define i2c fake_board_i2c
+#define clk fake_board_clock
+
 static sensors_t s;
 
 void setUp(void)
 {
-    fake_i2c_init(&i2c);
-    fake_clock_init(&clk);
+    fake_board_reset();
 }
 
 void tearDown(void) {}
@@ -80,11 +79,83 @@ static void test_failed_read_keeps_the_previous_sample(void)
     TEST_ASSERT_EQUAL_UINT32(0, s.air_count);
 }
 
+static void expect_event(events_t *q, event_type_t type, int32_t addr)
+{
+    event_t e;
+    TEST_ASSERT_TRUE(events_pop(q, &e));
+    TEST_ASSERT_EQUAL(type, e.type);
+    TEST_ASSERT_EQUAL_INT32(addr, e.value);
+}
+
+/* FR-12 and scenario "device failure": the dead gyroscope is left alone after
+ * three failures, probed again, and taken back when it answers. */
+static void test_lost_device_is_probed_and_taken_back(void)
+{
+    add_all();
+    events_t q;
+    events_init(&q, 1);
+    sensors_init(&s, &i2c.bus, &clk.clock);
+    s.events = &q;
+    TEST_ASSERT_FALSE(sensors_recover(&s)); /* nothing to do */
+    TEST_ASSERT_EQUAL(0, fake_board_i2c_resets);
+
+    fake_i2c_device_t *gyro = &i2c.devices[i2c.device_count - 1];
+    gyro->addr = 0x30; /* unplugged */
+    for (unsigned i = 0; i < SENSORS_FAILURES_TO_LOSE; i++) {
+        TEST_ASSERT_TRUE(s.gyro_ok);
+        TEST_ASSERT_FALSE(sensors_read_gyro(&s));
+    }
+    TEST_ASSERT_FALSE(s.gyro_ok);
+    expect_event(&q, EVENT_SENSOR_LOST, BOARD_ADDR_L3GD20);
+    const size_t quiet = i2c.count;
+    TEST_ASSERT_FALSE(sensors_read_gyro(&s));
+    TEST_ASSERT_EQUAL(quiet, i2c.count);
+
+    TEST_ASSERT_TRUE(sensors_recover(&s));
+    TEST_ASSERT_FALSE(s.gyro_ok);
+    TEST_ASSERT_EQUAL(0, q.count);
+
+    gyro->addr = BOARD_ADDR_L3GD20;
+    TEST_ASSERT_TRUE(sensors_recover(&s));
+    TEST_ASSERT_TRUE(s.gyro_ok);
+    TEST_ASSERT_EQUAL(2, fake_board_i2c_resets);
+    expect_event(&q, EVENT_SENSOR_BACK, BOARD_ADDR_L3GD20);
+    TEST_ASSERT_TRUE(sensors_read_gyro(&s));
+}
+
+static void test_occasional_errors_do_not_lose_a_device(void)
+{
+    add_all();
+    sensors_init(&s, &i2c.bus, &clk.clock);
+    for (int i = 0; i < 10; i++) {
+        fake_i2c_fail_at(&i2c, i2c.count, BUS_ERR_TIMEOUT);
+        TEST_ASSERT_FALSE(sensors_read_accel(&s));
+        TEST_ASSERT_TRUE(sensors_read_mag(&s));
+    }
+    TEST_ASSERT_TRUE(s.acc_ok);
+}
+
+static void test_dead_barometer_is_lost_too(void)
+{
+    add_all();
+    sensors_init(&s, &i2c.bus, &clk.clock);
+    for (unsigned i = 0; i < SENSORS_FAILURES_TO_LOSE; i++) {
+        TEST_ASSERT_TRUE(sensors_start_baro(&s));
+        fake_i2c_fail_at(&i2c, i2c.count, BUS_ERR_NACK);
+        clk.now_ms += 10;
+        TEST_ASSERT_FALSE(sensors_poll_baro(&s));
+    }
+    TEST_ASSERT_FALSE(s.baro_ok);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_every_task_stores_a_sample);
     RUN_TEST(test_missing_devices_only_disable_their_tasks);
     RUN_TEST(test_failed_read_keeps_the_previous_sample);
+    RUN_TEST(test_lost_device_is_probed_and_taken_back);
+    RUN_TEST(test_occasional_errors_do_not_lose_a_device);
+    RUN_TEST(test_dead_barometer_is_lost_too);
     return UNITY_END();
 }

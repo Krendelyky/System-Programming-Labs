@@ -8,6 +8,7 @@
 #include <stdbool.h>
 
 #include "bmp180.h"
+#include "events.h"
 #include "l3gd20.h"
 #include "lsm303d.h"
 
@@ -17,11 +18,21 @@
 #define SENSORS_MAG_PERIOD_MS   160U
 #define SENSORS_BARO_PERIOD_MS  1000U
 
+/* A device is given up after this many failed reads in a row: each attempt on a
+ * dead bus costs a timeout that every other task has to sit through. It is then
+ * probed once per recovery period. */
+#define SENSORS_FAILURES_TO_LOSE   3U
+#define SENSORS_RECOVERY_PERIOD_MS 1000U
+
 typedef struct {
     lsm303d_t acc;
     l3gd20_t gyro;
     bmp180_t baro;
     bool acc_ok, gyro_ok, baro_ok; /* device initialised */
+    uint8_t acc_failures, gyro_failures, baro_failures; /* in a row */
+    const i2c_bus_t *bus;
+    const sys_clock_t *clk;
+    events_t *events; /* may be NULL: losses are not reported */
     vec3_t accel_mg, mag_mgauss, rate_mdps;
     bmp180_data_t air;
     /* Successful reads of each kind: a consumer sees whether a sample is new. */
@@ -31,6 +42,10 @@ typedef struct {
 
 /* Initialises whatever answers; a missing device only disables its tasks. */
 void sensors_init(sensors_t *s, const i2c_bus_t *bus, const sys_clock_t *clk);
+
+/* Task: probes the devices that are not working, after resetting the bus
+ * peripheral. True if there was something to probe. */
+bool sensors_recover(sensors_t *s);
 
 /* Tasks: true if the bus was used successfully. */
 bool sensors_read_accel(sensors_t *s);

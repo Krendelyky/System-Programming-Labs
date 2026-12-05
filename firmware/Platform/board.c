@@ -82,6 +82,12 @@ const i2c_bus_t *board_i2c_sensors(void)
     return &i2c_sensors;
 }
 
+bus_status_t board_i2c_sensors_reset(void)
+{
+    (void)HAL_I2C_DeInit(BOARD_I2C_SENSORS);
+    return bus_hal_status(HAL_I2C_Init(BOARD_I2C_SENSORS));
+}
+
 const spi_dev_t *board_spi_flash(void)
 {
     return &spi_flash;

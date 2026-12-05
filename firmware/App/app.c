@@ -66,6 +66,11 @@ static bool task_monitor(void *ctx)
     return monitor_run(ctx, &sensors, board_micros());
 }
 
+static bool task_recover(void *ctx)
+{
+    return sensors_recover(ctx);
+}
+
 static bool task_journal(void *ctx)
 {
     return journal_task(ctx);
@@ -120,6 +125,8 @@ static sched_task_t tasks[] = {
     { .name = "baro", .period_ms = SENSORS_BARO_PERIOD_MS, .run = task_baro_start,
       .ctx = &sensors },
     { .name = "baro_poll", .run = task_baro_poll, .ctx = &sensors },
+    { .name = "recover", .period_ms = SENSORS_RECOVERY_PERIOD_MS, .run = task_recover,
+      .ctx = &sensors },
     { .name = "monitor", .run = task_monitor, .ctx = &monitor },
     { .name = "events", .run = task_events, .ctx = &events },
     { .name = "journal", .run = task_journal, .ctx = &journal },
@@ -150,6 +157,7 @@ void app_start(void)
                    (unsigned long)journal.boot, (unsigned long)journal_count(&journal));
     console_line(NULL, line);
     events_init(&events, journal.boot);
+    sensors.events = &events;
     snapshot_init(&snapshot);
     console_line(NULL, "========================================");
     settings_defaults(&settings);

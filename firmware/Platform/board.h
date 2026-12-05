@@ -31,6 +31,9 @@ void board_init(void);
 /** I2C1 @ 100 kHz: GY-89 (LSM303D 0x1D, L3GD20 0x6B, BMP180 0x77) + OV7670 SCCB 0x21. */
 const i2c_bus_t *board_i2c_sensors(void);
 
+/** Re-initialises the I2C1 peripheral, which clears a stuck "busy" state. */
+bus_status_t board_i2c_sensors_reset(void);
+
 /** SPI2 mode 0 @ 10.5 MHz with software CS on PB12: W25Q32 flash. */
 const spi_dev_t *board_spi_flash(void);
 
