@@ -24,16 +24,25 @@
 typedef struct {
     config_t cfg;
     bool sealed;
+    bool locked; /* the stored copy could not be read: nothing may change */
     uint32_t seal_hash;
     uint32_t seq; /* of the stored copy, 0: never stored */
 } settings_t;
 
-typedef enum { SET_OK = 0, SET_SEALED, SET_UNKNOWN, SET_RANGE, SET_PASSWORD } set_status_t;
+typedef enum { SET_OK = 0, SET_SEALED, SET_UNKNOWN, SET_RANGE, SET_PASSWORD, SET_UNAVAILABLE } set_status_t;
 
 void settings_defaults(settings_t *s);
 
-/* The newest valid copy, or the defaults if there is none. Blocks. */
+/*
+ * The newest valid copy, or the defaults if there is none. Blocks. If the flash
+ * cannot be read the device may well be sealed, so it fails closed: armed
+ * defaults, locked against changes and against overwriting the stored copies.
+ */
 bus_status_t settings_load(settings_t *s, const w25q_t *flash);
+
+/* Identifies the flash, then settings_load(). The same lock if either fails. */
+bus_status_t settings_open(settings_t *s, w25q_t *flash, const spi_dev_t *spi,
+                           const sys_clock_t *clk);
 
 /* Erases the older sector and writes a new copy there. Blocks (tens of ms). */
 bus_status_t settings_save(settings_t *s, const w25q_t *flash);

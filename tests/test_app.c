@@ -134,6 +134,26 @@ static void test_selftest_restarts_the_barometer(void)
     TEST_ASSERT_EQUAL(BMP180_IDLE, app_sensors()->baro.phase);
 }
 
+/* A sealed device with its flash pulled must not become an unsealed one. */
+static void test_unreadable_settings_lock_the_device(void)
+{
+    app_start(); /* no flash answers */
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CFG,WARN,settings not read, locked"));
+    fake_board_reset();
+    cli_exec("disarm");
+    cli_exec("mode site");
+    cli_exec("config");
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CFG,FAIL,err=UNAVAILABLE"));
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "mode=cargo,armed=1"));
+    TEST_ASSERT_NULL(strstr(fake_board_console, "armed=0"));
+
+    static fake_flash_t chip;
+    fake_flash_init(&chip);
+    fake_board_flash = &chip.dev; /* plugged back in */
+    cli_exec("disarm");
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "armed=0"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -146,5 +166,6 @@ int main(void)
     RUN_TEST(test_no_snapshot_for_a_lost_sensor);
     RUN_TEST(test_flash_commands_wait_for_the_journal);
     RUN_TEST(test_selftest_restarts_the_barometer);
+    RUN_TEST(test_unreadable_settings_lock_the_device);
     return UNITY_END();
 }

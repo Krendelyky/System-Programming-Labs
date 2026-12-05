@@ -65,6 +65,8 @@ bus_status_t settings_load(settings_t *s, const w25q_t *flash)
         bus_status_t st;
         const bool valid = read_record(flash, address[i], &r, &st);
         if (st != BUS_OK) {
+            settings_defaults(s);
+            s->locked = true;
             return st;
         }
         if (!valid || r.seq <= s->seq) {
@@ -82,8 +84,23 @@ bus_status_t settings_load(settings_t *s, const w25q_t *flash)
     return BUS_OK;
 }
 
+bus_status_t settings_open(settings_t *s, w25q_t *flash, const spi_dev_t *spi,
+                           const sys_clock_t *clk)
+{
+    const bus_status_t st = w25q_init(flash, spi, clk);
+    if (st != BUS_OK) {
+        settings_defaults(s);
+        s->locked = true;
+        return st;
+    }
+    return settings_load(s, flash);
+}
+
 bus_status_t settings_save(settings_t *s, const w25q_t *flash)
 {
+    if (s->locked) {
+        return BUS_ERR_IO;
+    }
     record_t r = {
         .magic = MAGIC,
         .seq = s->seq + 1U,
@@ -109,6 +126,9 @@ bus_status_t settings_save(settings_t *s, const w25q_t *flash)
 
 set_status_t settings_set_mode(settings_t *s, product_mode_t mode)
 {
+    if (s->locked) {
+        return SET_UNAVAILABLE;
+    }
     if (s->sealed) {
         return SET_SEALED;
     }
@@ -118,6 +138,9 @@ set_status_t settings_set_mode(settings_t *s, product_mode_t mode)
 
 set_status_t settings_set_armed(settings_t *s, bool armed)
 {
+    if (s->locked && !armed) {
+        return SET_UNAVAILABLE;
+    }
     if (s->sealed && !armed) {
         return SET_SEALED;
     }
@@ -127,6 +150,9 @@ set_status_t settings_set_armed(settings_t *s, bool armed)
 
 set_status_t settings_set_value(settings_t *s, const char *name, int32_t value)
 {
+    if (s->locked) {
+        return SET_UNAVAILABLE;
+    }
     if (s->sealed) {
         return SET_SEALED;
     }
@@ -160,6 +186,9 @@ static uint32_t hash(const char *text)
 
 set_status_t settings_seal(settings_t *s, const char *password)
 {
+    if (s->locked) {
+        return SET_UNAVAILABLE;
+    }
     if (s->sealed) {
         return SET_SEALED;
     }
@@ -173,6 +202,9 @@ set_status_t settings_seal(settings_t *s, const char *password)
 
 set_status_t settings_unseal(settings_t *s, const char *password)
 {
+    if (s->locked) {
+        return SET_UNAVAILABLE;
+    }
     if (s->sealed && hash(password) != s->seal_hash) {
         return SET_PASSWORD;
     }
@@ -193,6 +225,7 @@ bool settings_value_at(const settings_t *s, size_t index, const char **name, int
 
 const char *settings_status_str(set_status_t st)
 {
-    static const char *const names[] = { "OK", "SEALED", "UNKNOWN", "RANGE", "PASSWORD" };
+    static const char *const names[] = { "OK", "SEALED", "UNKNOWN", "RANGE", "PASSWORD",
+                                         "UNAVAILABLE" };
     return names[st];
 }

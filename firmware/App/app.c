@@ -29,6 +29,7 @@ static settings_t settings;
 static monitor_t monitor;
 static journal_t journal;
 static snapshot_t snapshot;
+static w25q_t settings_flash;
 
 static bool task_console(void *ctx)
 {
@@ -159,16 +160,20 @@ void app_start(void)
     events_init(&events, journal.boot);
     sensors.events = &events;
     snapshot_init(&snapshot);
-    console_line(NULL, "========================================");
-    settings_defaults(&settings);
-    if (journal.ok && settings_load(&settings, &journal.flash) != BUS_OK) {
-        settings_defaults(&settings);
+    /* Independent of the journal: a seal must not depend on the boot counter. */
+    const bus_status_t read =
+        settings_open(&settings, &settings_flash, board_spi_flash(), board_clock());
+    if (read != BUS_OK) {
+        (void)snprintf(line, sizeof line, "CFG,WARN,settings not read, locked, err=%s",
+                       bus_status_str(read));
+        console_line(NULL, line);
     }
+    console_line(NULL, "========================================");
     monitor_init(&monitor, &settings.cfg, &events);
     const cli_product_t product = {
         .settings = &settings,
         .monitor = &monitor,
-        .flash = journal.ok ? &journal.flash : NULL,
+        .flash = &settings_flash,
         .journal = &journal,
         .sched = &sched,
         .snapshot = &snapshot,

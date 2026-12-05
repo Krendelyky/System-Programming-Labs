@@ -212,6 +212,9 @@ static void print_state(void)
 static void cmd_config(void)
 {
     print_state();
+    if (product.settings->locked) {
+        out("CFG,WARN,settings not read, locked");
+    }
     const char *name;
     int32_t value;
     for (size_t i = 0; settings_value_at(product.settings, i, &name, &value); i++) {
@@ -356,6 +359,19 @@ static bool report_command(const char *s)
     return true;
 }
 
+/* Settings that could not be read are tried again before the next command. */
+static void retry_locked_settings(void)
+{
+    if (!product.settings->locked || product.flash == NULL) {
+        return;
+    }
+    wait_for_flash();
+    if (settings_open(product.settings, product.flash, board_spi_flash(), board_clock()) ==
+        BUS_OK) {
+        monitor_reset(product.monitor);
+    }
+}
+
 /* True if s is a product command. */
 static bool product_command(const char *s)
 {
@@ -368,7 +384,10 @@ static bool product_command(const char *s)
     }
     if (product.settings == NULL) {
         out("CFG,FAIL,err=UNAVAILABLE");
-    } else if (strcmp(s, "config") == 0) {
+        return true;
+    }
+    retry_locked_settings();
+    if (strcmp(s, "config") == 0) {
         cmd_config();
     } else if (strcmp(s, "arm") == 0) {
         apply(settings_set_armed(product.settings, true), true);

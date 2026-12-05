@@ -27,7 +27,7 @@
 typedef struct {
     settings_t *settings;
     monitor_t *monitor;     /* reset after arming or a mode change */
-    const w25q_t *flash;    /* NULL: settings are not stored */
+    w25q_t *flash;          /* NULL: settings are not stored */
     journal_t *journal;
     sched_t *sched;
     const snapshot_t *snapshot;
