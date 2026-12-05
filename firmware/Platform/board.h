@@ -37,6 +37,9 @@ const spi_dev_t *board_spi_flash(void);
 /** SysTick-based millisecond clock. */
 const sys_clock_t *board_clock(void);
 
+/** Microseconds since boot (SysTick), for timing measurements and EVT lines. */
+uint64_t board_micros(void);
+
 /** OV7670 control lines. RESET: 0 = in reset. PWDN: 1 = powered down. */
 const gpio_line_t *board_cam_reset(void);
 const gpio_line_t *board_cam_pwdn(void);

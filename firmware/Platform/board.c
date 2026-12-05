@@ -60,6 +60,17 @@ const sys_clock_t *board_clock(void)
     return &clock_ms;
 }
 
+uint64_t board_micros(void)
+{
+    uint32_t ms, ticks;
+    /* The tick may advance between the two reads: repeat until both match. */
+    do {
+        ms = HAL_GetTick();
+        ticks = SysTick->VAL; /* counts down from LOAD to 0 in one millisecond */
+    } while (ms != HAL_GetTick());
+    return (uint64_t)ms * 1000U + (SysTick->LOAD - ticks) / (SystemCoreClock / 1000000U);
+}
+
 const gpio_line_t *board_cam_reset(void)
 {
     return &cam_reset;

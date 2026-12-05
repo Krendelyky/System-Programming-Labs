@@ -74,7 +74,7 @@ void app_start(void)
     console_line(NULL, "========================================");
     sensors_init(&sensors, board_i2c_sensors(), board_clock());
     cli_start();
-    sched_init(&sched, tasks, sizeof tasks / sizeof tasks[0], board_clock());
+    sched_init(&sched, tasks, sizeof tasks / sizeof tasks[0], board_clock(), board_micros);
 }
 
 void app_tick(void)

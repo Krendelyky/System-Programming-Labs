@@ -12,6 +12,7 @@ char fake_board_console[FAKE_BOARD_CONSOLE];
 size_t fake_board_console_len;
 unsigned fake_board_init_calls;
 uint16_t fake_board_spi_div;
+uint64_t fake_board_extra_us;
 
 static char typed[256];
 static size_t typed_len, typed_pos;
@@ -52,6 +53,7 @@ void fake_board_reset(void)
     fake_board_console_len = 0;
     fake_board_init_calls = 0;
     fake_board_spi_div = 4;
+    fake_board_extra_us = 0;
     typed_len = 0;
     typed_pos = 0;
 }
@@ -100,6 +102,11 @@ const spi_dev_t *board_spi_flash(void)
 const sys_clock_t *board_clock(void)
 {
     return &fake_board_clock.clock;
+}
+
+uint64_t board_micros(void)
+{
+    return (uint64_t)fake_board_clock.now_ms * 1000U + fake_board_extra_us;
 }
 
 const gpio_line_t *board_cam_reset(void)

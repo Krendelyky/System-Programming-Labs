@@ -31,6 +31,7 @@ extern char fake_board_console[FAKE_BOARD_CONSOLE];
 extern size_t fake_board_console_len;
 extern unsigned fake_board_init_calls;
 extern uint16_t fake_board_spi_div;          /* last accepted divider, 4 after reset */
+extern uint64_t fake_board_extra_us;         /* added to fake time by board_micros() */
 
 /* Bytes that board_console_getc() returns, in order; then it times out (-1). */
 void fake_board_type(const char *text);
