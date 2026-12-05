@@ -5,10 +5,10 @@
 #ifndef APP_APP_H
 #define APP_APP_H
 
-/* Boot sequence: banner, camera reset, I2C scan, self-test, console prompt. */
+/* Boot sequence: banner, camera reset, I2C scan, self-test, sensors, console prompt. */
 void app_start(void);
 
-/* One pass of the main loop: serve the UART console (App/cli.c). */
+/* One pass of the main loop: every due task of the table in app.c runs once. */
 void app_tick(void);
 
 /* app_start(), then app_tick() forever. Never returns. */

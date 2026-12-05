@@ -11,8 +11,7 @@
 #include "selftest.h"
 #include "w25q.h"
 
-#define POLL_TIMEOUT_MS 10U
-#define LINE_MAX        32U
+#define LINE_MAX 32U
 
 /* Last 4 KiB sector of the W25Q32: the only place the console ever erases. */
 #define FLASH_TEST_ADDR  0x3FF000UL
@@ -231,24 +230,40 @@ void cli_start(void)
     out_raw("> ");
 }
 
-void cli_poll(void)
+/* Returns true when the byte completed a line and a command ran. */
+static bool take_byte(int c)
 {
-    int c = board_console_getc(POLL_TIMEOUT_MS);
-    if (c < 0) {
-        return;
-    }
     if (c == '\r' || c == '\n') {
         if (line_len == 0U && c == '\n') {
-            return; /* second half of CR LF */
+            return false; /* second half of CR LF */
         }
         line_buf[line_len] = '\0';
         out("%s", line_buf); /* echo the whole line: per-char echo loses RX bytes at 115200 */
         cli_exec(line_buf);
         line_len = 0;
         out_raw("> ");
-    } else if ((c == 8 || c == 127) && line_len > 0U) {
+        return true;
+    }
+    if ((c == 8 || c == 127) && line_len > 0U) {
         line_len--;
     } else if (c >= 32 && c < 127 && line_len < LINE_MAX - 1U) {
         line_buf[line_len++] = (char)c;
     }
+    return false;
+}
+
+bool cli_poll(void)
+{
+    bool received = false;
+    for (unsigned i = 0; i < LINE_MAX; i++) {
+        int c = board_console_getc(0);
+        if (c < 0) {
+            break;
+        }
+        received = true;
+        if (take_byte(c)) {
+            break; /* one command per pass: the other tasks get their turn */
+        }
+    }
+    return received;
 }

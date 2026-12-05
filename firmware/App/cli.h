@@ -10,12 +10,14 @@
 #ifndef APP_CLI_H
 #define APP_CLI_H
 
+#include <stdbool.h>
+
 /* Empties the line buffer and prints the "console ready" banner and prompt. */
 void cli_start(void);
 
-/* Waits up to 10 ms for one console byte and handles it: editing, echo on Enter,
- * command execution, new prompt. */
-void cli_poll(void);
+/* Takes the console bytes that have arrived, without waiting: editing, echo on
+ * Enter, execution of at most one command, new prompt. True if any byte came. */
+bool cli_poll(void);
 
 /* Runs one command line (no terminator). Unknown commands print a hint. */
 void cli_exec(const char *line);

@@ -5,7 +5,9 @@
 #include "board.h"
 #include "cli.h"
 #include "ov7670.h"
+#include "sched.h"
 #include "selftest.h"
+#include "sensors.h"
 
 static void console_line(void *ctx, const char *line)
 {
@@ -13,6 +15,44 @@ static void console_line(void *ctx, const char *line)
     board_console_write(line, strlen(line));
     board_console_write("\r\n", 2);
 }
+
+static sensors_t sensors;
+static sched_t sched;
+
+static bool task_console(void *ctx)
+{
+    (void)ctx;
+    return cli_poll();
+}
+
+static bool task_accel(void *ctx)
+{
+    return sensors_read_accel(ctx);
+}
+
+static bool task_gyro(void *ctx)
+{
+    return sensors_read_gyro(ctx);
+}
+
+static bool task_mag(void *ctx)
+{
+    return sensors_read_mag(ctx);
+}
+
+static bool task_baro(void *ctx)
+{
+    return sensors_read_baro(ctx);
+}
+
+/* The main loop, in the order the tasks run within one pass. */
+static sched_task_t tasks[] = {
+    { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
+    { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
+    { .name = "mag", .period_ms = SENSORS_MAG_PERIOD_MS, .run = task_mag, .ctx = &sensors },
+    { .name = "baro", .period_ms = SENSORS_BARO_PERIOD_MS, .run = task_baro, .ctx = &sensors },
+    { .name = "console", .run = task_console },
+};
 
 void app_start(void)
 {
@@ -32,12 +72,14 @@ void app_start(void)
     (void)selftest_scan_i2c(&env);
     (void)selftest_run(&env);
     console_line(NULL, "========================================");
+    sensors_init(&sensors, board_i2c_sensors(), board_clock());
     cli_start();
+    sched_init(&sched, tasks, sizeof tasks / sizeof tasks[0], board_clock());
 }
 
 void app_tick(void)
 {
-    cli_poll();
+    sched_pass(&sched);
 }
 
 /* Never returns, so the host tests cannot call it: excluded from coverage. */

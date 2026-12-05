@@ -222,11 +222,23 @@ static void test_poll_ignores_control_bytes_and_overflow(void)
                              out());
 }
 
-static void test_poll_without_input_does_nothing(void)
+static void test_poll_without_input_does_not_wait(void)
 {
-    cli_poll();
+    TEST_ASSERT_FALSE(cli_poll());
     TEST_ASSERT_EQUAL_STRING("", out());
-    TEST_ASSERT_EQUAL_UINT32(10, fake_board_clock.now_ms);
+    TEST_ASSERT_EQUAL_UINT32(0, fake_board_clock.now_ms);
+}
+
+/* Two typed lines: the second one waits for the next pass of the main loop. */
+static void test_poll_runs_one_command_per_pass(void)
+{
+    cli_start();
+    fake_board_reset();
+    fake_board_type("uart\ruart\r");
+    TEST_ASSERT_TRUE(cli_poll());
+    TEST_ASSERT_EQUAL(2, fake_board_marker.writes);
+    TEST_ASSERT_TRUE(cli_poll());
+    TEST_ASSERT_EQUAL(4, fake_board_marker.writes);
 }
 
 int main(void)
@@ -252,6 +264,7 @@ int main(void)
     RUN_TEST(test_start_prints_prompt);
     RUN_TEST(test_poll_line_editing);
     RUN_TEST(test_poll_ignores_control_bytes_and_overflow);
-    RUN_TEST(test_poll_without_input_does_nothing);
+    RUN_TEST(test_poll_without_input_does_not_wait);
+    RUN_TEST(test_poll_runs_one_command_per_pass);
     return UNITY_END();
 }
