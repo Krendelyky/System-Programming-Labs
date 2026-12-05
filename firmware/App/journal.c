@@ -297,6 +297,11 @@ bool journal_task(journal_t *j)
     return started;
 }
 
+bus_status_t journal_wait(journal_t *j)
+{
+    return j->ok && j->in_flight ? wait_ready(j) : BUS_OK;
+}
+
 bool journal_idle(const journal_t *j)
 {
     return j->count == 0U && j->state == JOURNAL_READY && !j->in_flight;

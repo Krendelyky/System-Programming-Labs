@@ -43,6 +43,11 @@ typedef struct {
 /* Initialises whatever answers; a missing device only disables its tasks. */
 void sensors_init(sensors_t *s, const i2c_bus_t *bus, const sys_clock_t *clk);
 
+/* Forgets the barometer conversion in flight; the next period starts a new one.
+ * Needed after anybody else has talked to the BMP180: its result register no
+ * longer holds our measurement. */
+void sensors_restart_baro(sensors_t *s);
+
 /* Task: probes the devices that are not working, after resetting the bus
  * peripheral. True if there was something to probe. */
 bool sensors_recover(sensors_t *s);

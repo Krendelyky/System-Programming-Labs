@@ -185,6 +185,11 @@ void app_tick(void)
     sched_pass(&sched);
 }
 
+const sensors_t *app_sensors(void)
+{
+    return &sensors;
+}
+
 events_t *app_events(void)
 {
     return &events;

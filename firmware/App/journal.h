@@ -79,6 +79,10 @@ bool journal_add(journal_t *j, const event_t *e, const uint8_t *image, size_t le
 /* One step of the writer. True if it started a flash operation. */
 bool journal_task(journal_t *j);
 
+/* Blocks until an erase or program that the writer started has finished: a busy
+ * chip ignores everything but status reads, the JEDEC ID included. */
+bus_status_t journal_wait(journal_t *j);
+
 /* Nothing queued and the spare slot is erased. */
 bool journal_idle(const journal_t *j);
 

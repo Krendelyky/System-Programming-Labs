@@ -81,6 +81,14 @@ static const char *cap_status(bus_status_t st)
     return st == BUS_OK ? "OK" : "FAIL";
 }
 
+/* The console shares the flash with the journal writer. */
+static void wait_for_flash(void)
+{
+    if (product.journal != NULL) {
+        (void)journal_wait(product.journal);
+    }
+}
+
 /* ---------------------------------------------------------------- commands */
 static void cmd_help(void)
 {
@@ -114,6 +122,7 @@ static void cmd_spi_id(void)
 {
     w25q_t flash = { .spi = board_spi_flash(), .clk = board_clock() };
     w25q_id_t id = { 0 };
+    wait_for_flash();
     bus_status_t st = w25q_read_id(&flash, &id);
     if (st == BUS_OK &&
         (id.manufacturer != W25Q32_JEDEC_MANUFACTURER || id.memory_type != W25Q32_JEDEC_TYPE ||
@@ -133,6 +142,7 @@ static void cmd_spi_write(void)
         pattern[i] = (uint8_t)(FLASH_TEST_FIRST + i);
     }
 
+    wait_for_flash();
     bus_status_t st = w25q_sector_erase(&flash, FLASH_TEST_ADDR);
     if (st == BUS_OK) {
         st = w25q_page_program(&flash, FLASH_TEST_ADDR, pattern, sizeof pattern);
@@ -386,6 +396,16 @@ void cli_bind(const cli_product_t *p)
     product = p != NULL ? *p : (cli_product_t){ 0 };
 }
 
+static void cmd_selftest(void)
+{
+    wait_for_flash();
+    const selftest_env_t e = env();
+    (void)selftest_run(&e);
+    if (product.sensors != NULL) {
+        sensors_restart_baro(product.sensors); /* the self-test measured too */
+    }
+}
+
 void cli_exec(const char *s)
 {
     const gpio_line_t *marker = board_debug_marker();
@@ -394,8 +414,7 @@ void cli_exec(const char *s)
     if (strcmp(s, "help") == 0) {
         cmd_help();
     } else if (strcmp(s, "selftest") == 0) {
-        const selftest_env_t e = env();
-        (void)selftest_run(&e);
+        cmd_selftest();
     } else if (strcmp(s, "i2c") == 0) {
         cmd_i2c();
     } else if (strcmp(s, "sccb") == 0) {

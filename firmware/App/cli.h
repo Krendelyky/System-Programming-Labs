@@ -31,7 +31,7 @@ typedef struct {
     journal_t *journal;
     sched_t *sched;
     const snapshot_t *snapshot;
-    const sensors_t *sensors;
+    sensors_t *sensors;
     const events_t *events;
 } cli_product_t;
 

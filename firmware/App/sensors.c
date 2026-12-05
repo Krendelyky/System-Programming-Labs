@@ -136,6 +136,11 @@ bool sensors_read_gyro(sensors_t *s)
     return true;
 }
 
+void sensors_restart_baro(sensors_t *s)
+{
+    s->baro.phase = BMP180_IDLE;
+}
+
 static bool check_baro(sensors_t *s, bus_status_t st)
 {
     return check(s, st, &s->baro_ok, &s->baro_failures, BOARD_ADDR_BMP180);

@@ -7,6 +7,7 @@
 
 #include "events.h"
 #include "journal.h"
+#include "sensors.h"
 #include "snapshot.h"
 
 /* Boot sequence: banner, camera reset, I2C scan, self-test, sensors, console prompt. */
@@ -17,6 +18,7 @@ void app_tick(void);
 
 /* The event queue of the running application (valid after app_start()). */
 events_t *app_events(void);
+const sensors_t *app_sensors(void);
 journal_t *app_journal(void);
 const snapshot_t *app_snapshot(void);
 

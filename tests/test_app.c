@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "app.h"
+#include "cli.h"
 #include "fake_board.h"
 #include "fake_flash.h"
 #include "sensor_fixtures.h"
@@ -105,6 +106,34 @@ static void test_no_snapshot_for_a_lost_sensor(void)
     TEST_ASSERT_EQUAL(0, fake_board_captures);
 }
 
+/* A busy chip ignores the JEDEC ID: the console waits for the journal. */
+static void test_flash_commands_wait_for_the_journal(void)
+{
+    static fake_flash_t chip;
+    fake_flash_init(&chip);
+    fake_board_flash = &chip.dev;
+    app_start();
+    chip.busy_polls = 50; /* slower than the loop, but only after the boot */
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_DOOR, 77, 200));
+    app_tick();
+    app_tick();
+    TEST_ASSERT_TRUE(app_journal()->in_flight);
+    cli_exec("spi_id");
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CAP,w25q32_jedec,OK,jedec=EF4016"));
+    TEST_ASSERT_EQUAL(0, chip.violations);
+}
+
+/* The self-test measures with the same BMP180: our conversion is abandoned. */
+static void test_selftest_restarts_the_barometer(void)
+{
+    (void)fixture_bmp180(&fake_board_i2c);
+    app_start();
+    app_tick(); /* starts a conversion */
+    TEST_ASSERT_NOT_EQUAL(BMP180_IDLE, app_sensors()->baro.phase);
+    cli_exec("selftest");
+    TEST_ASSERT_EQUAL(BMP180_IDLE, app_sensors()->baro.phase);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -115,5 +144,7 @@ int main(void)
     RUN_TEST(test_tick_logs_queued_events);
     RUN_TEST(test_events_reach_the_journal);
     RUN_TEST(test_no_snapshot_for_a_lost_sensor);
+    RUN_TEST(test_flash_commands_wait_for_the_journal);
+    RUN_TEST(test_selftest_restarts_the_barometer);
     return UNITY_END();
 }
