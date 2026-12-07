@@ -41,8 +41,26 @@ static void test_long_excursion_is_reported_early_and_once(void)
     TEST_ASSERT_FALSE(feed(2900, 60, &v));
     TEST_ASSERT_FALSE(feed(3500, 500, &v));
     TEST_ASSERT_FALSE(feed(2000, 510, &v)); /* released */
-    TEST_ASSERT_FALSE(feed(3100, 520, &v));
-    TEST_ASSERT_TRUE(feed(100, 530, &v));
+    TEST_ASSERT_FALSE(feed(3100, 1520, &v)); /* a new incident after the quiet time */
+    TEST_ASSERT_TRUE(feed(100, 1530, &v));
+}
+
+/* Turning the board by hand: the rate crosses the threshold again and again.
+ * One event until it has stayed below for PEAK_QUIET_MS. */
+static void test_repeated_crossings_are_one_incident(void)
+{
+    int32_t v = 0;
+    TEST_ASSERT_FALSE(feed(3500, 0, &v));
+    TEST_ASSERT_TRUE(feed(1000, 10, &v));
+    for (uint32_t t = 300; t <= 1500; t += 300) { /* every 300 ms, quiet < 1 s */
+        TEST_ASSERT_FALSE(feed(5000, t, &v));
+        TEST_ASSERT_FALSE(feed(1000, t + 100, &v));
+    }
+    TEST_ASSERT_FALSE(feed(3500, 1600 + PEAK_QUIET_MS - 1, &v));
+    TEST_ASSERT_FALSE(feed(1000, 1600 + PEAK_QUIET_MS, &v)); /* still the same one */
+    TEST_ASSERT_FALSE(feed(3800, 2600 + PEAK_QUIET_MS, &v)); /* quiet for 1 s: new */
+    TEST_ASSERT_TRUE(feed(1000, 2610 + PEAK_QUIET_MS, &v));
+    TEST_ASSERT_EQUAL_INT32(3800, v);
 }
 
 static const vec3_t upright = { 0, 0, 1000 };
@@ -95,6 +113,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_one_event_per_shock_with_its_peak);
     RUN_TEST(test_long_excursion_is_reported_early_and_once);
+    RUN_TEST(test_repeated_crossings_are_one_incident);
     RUN_TEST(test_tilt_needs_angle_and_duration);
     RUN_TEST(test_short_tilt_and_shock_samples_are_ignored);
     RUN_TEST(test_norm);

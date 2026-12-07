@@ -13,10 +13,17 @@
  * long: a snapshot has to start within 500 ms of the incident (FR-09). */
 #define PEAK_REPORT_MS 50U
 
+/* An excursion that starts sooner than this after the previous one ended is
+ * part of the same incident: a hand turning the board crosses the threshold
+ * several times a second (6 rotation events in 2 s on the stand). */
+#define PEAK_QUIET_MS 1000U
+
 typedef struct {
     bool active, reported;
     int32_t peak;
     uint32_t since_ms;
+    bool ended; /* an excursion has ended at ended_ms */
+    uint32_t ended_ms;
 } peak_t;
 
 typedef struct {
@@ -30,7 +37,8 @@ uint32_t vec3_norm(const vec3_t *v);
 
 /*
  * One event per excursion above threshold; *peak is the largest value seen by
- * then. The excursion ends below 80 % of the threshold (hysteresis).
+ * then. The excursion ends below 80 % of the threshold (hysteresis); one that
+ * starts within PEAK_QUIET_MS of the previous end gives no event.
  */
 bool peak_feed(peak_t *p, int32_t value, int32_t threshold, uint32_t now_ms, int32_t *peak);
 

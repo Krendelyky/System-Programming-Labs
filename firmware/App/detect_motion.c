@@ -19,7 +19,10 @@ bool peak_feed(peak_t *p, int32_t value, int32_t threshold, uint32_t now_ms, int
         if (value <= threshold) {
             return false;
         }
-        *p = (peak_t){ .active = true, .peak = value, .since_ms = now_ms };
+        /* Soon after the last excursion this is the same incident: no new event. */
+        const bool same = p->ended && now_ms - p->ended_ms < PEAK_QUIET_MS;
+        *p = (peak_t){ .active = true, .reported = same, .peak = value, .since_ms = now_ms,
+                       .ended = p->ended, .ended_ms = p->ended_ms };
         return false;
     }
     if (value > p->peak) {
@@ -34,6 +37,8 @@ bool peak_feed(peak_t *p, int32_t value, int32_t threshold, uint32_t now_ms, int
     }
     if (over) {
         p->active = false;
+        p->ended = true;
+        p->ended_ms = now_ms;
     }
     return report;
 }
