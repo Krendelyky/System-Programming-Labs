@@ -1,0 +1,53 @@
+# scenario=power_off
+# git=6145e1d
+# date=2026-12-07T18:05:25
+# port=/dev/ttyACM0
+# cmd=run_log.py power_off --send log --duration 5 --echo
+stats_reset
+STAT,reset
+> log
+LOG,count=23
+LOG,n=0,seq=108,image=19200,EVT t_us=623733 name=shock boot=10 value=10371
+LOG,n=1,seq=107,image=19200,EVT t_us=1974584794 name=shock boot=9 value=8722
+LOG,n=2,seq=106,image=0,EVT t_us=1974565593 name=sensor_back boot=9 value=119
+LOG,n=3,seq=105,image=0,EVT t_us=1974562903 name=sensor_back boot=9 value=107
+LOG,n=4,seq=104,image=0,EVT t_us=1974561921 name=sensor_back boot=9 value=29
+LOG,n=5,seq=103,image=0,EVT t_us=1951558121 name=sensor_lost boot=9 value=119
+LOG,n=6,seq=102,image=0,EVT t_us=1949178218 name=sensor_lost boot=9 value=107
+LOG,n=7,seq=101,image=0,EVT t_us=1949178106 name=sensor_lost boot=9 value=29
+LOG,n=8,seq=100,image=0,EVT t_us=1821612890 name=sensor_back boot=9 value=107
+LOG,n=9,seq=99,image=0,EVT t_us=1821611908 name=sensor_back boot=9 value=29
+LOG,n=10,seq=98,image=0,EVT t_us=1819799003 name=sensor_lost boot=9 value=107
+LOG,n=11,seq=97,image=0,EVT t_us=1819773003 name=sensor_lost boot=9 value=29
+LOG,n=12,seq=96,image=0,EVT t_us=1818560888 name=sensor_back boot=9 value=107
+LOG,n=13,seq=95,image=0,EVT t_us=1818559906 name=sensor_back boot=9 value=29
+LOG,n=14,seq=94,image=0,EVT t_us=1817696003 name=sensor_lost boot=9 value=107
+LOG,n=15,seq=93,image=0,EVT t_us=1817593003 name=sensor_lost boot=9 value=29
+LOG,n=16,seq=92,image=0,EVT t_us=1814612892 name=sensor_back boot=9 value=107
+LOG,n=17,seq=91,image=0,EVT t_us=1814611910 name=sensor_back boot=9 value=29
+LOG,n=18,seq=90,image=0,EVT t_us=1813123003 name=sensor_lost boot=9 value=107
+LOG,n=19,seq=89,image=0,EVT t_us=1813093003 name=sensor_lost boot=9 value=29
+LOG,n=20,seq=88,image=19200,EVT t_us=1234592601 name=temperature boot=9 value=252
+LOG,n=21,seq=87,image=0,EVT t_us=1196129729 name=shock boot=9 value=3284
+LOG,n=22,seq=86,image=0,EVT t_us=1196119710 name=rotation boot=9 value=336
+> stats
+STAT name=accel n=598 min_us=842 avg_us=842 max_us=843 period_ms=10 jit_max_us=157073 missed=15
+STAT name=gyro n=598 min_us=842 avg_us=845 max_us=846 period_ms=10 jit_max_us=157074 missed=15
+STAT name=mag n=39 min_us=846 avg_us=846 max_us=847 period_ms=160 jit_max_us=27077 missed=0
+STAT name=baro n=7 min_us=286 avg_us=286 max_us=287 period_ms=1000 jit_max_us=861 missed=0
+STAT name=baro_poll n=14 min_us=578 avg_us=675 max_us=773 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=7 min_us=2014 avg_us=2014 max_us=2015 period_ms=1000 jit_max_us=862 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=861 missed=0
+STAT name=monitor n=617 min_us=7 avg_us=12 max_us=18 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=10 min_us=3 avg_us=16692 max_us=164474 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=203197 min_us=21 avg_us=27 max_us=164495
+LOAD pct=17 max_pct=32
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=42552 heap=0 stack_reserved=1024 stack_used=1064 stack_free=87456

@@ -1,0 +1,470 @@
+# scenario=stress_flood
+# git=6145e1d
+# date=2026-12-07T17:58:53
+# port=/dev/ttyACM0
+# cmd=run_log.py stress_flood --flood 1000 --duration 60 --echo
+stats_reset
+STAT,reset
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_m> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> cong
+unknown command: cong (try help)
+> confiig
+unknown command: confiig (try help)
+> confnfig
+unknown command: confnfig (try help)
+> coonfig
+unknown command: coonfig (try help)
+> c
+unknown command: c (try help)
+> configg
+unknown command: configg (try help)
+> confiig
+unknown command: confiig (try help)
+> confg
+unknown command: confg (try help)
+> confifig
+unknown command: confifig (try help)
+> cononfig
+unknown command: cononfig (try help)
+> cconfig
+unknown command: cconfig (try help)
+> 
+> configconfig
+unknown command: configconfig (try help)
+> 
+> configig
+unknown command: configig (try help)
+> conffig
+unknown command: conffig (try help)
+> cononfig
+unknown command: cononfig (try help)
+> cconfig
+unknown command: cconfig (try help)
+> onfig
+unknown command: onfig (try help)
+> cconfig
+unknown command: cconfig (try help)
+> g
+unknown command: g (try help)
+> confiig
+unknown command: confiig (try help)
+> conffig
+unknown command: conffig (try help)
+> connfig
+unknown command: connfig (try help)
+> costats
+unknown command: costats (try help)
+> mem
+MEM static=42552 heap=0 stack_reserved=1024 stack_used=1096 stack_free=87424
+# stats lost in the flood remainder (costats above); sent again by hand right after the run, counters not reset:
+STAT name=accel n=6780 min_us=842 avg_us=842 max_us=844 period_ms=10 jit_max_us=21911 missed=57
+STAT name=gyro n=6780 min_us=842 avg_us=845 max_us=847 period_ms=10 jit_max_us=21911 missed=57
+STAT name=mag n=428 min_us=842 avg_us=845 max_us=847 period_ms=160 jit_max_us=22104 missed=0
+STAT name=baro n=68 min_us=283 avg_us=285 max_us=288 period_ms=1000 jit_max_us=22951 missed=0
+STAT name=baro_poll n=136 min_us=578 avg_us=675 max_us=775 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=68 min_us=2013 avg_us=2013 max_us=2014 period_ms=1000 jit_max_us=22951 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=22951 missed=0
+STAT name=monitor n=7135 min_us=4 avg_us=15 max_us=39 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=81 min_us=3 avg_us=11988 max_us=23320 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=2299375 min_us=21 avg_us=27 max_us=28190
+LOAD pct=17 max_pct=62
+COUNT sensor_errors=0 events_dropped=0 rx_lost=7018
+COUNT journal_written=40 journal_dropped=0 journal_errors=0
+COUNT snap_taken=28 snap_limited=12 snap_busy=0 snap_failed=0
+COUNT button_presses=500 button_handled=429 button_lost=71 button_bounces=9 button_latency_max_us=3936492

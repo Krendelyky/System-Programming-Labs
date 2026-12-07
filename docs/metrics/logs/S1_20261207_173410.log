@@ -1,0 +1,28 @@
+# scenario=S1
+# git=6145e1d
+# date=2026-12-07T17:34:10
+# port=/dev/ttyACM0
+# cmd=run_log.py S1 --duration 300 --echo
+stats_reset
+STAT,reset
+> stats
+STAT name=accel n=30406 min_us=842 avg_us=842 max_us=843 period_ms=10 jit_max_us=4025 missed=0
+STAT name=gyro n=30406 min_us=842 avg_us=845 max_us=846 period_ms=10 jit_max_us=3177 missed=0
+STAT name=mag n=1900 min_us=842 avg_us=846 max_us=847 period_ms=160 jit_max_us=2328 missed=0
+STAT name=baro n=304 min_us=283 avg_us=286 max_us=288 period_ms=1000 jit_max_us=3733 missed=0
+STAT name=baro_poll n=608 min_us=578 avg_us=675 max_us=775 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=304 min_us=2010 avg_us=2013 max_us=2015 period_ms=1000 jit_max_us=2849 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=4869 missed=0
+STAT name=monitor n=31762 min_us=4 avg_us=9 max_us=16 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=3 avg_us=407 max_us=2425 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=10394860 min_us=21 avg_us=26 max_us=4881
+LOAD pct=17 max_pct=18
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=27 button_handled=27 button_lost=0 button_bounces=2 button_latency_max_us=1600
+> mem
+MEM static=42552 heap=0 stack_reserved=1024 stack_used=1064 stack_free=87456

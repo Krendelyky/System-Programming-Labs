@@ -1,0 +1,84 @@
+# scenario=S2
+# git=6145e1d
+# date=2026-12-07T17:40:07
+# port=/dev/ttyACM0
+# cmd=run_log.py S2 --send arm --duration 300 --echo
+stats_reset
+STAT,reset
+> arm
+CFG,OK,mode=site,armed=1,sealed=0
+> EVT t_us=531521827 name=capture_done
+EVT t_us=531009714 name=vibration boot=9 value=111
+EVT t_us=537105587 name=capture_done
+EVT t_us=536609715 name=vibration boot=9 value=340
+EVT t_us=541890667 name=capture_done
+EVT t_us=541169699 name=vibration boot=9 value=309
+EVT t_us=543939722 name=vibration boot=9 value=213
+EVT t_us=546675747 name=capture_done
+EVT t_us=545959704 name=vibration boot=9 value=402
+EVT t_us=554259707 name=capture_done
+EVT t_us=553779712 name=vibration boot=9 value=129
+EVT t_us=554320578 name=door boot=9 value=272
+EVT t_us=559044787 name=capture_done
+EVT t_us=558320569 name=vibration boot=9 value=119
+EVT t_us=559120554 name=door boot=9 value=258
+EVT t_us=564629547 name=capture_done
+EVT t_us=563920566 name=door boot=9 value=188
+EVT t_us=566689702 name=vibration boot=9 value=104
+EVT t_us=569814467 name=capture_done
+EVT t_us=569200548 name=door boot=9 value=197
+EVT t_us=569846114 name=vibration boot=9 value=121
+EVT t_us=578198107 name=capture_done
+EVT t_us=577680568 name=door boot=9 value=2832
+EVT t_us=614970142 name=capture_done
+EVT t_us=614562025 name=light boot=9 value=826
+EVT t_us=629751195 name=capture_done
+EVT t_us=629139712 name=vibration boot=9 value=210
+EVT t_us=639875119 name=button boot=9 value=22
+EVT t_us=640272125 name=button boot=9 value=11
+EVT t_us=640485723 name=button boot=9 value=21
+EVT t_us=641333497 name=capture_done
+EVT t_us=640562858 name=light boot=9 value=918
+EVT t_us=640685184 name=button boot=9 value=655914
+EVT t_us=641720597 name=button boot=9 value=24
+EVT t_us=641934620 name=button boot=9 value=13
+EVT t_us=642117140 name=button boot=9 value=4
+EVT t_us=642302247 name=button boot=9 value=4
+EVT t_us=642460797 name=button boot=9 value=11
+EVT t_us=642607127 name=button boot=9 value=17
+EVT t_us=642892964 name=button boot=9 value=24
+EVT t_us=643055738 name=button boot=9 value=14
+EVT t_us=643240675 name=button boot=9 value=7
+EVT t_us=656113577 name=capture_done
+EVT t_us=655539703 name=vibration boot=9 value=126
+EVT t_us=661698337 name=capture_done
+EVT t_us=661189699 name=vibration boot=9 value=290
+EVT t_us=665283896 name=capture_done
+EVT t_us=664769702 name=vibration boot=9 value=108
+EVT t_us=670867657 name=capture_done
+EVT t_us=670369717 name=vibration boot=9 value=115
+EVT t_us=677651930 name=capture_done
+EVT t_us=676949703 name=vibration boot=9 value=279
+EVT t_us=692433011 name=capture_done
+EVT t_us=691859713 name=vibration boot=9 value=411
+stats
+STAT name=accel n=29340 min_us=842 avg_us=842 max_us=843 period_ms=10 jit_max_us=796955 missed=1094
+STAT name=gyro n=29339 min_us=842 avg_us=845 max_us=846 period_ms=10 jit_max_us=796955 missed=1095
+STAT name=mag n=1851 min_us=842 avg_us=845 max_us=847 period_ms=160 jit_max_us=719872 missed=51
+STAT name=baro n=305 min_us=283 avg_us=286 max_us=288 period_ms=1000 jit_max_us=583637 missed=0
+STAT name=baro_poll n=610 min_us=578 avg_us=675 max_us=775 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=305 min_us=2010 avg_us=2013 max_us=2015 period_ms=1000 jit_max_us=583637 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=583638 missed=0
+STAT name=monitor n=30375 min_us=4 avg_us=9 max_us=19 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=23 min_us=4156 avg_us=470128 max_us=778222 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=13 min_us=4146 avg_us=4241 max_us=4582 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=98476 min_us=17 avg_us=23 max_us=19269 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=10 min_us=3 avg_us=3630 max_us=33847 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=9934975 min_us=21 avg_us=28 max_us=806951
+LOAD pct=17 max_pct=88
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=24 journal_dropped=0 journal_errors=0
+COUNT snap_taken=19 snap_limited=5 snap_busy=0 snap_failed=0
+COUNT button_presses=42 button_handled=40 button_lost=2 button_bounces=2 button_latency_max_us=655914
+> mem
+MEM static=42552 heap=0 stack_reserved=1024 stack_used=1064 stack_free=87456

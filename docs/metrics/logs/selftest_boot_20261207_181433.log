@@ -1,0 +1,53 @@
+# scenario=selftest_boot
+# git=6145e1d
+# date=2026-12-07T18:14:33
+# port=/dev/ttyACM0
+# cmd=run_log.py selftest_unplugged --duration 60 --echo
+stats_reset
+STAT,reset
+> 
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+SELFTEST,lsm303d_acc,FAIL,x_mg=5988,y_mg=5988,z_mg=5988,acc_mg=10371,err=DATA
+SELFTEST,lsm303d_mag,OK,x_mgauss=1893,y_mgauss=-14,z_mgauss=2382
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1418,y_mdps=-3483,z_mdps=-1103
+SELFTEST,bmp180_data,OK,t_c=25.6,p_pa=98940
+SELFTEST,summary,FAIL,pass=9,fail=1
+JOURNAL,OK,boot=11,records=23
+========================================
+
+console ready, type help
+> EVT t_us=1347094 name=capture_done
+EVT t_us=623732 name=shock boot=11 value=10371
+stats
+STAT name=accel n=328 min_us=842 avg_us=842 max_us=843 period_ms=10 jit_max_us=722548 missed=73
+STAT name=gyro n=328 min_us=842 avg_us=845 max_us=846 period_ms=10 jit_max_us=722548 missed=73
+STAT name=mag n=23 min_us=846 avg_us=846 max_us=847 period_ms=160 jit_max_us=631828 missed=3
+STAT name=baro n=5 min_us=286 avg_us=286 max_us=288 period_ms=1000 jit_max_us=1590 missed=0
+STAT name=baro_poll n=8 min_us=578 avg_us=675 max_us=772 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=5 min_us=2014 avg_us=2014 max_us=2014 period_ms=1000 jit_max_us=1591 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=1591 missed=0
+STAT name=monitor n=336 min_us=8 avg_us=12 max_us=16 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=730759 avg_us=730759 max_us=730759 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=7349 min_us=17 avg_us=22 max_us=19283 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=5 min_us=4 avg_us=4 max_us=4 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=105004 min_us=21 avg_us=35 max_us=732545
+LOAD pct=17 max_pct=89
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=42552 heap=0 stack_reserved=1024 stack_used=1064 stack_free=87456

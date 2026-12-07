@@ -1,0 +1,58 @@
+== sections, bytes
+.isr_vector             408
+.text                 41980
+.rodata                4192
+.ARM                      8
+.init_array               4
+.fini_array               4
+.data                  1028
+.bss                  41520
+._user_heap_stack      1536
+== largest symbols in RAM (.data, .bss), bytes
+   19224  snapshot
+   19200  snap_buf
+     864  tasks
+     720  monitor
+     640  acc
+     400  events
+     256  rx_ring
+     248  journal
+     148  sensors
+      96  impure_data
+      88  hspi2
+      84  hi2c1
+      72  huart2
+      64  sched
+      60  settings
+== largest symbols in flash (code, constants), bytes
+    1524  __ieee754_powf
+     764  HAL_I2C_Master_Receive
+     760  HAL_I2C_Mem_Read
+     732  strcmp
+     720  __udivmoddi4
+     692  board_camera_read
+     692  bmp180_compensate
+     688  _printf_i
+     596  HAL_SPI_TransmitReceive
+     584  __ieee754_acosf
+     564  _svfprintf_r
+     564  _svfiprintf_r
+     492  identify
+     472  app_start
+     452  HAL_SPI_Transmit
+== largest stack frames, bytes (from *.su)
+     416  static           cli.c:224:13:cmd_snap
+     280  static           journal.c:60:21:scan_boot_sector
+     200  static           sched.c:101:6:sched_report
+     192  static           app.c:162:6:app_start
+     192  static           selftest.c:195:13:identify
+     184  static           cli.c:341:13:cmd_dump
+     176  static           cli.c:43:13:out
+     176  static           selftest.c:99:13:check_lsm303d
+     168  static           cli.c:316:13:cmd_log
+     160  static           selftest.c:152:13:check_bmp180
+     152  static           app.c:129:13:task_button
+     148  static           selftest.c:37:13:print
+     144  static           app.c:107:13:task_events
+     144  static           selftest.c:132:13:check_l3gd20
+     136  static           app.c:89:13:log_mark
