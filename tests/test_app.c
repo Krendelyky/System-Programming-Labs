@@ -98,6 +98,24 @@ static void test_events_reach_the_journal(void)
     TEST_ASSERT_EQUAL_HEX8(0x5A, pixel);
 }
 
+/* FR-09 on the analyzer: DBG_MARKER rises with the incident, falls after the picture. */
+static void test_marker_spans_incident_to_snapshot(void)
+{
+    app_start();
+    fake_board_marker.level = 0;
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SENSOR_LOST, 1, 0x1D));
+    TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level); /* no picture, no pulse */
+    app_tick();
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SHOCK, 2, 3500));
+    TEST_ASSERT_EQUAL_INT(1, fake_board_marker.level);
+    const size_t captures = fake_board_captures;
+    for (int i = 0; i < 5 && fake_board_captures == captures; i++) {
+        app_tick();
+    }
+    TEST_ASSERT_EQUAL(captures + 1U, fake_board_captures);
+    TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level);
+}
+
 /* Losing a sensor is logged without taking a picture. */
 static void test_no_snapshot_for_a_lost_sensor(void)
 {
@@ -192,6 +210,7 @@ int main(void)
     RUN_TEST(test_tick_serves_the_console);
     RUN_TEST(test_tick_logs_queued_events);
     RUN_TEST(test_events_reach_the_journal);
+    RUN_TEST(test_marker_spans_incident_to_snapshot);
     RUN_TEST(test_no_snapshot_for_a_lost_sensor);
     RUN_TEST(test_flash_commands_wait_for_the_journal);
     RUN_TEST(test_selftest_restarts_the_barometer);
