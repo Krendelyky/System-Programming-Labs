@@ -149,6 +149,9 @@ void app_start(void)
     (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), board_clock());
     (void)selftest_scan_i2c(&env);
     (void)selftest_run(&env);
+    /* Slow PCLK down to what the polling frame capture keeps up with. */
+    const ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
+    (void)ov7670_write_reg(&cam, OV7670_REG_CLKRC, BOARD_CAM_CLKRC);
     sensors_init(&sensors, board_i2c_sensors(), board_clock());
     const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
     char line[96];

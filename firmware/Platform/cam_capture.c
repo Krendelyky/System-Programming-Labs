@@ -1,0 +1,190 @@
+/**
+ * @file    cam_capture.c
+ * @brief   OV7670 frame capture by polling GPIO (the STM32F411 has no DCMI).
+ *
+ * The camera stays in its reset format: VGA 640x480, YUV422 in U Y V Y order,
+ * data valid on the rising edge of PCLK while HREF is high. Every luma byte of
+ * every line is added into a column accumulator; each scale x scale block of
+ * pixels becomes one output pixel (box filter). scale 4 -> 160x120, scale 2 ->
+ * 320x240. Averaging instead of skipping pixels lowers the sensor noise and
+ * removes the aliasing of plain decimation.
+ *
+ * The CPU is busy for the whole frame: it follows every PCLK edge of every
+ * line. Interrupts are masked from the wait for HREF to the end of each line,
+ * otherwise a SysTick or UART interrupt longer than half a PCLK period drops a
+ * byte and shifts the rest of the line; pending interrupts run in the
+ * horizontal blanking gap between lines. The polling loop keeps up with PCLK
+ * only up to 2 MHz, so the camera must run with CLKRC >= BOARD_CAM_CLKRC.
+ */
+#pragma GCC optimize("O2") /* the PCLK polling loop: -Og loses bytes above 1.33 MHz */
+#include <string.h>
+
+#include "board.h"
+#include "board_config.h"
+
+#define CAM_W      640u
+#define CAM_LINES  480u
+#define LINE_BYTES (2u * CAM_W) /* YUV422: 2 bytes per pixel  */
+#define Y_PHASE    1u           /* U Y V Y: luma on odd bytes */
+
+/* VSYNC is high for 3 line periods (>= 0.6 ms even at full speed). Only a pulse
+ * that stays high this long starts a frame; shorter ones are counted as glitches.
+ * Inside the frame VSYNC is not trusted at all: the frame ends after 480 HREF lines. */
+#define VSYNC_MIN_US 300u
+
+/* A frame lasts 0.1 s * (CLKRC + 1): 0.4 s at BOARD_CAM_CLKRC. One second covers
+ * a whole frame period plus the pulse, and bounds the stall of the main loop
+ * when the camera is gone. */
+#define FRAME_WAIT_MS 1000u
+
+#define VSYNC_HIGH() ((BOARD_CAM_VSYNC_PORT->IDR & BOARD_CAM_VSYNC_PIN) != 0u)
+#define HREF_HIGH()  ((BOARD_CAM_HREF_PORT->IDR & BOARD_CAM_HREF_PIN) != 0u)
+#define PCLK_HIGH()  ((BOARD_CAM_PCLK_PORT->IDR & BOARD_CAM_PCLK_PIN) != 0u)
+
+static uint16_t acc[CAM_W / 2u]; /* column sums for the widest output (320) */
+
+static uint32_t cycles_per_ms(void)
+{
+    return SystemCoreClock / 1000u;
+}
+
+/* Spin until cond is true; false after timeout_ms (DWT cycle counter). */
+#define WAIT_FOR(cond, timeout_ms)                                                                 \
+    __extension__({                                                                                \
+        const uint32_t t0_ = DWT->CYCCNT;                                                          \
+        const uint32_t lim_ = (timeout_ms) * cycles_per_ms();                                      \
+        int ok_ = 1;                                                                               \
+        while (!(cond)) {                                                                          \
+            if (DWT->CYCCNT - t0_ > lim_) {                                                        \
+                ok_ = 0;                                                                           \
+                break;                                                                             \
+            }                                                                                      \
+        }                                                                                          \
+        ok_;                                                                                       \
+    })
+
+static int vsync_pulse(uint16_t *glitches)
+{
+    const uint32_t t0 = DWT->CYCCNT;
+    const uint32_t lim = VSYNC_MIN_US * (SystemCoreClock / 1000000u);
+    while (DWT->CYCCNT - t0 < lim) {
+        if (!VSYNC_HIGH()) {
+            (*glitches)++;
+            return 0;
+        }
+    }
+    return 1;
+}
+
+bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
+                               board_cam_frame_info_t *info)
+{
+    board_cam_frame_info_t local;
+    if (info == NULL) {
+        info = &local;
+    }
+    memset(info, 0, sizeof *info);
+    if (frame == NULL || (scale != 2u && scale != 4u)) {
+        return BUS_ERR_PARAM;
+    }
+    const unsigned out_w = CAM_W / scale;
+    const unsigned out_h = CAM_LINES / scale;
+    if (len < (size_t)out_w * out_h) {
+        return BUS_ERR_PARAM;
+    }
+    /* byte index n -> output column: pixel n/2, then /scale */
+    const unsigned col_shift = (scale == 2u) ? 2u : 3u;
+    const unsigned avg_shift = (scale == 2u) ? 2u : 4u; /* / (scale * scale) */
+
+    info->bytes_min = 0xFFFFu;
+    memset(acc, 0, sizeof acc);
+
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+
+    /* Frame start = falling edge of a real VSYNC pulse. */
+    const uint32_t t_wait = DWT->CYCCNT;
+    for (;;) {
+        if (DWT->CYCCNT - t_wait > FRAME_WAIT_MS * cycles_per_ms()) {
+            info->bytes_min = 0;
+            return BUS_ERR_TIMEOUT;
+        }
+        if (WAIT_FOR(VSYNC_HIGH(), 100u) && vsync_pulse(&info->vsync_glitches)) {
+            break;
+        }
+    }
+    if (!WAIT_FOR(!VSYNC_HIGH(), 100u)) {
+        info->bytes_min = 0;
+        return BUS_ERR_TIMEOUT;
+    }
+    const uint32_t t_start = DWT->CYCCNT;
+    info->wait_us = (t_start - t_wait) / (SystemCoreClock / 1000000u);
+    unsigned row = 0;
+
+    for (unsigned line = 0; line < CAM_LINES; line++) {
+        /* Mask interrupts before HREF rises: an ISR entered at the first PCLK edge
+         * would drop the first bytes. Pending ISRs run in the gap after each line. */
+        __disable_irq();
+        if (!WAIT_FOR(HREF_HIGH(), 200u)) {
+            __enable_irq();
+            break;
+        }
+        if (VSYNC_HIGH()) {
+            info->vsync_glitches++; /* VSYNC must be low while lines are clocked out */
+        }
+        uint32_t n = 0;
+        while (HREF_HIGH()) {
+            while (!PCLK_HIGH()) {
+                if (!HREF_HIGH()) {
+                    goto line_done;
+                }
+            }
+            const uint32_t d = BOARD_CAM_DATA_PORT->IDR & BOARD_CAM_DATA_MASK;
+            if ((n & 1u) == Y_PHASE && n < LINE_BYTES) {
+                acc[n >> col_shift] += (uint16_t)d;
+            }
+            n++;
+            while (PCLK_HIGH()) {
+                if (!HREF_HIGH()) {
+                    goto line_done;
+                }
+            }
+        }
+    line_done:
+        __enable_irq();
+
+        info->lines++;
+        if (n < info->bytes_min) {
+            info->bytes_min = (uint16_t)n;
+        }
+        if (n > info->bytes_max) {
+            info->bytes_max = (uint16_t)n;
+        }
+
+        /* Last line of a block: write the averaged row (in the blanking gap). */
+        if ((line % scale) == scale - 1u && row < out_h) {
+            uint8_t *dst = &frame[row * out_w];
+            for (unsigned c = 0; c < out_w; c++) {
+                dst[c] = (uint8_t)(acc[c] >> avg_shift);
+                acc[c] = 0;
+            }
+            row++;
+        }
+    }
+    info->frame_us = (DWT->CYCCNT - t_start) / (SystemCoreClock / 1000000u);
+    if (info->lines == 0u) {
+        info->bytes_min = 0;
+        return BUS_ERR_TIMEOUT;
+    }
+    if (row != out_h || info->lines != CAM_LINES) {
+        return BUS_ERR_DATA;
+    }
+    /* Every line must deliver all 1280 bytes, otherwise PCLK edges were missed. */
+    return (info->bytes_min == LINE_BYTES && info->bytes_max == LINE_BYTES) ? BUS_OK
+                                                                            : BUS_ERR_DATA;
+}
+
+bus_status_t board_camera_capture(uint8_t *frame, size_t len)
+{
+    return board_camera_read(frame, len, 4u, NULL);
+}

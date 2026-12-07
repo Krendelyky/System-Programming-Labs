@@ -141,6 +141,27 @@ bus_status_t board_camera_capture(uint8_t *frame, size_t len)
     return fake_board_camera_status;
 }
 
+bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
+                               board_cam_frame_info_t *info)
+{
+    board_cam_frame_info_t local;
+    if (info == NULL) {
+        info = &local;
+    }
+    memset(info, 0, sizeof *info);
+    const size_t need = (size_t)(640U / scale) * (480U / scale);
+    if (frame == NULL || (scale != 2U && scale != 4U) || len < need) {
+        return BUS_ERR_PARAM;
+    }
+    fake_board_captures++;
+    if (fake_board_camera_status == BUS_OK) {
+        memset(frame, fake_board_camera_fill, need);
+        *info = (board_cam_frame_info_t){ .wait_us = 120000, .frame_us = 389600, .lines = 480,
+                                          .bytes_min = 1280, .bytes_max = 1280 };
+    }
+    return fake_board_camera_status;
+}
+
 const gpio_line_t *board_cam_reset(void)
 {
     return &fake_board_cam_reset.line;

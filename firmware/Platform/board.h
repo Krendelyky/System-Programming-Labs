@@ -48,9 +48,36 @@ const gpio_line_t *board_cam_reset(void);
 const gpio_line_t *board_cam_pwdn(void);
 
 /**
- * One OV7670 frame as len bytes of grayscale (160 x 120 = 19200), blocking.
- * Not implemented yet (LR3 stage 2, camera): returns BUS_ERR_IO.
+ * Slowest camera clock the frame capture keeps up with: CLKRC = 3 gives
+ * PCLK = 16 MHz / 4 / 2 = 2 MHz, one frame every ~0.4 s. The capture polls
+ * GPIO (no DCMI on the F411) and loses bytes at a faster PCLK.
  */
+#define BOARD_CAM_CLKRC 3u
+
+/** Result of one frame capture. */
+typedef struct {
+    uint32_t wait_us;        /* from the call to the start of the frame (VSYNC)  */
+    uint32_t frame_us;       /* from the start of the frame to its last line     */
+    uint16_t lines;          /* HREF pulses seen in the frame (480 expected)     */
+    uint16_t bytes_min;      /* PCLK edges per line, min / max (1280 expected)   */
+    uint16_t bytes_max;
+    uint16_t vsync_glitches; /* VSYNC highs too short for a frame start          */
+} board_cam_frame_info_t;
+
+/**
+ * One grayscale frame from the OV7670 in its reset format (VGA, YUV422), read
+ * by polling the parallel bus. Each scale x scale block of luma samples is
+ * averaged: scale 4 -> 160 x 120, scale 2 -> 320 x 240; frame holds
+ * (640 / scale) * (480 / scale) bytes. Blocks for up to one frame period
+ * waiting for VSYNC plus one frame (0.4 s each at BOARD_CAM_CLKRC), with
+ * interrupts masked during every line. info may be NULL.
+ * BUS_ERR_TIMEOUT: no frame within 1 s; BUS_ERR_DATA: short frame or missed
+ * PCLK edges (a line with other than 1280 bytes).
+ */
+bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
+                               board_cam_frame_info_t *info);
+
+/** One 160 x 120 grayscale frame (19200 bytes): board_camera_read() with scale 4. */
 bus_status_t board_camera_capture(uint8_t *frame, size_t len);
 
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */

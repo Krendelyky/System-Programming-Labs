@@ -64,7 +64,7 @@ static void test_help(void)
     cli_exec("help");
     TEST_ASSERT_EQUAL_STRING(
         "commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,\r\n"
-        "          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, uart\r\n"
+        "          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, snap, uart\r\n"
         "          config, mode cargo|site, set <name> <value>, arm, disarm,\r\n"
         "          seal <password>, unseal <password>\r\n"
         "          log, dump <n>, stats, stats_reset\r\n",
@@ -210,6 +210,37 @@ static void test_cam_clk_silent_camera(void)
     camera->addr = 0x30;
     cli_exec("cam_clk 1");
     TEST_ASSERT_EQUAL_STRING("CAP,ov7670_clkrc,FAIL,clkrc=0x00\r\n", out());
+}
+
+static void test_snap_dumps_a_160x120_frame(void)
+{
+    fake_board_camera_fill = 0xA5;
+    cli_exec("snap");
+    TEST_ASSERT_EQUAL(1, fake_board_captures);
+    TEST_ASSERT_NOT_NULL(strstr(out(), "CAP,cam_snap,OK,w=160,h=120,wait_us=120000,"
+                                       "frame_us=389600,lines=480,bytes_min=1280,"
+                                       "bytes_max=1280,vsync_glitch=0,err=OK\r\nIMG,160,120\r\n"));
+    /* 120 rows of 160 pixels as hex, then the end marker. */
+    char row[2 * 160 + 3];
+    for (unsigned i = 0; i < 160; i++) {
+        memcpy(&row[2 * i], "A5", 2);
+    }
+    memcpy(&row[2 * 160], "\r\n", 3);
+    const char *p = strstr(out(), "IMG,160,120\r\n") + strlen("IMG,160,120\r\n");
+    for (unsigned r = 0; r < 120; r++) {
+        TEST_ASSERT_EQUAL_INT(0, strncmp(p, row, strlen(row)));
+        p += strlen(row);
+    }
+    TEST_ASSERT_EQUAL_STRING("IMG_END\r\n", p);
+}
+
+static void test_snap_failure_prints_no_image(void)
+{
+    fake_board_camera_status = BUS_ERR_TIMEOUT;
+    cli_exec("snap");
+    TEST_ASSERT_EQUAL_STRING("CAP,cam_snap,FAIL,w=160,h=120,wait_us=0,frame_us=0,lines=0,"
+                             "bytes_min=0,bytes_max=0,vsync_glitch=0,err=TIMEOUT\r\n",
+                             out());
 }
 
 static void test_unknown_and_empty(void)
@@ -477,6 +508,8 @@ int main(void)
     RUN_TEST(test_cam_clk_writes_and_verifies_clkrc);
     RUN_TEST(test_cam_clk_rejects_bad_values);
     RUN_TEST(test_cam_clk_silent_camera);
+    RUN_TEST(test_snap_dumps_a_160x120_frame);
+    RUN_TEST(test_snap_failure_prints_no_image);
     RUN_TEST(test_unknown_and_empty);
     RUN_TEST(test_start_prints_prompt);
     RUN_TEST(test_poll_line_editing);

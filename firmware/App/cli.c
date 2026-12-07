@@ -94,7 +94,7 @@ static void wait_for_flash(void)
 static void cmd_help(void)
 {
     out("commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,");
-    out("          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, uart");
+    out("          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, snap, uart");
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
     out("          log, dump <n>, stats, stats_reset");
@@ -200,6 +200,40 @@ static void cmd_cam_clk(const char *arg)
         st = BUS_ERR_DATA;
     }
     out("CAP,ov7670_clkrc,%s,clkrc=0x%02X", cap_status(st), v);
+}
+
+/* One 160x120 frame, as the snapshot of an incident stores it, dumped as
+ * IMG,<w>,<h> + one hex line per row + IMG_END (tools/cam_snap.py makes a PNG).
+ * Blocks the loop for the frame (up to 0.8 s) and ~5 s of UART output. */
+static uint8_t snap_buf[SNAPSHOT_SIZE];
+
+static void cmd_snap(void)
+{
+    board_cam_frame_info_t info;
+    const bus_status_t st = board_camera_read(snap_buf, sizeof snap_buf, 4U, &info);
+    out("CAP,cam_snap,%s,w=%u,h=%u,wait_us=%lu,frame_us=%lu,lines=%u,bytes_min=%u,"
+        "bytes_max=%u,vsync_glitch=%u,err=%s",
+        cap_status(st), SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT, (unsigned long)info.wait_us,
+        (unsigned long)info.frame_us, (unsigned)info.lines, (unsigned)info.bytes_min,
+        (unsigned)info.bytes_max, (unsigned)info.vsync_glitches, bus_status_str(st));
+    if (st != BUS_OK) {
+        return;
+    }
+    static const char hex[] = "0123456789ABCDEF";
+    char row[SNAPSHOT_WIDTH * 2U + 3U];
+    out("IMG,%u,%u", SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
+    for (unsigned r = 0; r < SNAPSHOT_HEIGHT; r++) {
+        const uint8_t *p = &snap_buf[r * SNAPSHOT_WIDTH];
+        for (unsigned i = 0; i < SNAPSHOT_WIDTH; i++) {
+            row[2U * i] = hex[p[i] >> 4];
+            row[2U * i + 1U] = hex[p[i] & 0x0FU];
+        }
+        row[2U * SNAPSHOT_WIDTH] = '\r';
+        row[2U * SNAPSHOT_WIDTH + 1U] = '\n';
+        row[2U * SNAPSHOT_WIDTH + 2U] = '\0';
+        out_raw(row);
+    }
+    out("IMG_END");
 }
 
 /* ------------------------------------------------------- product commands */
@@ -451,6 +485,8 @@ void cli_exec(const char *s)
         cmd_spi_speed(SPI_DIV_FAST);
     } else if (strncmp(s, "cam_clk ", 8) == 0) {
         cmd_cam_clk(s + 8);
+    } else if (strcmp(s, "snap") == 0) {
+        cmd_snap();
     } else if (strcmp(s, "uart") == 0) {
         out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {

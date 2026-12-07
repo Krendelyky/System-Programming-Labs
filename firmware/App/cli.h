@@ -5,7 +5,7 @@
  * machine-readable, in the same CSV style as SELFTEST, (docs/contracts.md).
  *
  * Commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,
- *           spi_slow, spi_fast, cam_clk <0..63>, uart.
+ *           spi_slow, spi_fast, cam_clk <0..63>, snap (160x120 frame as hex), uart.
  * Product (FR-11): config, mode cargo|site, set <name> <value>, arm, disarm,
  *           seal <password>, unseal <password>. Replies start with CFG,.
  * Reports:  log (journal, newest first), dump <n> (snapshot of record n as hex),
