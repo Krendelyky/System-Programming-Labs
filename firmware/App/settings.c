@@ -6,7 +6,7 @@
 
 #define MAGIC 0x31474643UL /* "CFG1" */
 
-#define VALUE_COUNT 10U
+#define VALUE_COUNT 11U
 
 typedef struct {
     const char *name;
@@ -23,6 +23,7 @@ static const value_info_t values[VALUE_COUNT] = {
     VALUE(altitude_dm, 10, 1000),   VALUE(temp_min_dc, -400, 850),
     VALUE(temp_max_dc, -400, 850),  VALUE(temp_ms, 1000, 3600000),
     VALUE(vibration_mg, 10, 4000),  VALUE(door_mgauss, 20, 2000),
+    VALUE(light_pct, 110, 10000),
 };
 
 typedef struct {
