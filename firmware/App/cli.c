@@ -384,6 +384,13 @@ static void cmd_stats(void)
     out("COUNT snap_taken=%lu snap_limited=%lu snap_busy=%lu snap_failed=%lu",
         (unsigned long)product.snapshot->taken, (unsigned long)product.snapshot->limited,
         (unsigned long)product.snapshot->busy, (unsigned long)product.snapshot->failed);
+    if (product.button != NULL) {
+        const button_t *b = product.button;
+        out("COUNT button_presses=%lu button_handled=%lu button_lost=%lu button_bounces=%lu "
+            "button_latency_max_us=%lu",
+            (unsigned long)b->presses, (unsigned long)b->handled, (unsigned long)b->lost,
+            (unsigned long)b->bounces, (unsigned long)b->latency_max_us);
+    }
 }
 
 static bool report_command(const char *s)

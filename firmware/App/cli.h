@@ -18,6 +18,7 @@
 
 #include <stdbool.h>
 
+#include "button.h"
 #include "journal.h"
 #include "monitor.h"
 #include "sched.h"
@@ -34,6 +35,7 @@ typedef struct {
     const snapshot_t *snapshot;
     sensors_t *sensors;
     const events_t *events;
+    const button_t *button; /* NULL: no button counters in stats */
 } cli_product_t;
 
 /* Connects the product commands; without it they answer err=UNAVAILABLE. */
