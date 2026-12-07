@@ -46,6 +46,7 @@ docker build -t stm32-build Docker/
 | Команда | Дія |
 |---|---|
 | `make build` | Збирає `firmware/build/firmware.bin` у контейнері |
+| `make memory` | Збірка і звіт про пам'ять: секції, найбільші символи, найбільші кадри стека |
 | `make test` | Запускає хостові тести в контейнері |
 | `make coverage` | Тести з покриттям, звіт у `tests/build/coverage/html` |
 | `make check-deps` | Перевіряє, що `App/` і `Devices/` не включають HAL |
