@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Turn run logs (tools/run_log.py) into result tables for docs/metrics/.
+
+usage: parse_log.py LOG... [--csv DIR]
+
+For every log prints a Markdown section: header of the run, task times
+(STAT), CPU load (LOAD), counters (COUNT), RAM use (MEM) and events (EVT) with
+min / avg / max / p99 of their value and the shortest interval between two
+events of the same name. With --csv the same tables also go to
+DIR/<log name>_tasks.csv and DIR/<log name>_events.csv.
+
+Line formats and regular expressions: docs/contracts.md, section 6. If a log
+holds several stats outputs, the last one wins (it covers the whole run).
+Only the standard library is used.
+"""
+import argparse
+import csv
+import math
+import os
+import re
+import sys
+
+EVT = re.compile(r"^EVT t_us=(\d+) name=([a-z0-9_]+)(?: boot=(\d+) value=(-?\d+))?$")
+STAT = re.compile(r"^STAT name=([a-z0-9_]+) n=(\d+) min_us=(\d+) avg_us=(\d+) max_us=(\d+)"
+                  r"(?: period_ms=(\d+) jit_max_us=(\d+) missed=(\d+))?$")
+LOAD = re.compile(r"^LOAD pct=(\d+) max_pct=(\d+)$")
+COUNT = re.compile(r"^COUNT((?: [a-z0-9_]+=\d+)+)$")
+MEM = re.compile(r"^MEM((?: [a-z0-9_]+=\d+)+)$")
+HEADER = re.compile(r"^# ([a-z_]+)=(.*)$")
+
+TASK_FIELDS = ["name", "n", "min_us", "avg_us", "max_us", "period_ms", "jit_max_us", "missed"]
+EVENT_FIELDS = ["name", "count", "value_min", "value_avg", "value_max", "value_p99",
+                "gap_min_ms"]
+
+
+def pairs(text):
+    return {k: int(v) for k, v in (p.split("=") for p in text.split())}
+
+
+def parse(lines):
+    """One run: header, last STAT per task, last LOAD, COUNT and MEM, all events."""
+    run = {"header": {}, "tasks": {}, "load": None, "count": {}, "mem": None, "events": [],
+           "other": 0}
+    for raw in lines:
+        line = raw.rstrip("\r\n")
+        if m := HEADER.match(line):
+            run["header"][m[1]] = m[2]
+        elif line == "STAT,reset":
+            run["tasks"] = {}
+        elif m := STAT.match(line):
+            values = [m[1]] + [int(v) if v is not None else None for v in m.groups()[1:]]
+            run["tasks"][m[1]] = dict(zip(TASK_FIELDS, values))
+        elif m := LOAD.match(line):
+            run["load"] = {"pct": int(m[1]), "max_pct": int(m[2])}
+        elif m := COUNT.match(line):
+            run["count"].update(pairs(m[1]))
+        elif m := MEM.match(line):
+            run["mem"] = pairs(m[1])
+        elif m := EVT.match(line):
+            run["events"].append({"t_us": int(m[1]), "name": m[2],
+                                  "boot": int(m[3]) if m[3] is not None else None,
+                                  "value": int(m[4]) if m[4] is not None else None})
+        elif line and not line.startswith("#"):
+            run["other"] += 1
+    return run
+
+
+def p99(values):
+    """Nearest-rank 99th percentile."""
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(0.99 * len(ordered)) - 1)]
+
+
+def event_table(events):
+    """One row per event name, in order of first appearance."""
+    rows = []
+    for name in dict.fromkeys(e["name"] for e in events):
+        same = [e for e in events if e["name"] == name]
+        values = [e["value"] for e in same if e["value"] is not None]
+        times = [e["t_us"] for e in same]
+        gaps = [(b - a) / 1000 for a, b in zip(times, times[1:]) if b >= a]
+        row = {"name": name, "count": len(same), "value_min": None, "value_avg": None,
+               "value_max": None, "value_p99": None,
+               "gap_min_ms": round(min(gaps), 1) if gaps else None}
+        if values:
+            row.update(value_min=min(values), value_avg=round(sum(values) / len(values)),
+                       value_max=max(values), value_p99=p99(values))
+        rows.append(row)
+    return rows
+
+
+def cell(v):
+    return "–" if v is None else str(v)
+
+
+def md_table(fields, rows):
+    out = ["| " + " | ".join(fields) + " |", "|" + "---|" * len(fields)]
+    out += ["| " + " | ".join(cell(r.get(f)) for f in fields) + " |" for r in rows]
+    return out
+
+
+def markdown(title, run):
+    out = [f"## {title}", ""]
+    for key in ("scenario", "git", "date", "cmd"):
+        if key in run["header"]:
+            out.append(f"- {key}: `{run['header'][key]}`")
+    out.append("")
+    if run["tasks"]:
+        out += ["### Задачі (STAT), мкс", ""]
+        out += md_table(TASK_FIELDS, list(run["tasks"].values()))
+        out.append("")
+    if run["load"]:
+        out += [f"LOAD: останнє вікно {run['load']['pct']} %, найгірше {run['load']['max_pct']} %",
+                ""]
+    if run["count"]:
+        out += ["### Лічильники (COUNT)", ""]
+        out += md_table(["counter", "value"],
+                        [{"counter": k, "value": v} for k, v in run["count"].items()])
+        out.append("")
+    if run["mem"]:
+        out += ["### Пам'ять (MEM), байти", ""]
+        out += md_table(list(run["mem"]), [run["mem"]])
+        out.append("")
+    if run["events"]:
+        out += ["### Події (EVT)", ""]
+        out += md_table(EVENT_FIELDS, event_table(run["events"]))
+        out.append("")
+    if not (run["tasks"] or run["count"] or run["events"] or run["mem"]):
+        out += ["Рядків вимірювань у лозі немає.", ""]
+    return out
+
+
+def write_csv(path, fields, rows):
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("logs", nargs="+")
+    ap.add_argument("--csv", metavar="DIR", help="also write the tables as CSV here")
+    args = ap.parse_args(argv)
+    for path in args.logs:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            run = parse(f)
+        name = os.path.splitext(os.path.basename(path))[0]
+        print("\n".join(markdown(name, run)))
+        if args.csv:
+            os.makedirs(args.csv, exist_ok=True)
+            write_csv(os.path.join(args.csv, name + "_tasks.csv"), TASK_FIELDS,
+                      list(run["tasks"].values()))
+            write_csv(os.path.join(args.csv, name + "_events.csv"), EVENT_FIELDS,
+                      event_table(run["events"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
