@@ -206,7 +206,10 @@ set_status_t settings_unseal(settings_t *s, const char *password)
     if (s->locked) {
         return SET_UNAVAILABLE;
     }
-    if (s->sealed && hash(password) != s->seal_hash) {
+    if (!s->sealed) {
+        return SET_NOT_SEALED; /* no password to check: do not report success */
+    }
+    if (hash(password) != s->seal_hash) {
         return SET_PASSWORD;
     }
     s->sealed = false;
@@ -227,6 +230,6 @@ bool settings_value_at(const settings_t *s, size_t index, const char **name, int
 const char *settings_status_str(set_status_t st)
 {
     static const char *const names[] = { "OK", "SEALED", "UNKNOWN", "RANGE", "PASSWORD",
-                                         "UNAVAILABLE" };
+                                         "UNAVAILABLE", "NOT_SEALED" };
     return names[st];
 }

@@ -29,7 +29,15 @@ typedef struct {
     uint32_t seq; /* of the stored copy, 0: never stored */
 } settings_t;
 
-typedef enum { SET_OK = 0, SET_SEALED, SET_UNKNOWN, SET_RANGE, SET_PASSWORD, SET_UNAVAILABLE } set_status_t;
+typedef enum {
+    SET_OK = 0,
+    SET_SEALED,
+    SET_UNKNOWN,
+    SET_RANGE,
+    SET_PASSWORD,
+    SET_UNAVAILABLE,
+    SET_NOT_SEALED, /* unseal with no seal set */
+} set_status_t;
 
 void settings_defaults(settings_t *s);
 
