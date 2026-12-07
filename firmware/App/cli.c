@@ -98,7 +98,7 @@ static void cmd_help(void)
     out("          uart");
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
-    out("          log, dump <n>, stats, stats_reset");
+    out("          log, dump <n>, stats, stats_reset, mem");
 }
 
 /* IDs of the GY-89 sensors, then a multi-byte read: the 22 BMP180 calibration bytes. */
@@ -393,6 +393,17 @@ static void cmd_stats(void)
     }
 }
 
+/* RAM use: static data, heap and the deepest stack since boot (stack painting). */
+static void cmd_mem(void)
+{
+    board_mem_t m;
+    board_mem_read(&m);
+    out("MEM static=%lu heap=%lu stack_reserved=%lu stack_used=%lu stack_free=%lu",
+        (unsigned long)m.static_bytes, (unsigned long)m.heap_bytes,
+        (unsigned long)m.stack_reserved, (unsigned long)m.stack_used,
+        (unsigned long)m.stack_free);
+}
+
 static bool report_command(const char *s)
 {
     const bool known = strcmp(s, "log") == 0 || strncmp(s, "dump ", 5) == 0 ||
@@ -512,6 +523,8 @@ void cli_exec(const char *s)
         cmd_cam_exp();
     } else if (strcmp(s, "uart") == 0) {
         out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
+    } else if (strcmp(s, "mem") == 0) {
+        cmd_mem();
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
         out("unknown command: %s (try help)", s);
     }

@@ -71,7 +71,7 @@ static void test_help(void)
         "          uart\r\n"
         "          config, mode cargo|site, set <name> <value>, arm, disarm,\r\n"
         "          seal <password>, unseal <password>\r\n"
-        "          log, dump <n>, stats, stats_reset\r\n",
+        "          log, dump <n>, stats, stats_reset, mem\r\n",
         out());
 }
 
@@ -530,6 +530,18 @@ static void test_stats_without_button(void)
     TEST_ASSERT_NULL(strstr(out(), "button_"));
 }
 
+/* mem prints what the board measured; it needs no product. */
+static void test_mem(void)
+{
+    fake_board_mem = (board_mem_t){ .static_bytes = 61234, .heap_bytes = 0,
+                                    .stack_reserved = 1024, .stack_used = 2104,
+                                    .stack_free = 63000 };
+    cli_exec("mem");
+    TEST_ASSERT_EQUAL_STRING(
+        "MEM static=61234 heap=0 stack_reserved=1024 stack_used=2104 stack_free=63000\r\n",
+        out());
+}
+
 static void test_reports_need_the_application_and_a_flash(void)
 {
     cli_exec("log");
@@ -566,6 +578,7 @@ int main(void)
     RUN_TEST(test_cam_exp_prints_exposure_gain_and_product);
     RUN_TEST(test_stats_count_button_presses);
     RUN_TEST(test_stats_without_button);
+    RUN_TEST(test_mem);
     RUN_TEST(test_cam_exp_silent_camera);
     RUN_TEST(test_unknown_and_empty);
     RUN_TEST(test_start_prints_prompt);
