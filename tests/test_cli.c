@@ -64,7 +64,8 @@ static void test_help(void)
     cli_exec("help");
     TEST_ASSERT_EQUAL_STRING(
         "commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,\r\n"
-        "          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, snap, uart\r\n"
+        "          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, snap, cam_exp,\r\n"
+        "          uart\r\n"
         "          config, mode cargo|site, set <name> <value>, arm, disarm,\r\n"
         "          seal <password>, unseal <password>\r\n"
         "          log, dump <n>, stats, stats_reset\r\n",
@@ -240,6 +241,26 @@ static void test_snap_failure_prints_no_image(void)
     cli_exec("snap");
     TEST_ASSERT_EQUAL_STRING("CAP,cam_snap,FAIL,w=160,h=120,wait_us=0,frame_us=0,lines=0,"
                              "bytes_min=0,bytes_max=0,vsync_glitch=0,err=TIMEOUT\r\n",
+                             out());
+}
+
+static void test_cam_exp_prints_exposure_gain_and_product(void)
+{
+    camera->regs[0x07] = 0x00; /* exposure 0x0200 = 512 rows */
+    camera->regs[0x10] = 0x80;
+    camera->regs[0x04] = 0x00;
+    camera->regs[0x03] = 0x00; /* gain 0x018 = (16 + 8) * 2 = 48 */
+    camera->regs[0x00] = 0x18;
+    cli_exec("cam_exp");
+    TEST_ASSERT_EQUAL_STRING(
+        "CAP,cam_exp,OK,exposure=512,gain=0x018,gain_x16=48,product=24576\r\n", out());
+}
+
+static void test_cam_exp_silent_camera(void)
+{
+    camera->addr = 0x30;
+    cli_exec("cam_exp");
+    TEST_ASSERT_EQUAL_STRING("CAP,cam_exp,FAIL,exposure=0,gain=0x000,gain_x16=16,product=0\r\n",
                              out());
 }
 
@@ -510,6 +531,8 @@ int main(void)
     RUN_TEST(test_cam_clk_silent_camera);
     RUN_TEST(test_snap_dumps_a_160x120_frame);
     RUN_TEST(test_snap_failure_prints_no_image);
+    RUN_TEST(test_cam_exp_prints_exposure_gain_and_product);
+    RUN_TEST(test_cam_exp_silent_camera);
     RUN_TEST(test_unknown_and_empty);
     RUN_TEST(test_start_prints_prompt);
     RUN_TEST(test_poll_line_editing);

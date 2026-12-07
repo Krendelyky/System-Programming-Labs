@@ -105,6 +105,52 @@ static void test_hard_reset_sequence(void)
     TEST_ASSERT_EQUAL(BUS_ERR_PARAM, ov7670_hard_reset(NULL, &pwdn.line, &clk.clock));
 }
 
+/* Exposure 0x1234 = AECHH 0x04, AECH 0x8D, COM1 low bits 00; gain 0x2F3. */
+static void test_exposure_and_gain_are_assembled_from_their_registers(void)
+{
+    chip->regs[OV7670_REG_AECHH] = 0xC4; /* bits 7:6 are not exposure */
+    chip->regs[OV7670_REG_AECH] = 0x8D;
+    chip->regs[OV7670_REG_COM1] = 0xFC; /* only bits 1:0 are exposure */
+    chip->regs[OV7670_REG_VREF] = 0x8A; /* only bits 7:6 are gain     */
+    chip->regs[OV7670_REG_GAIN] = 0xF3;
+    dev = (ov7670_t){ .bus = &i2c.bus, .addr = BOARD_ADDR_OV7670 };
+    ov7670_exposure_t e;
+    TEST_ASSERT_EQUAL(BUS_OK, ov7670_read_exposure(&dev, &e));
+    TEST_ASSERT_EQUAL_HEX16(0x1234, e.exposure);
+    TEST_ASSERT_EQUAL_HEX16(0x2F3, e.gain);
+    /* SCCB: every register is a write phase and a separate read phase. */
+    TEST_ASSERT_EQUAL(10, i2c.count);
+
+    chip->regs[OV7670_REG_AECHH] = 0x3F;
+    chip->regs[OV7670_REG_AECH] = 0xFF;
+    chip->regs[OV7670_REG_COM1] = 0x03;
+    chip->regs[OV7670_REG_VREF] = 0xC0;
+    chip->regs[OV7670_REG_GAIN] = 0xFF;
+    TEST_ASSERT_EQUAL(BUS_OK, ov7670_read_exposure(&dev, &e));
+    TEST_ASSERT_EQUAL_HEX16(0xFFFF, e.exposure);
+    TEST_ASSERT_EQUAL_HEX16(0x3FF, e.gain);
+}
+
+static void test_exposure_read_stops_at_a_bus_error(void)
+{
+    dev = (ov7670_t){ .bus = &i2c.bus, .addr = BOARD_ADDR_OV7670 };
+    ov7670_exposure_t e = { .exposure = 7, .gain = 7 };
+    fake_i2c_fail_at(&i2c, 5, BUS_ERR_NACK);
+    TEST_ASSERT_EQUAL(BUS_ERR_NACK, ov7670_read_exposure(&dev, &e));
+    TEST_ASSERT_EQUAL(6, i2c.count);
+    TEST_ASSERT_EQUAL(7, e.exposure); /* untouched on error */
+    TEST_ASSERT_EQUAL(BUS_ERR_PARAM, ov7670_read_exposure(&dev, NULL));
+}
+
+static void test_gain_code_to_linear_gain(void)
+{
+    TEST_ASSERT_EQUAL_UINT32(16, ov7670_gain_x16(0x000));   /* x1      */
+    TEST_ASSERT_EQUAL_UINT32(31, ov7670_gain_x16(0x00F));   /* x1.94   */
+    TEST_ASSERT_EQUAL_UINT32(32, ov7670_gain_x16(0x010));   /* x2      */
+    TEST_ASSERT_EQUAL_UINT32(96, ov7670_gain_x16(0x038));   /* 24 * 4  */
+    TEST_ASSERT_EQUAL_UINT32(1984, ov7670_gain_x16(0x3FF)); /* x124    */
+}
+
 static void test_invalid_arguments(void)
 {
     TEST_ASSERT_EQUAL(BUS_ERR_PARAM, ov7670_init(NULL, &i2c.bus, BOARD_ADDR_OV7670));
@@ -121,6 +167,9 @@ int main(void)
     RUN_TEST(test_silent_camera_is_nack);
     RUN_TEST(test_bus_errors_are_propagated);
     RUN_TEST(test_hard_reset_sequence);
+    RUN_TEST(test_exposure_and_gain_are_assembled_from_their_registers);
+    RUN_TEST(test_exposure_read_stops_at_a_bus_error);
+    RUN_TEST(test_gain_code_to_linear_gain);
     RUN_TEST(test_invalid_arguments);
     return UNITY_END();
 }

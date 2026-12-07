@@ -94,7 +94,8 @@ static void wait_for_flash(void)
 static void cmd_help(void)
 {
     out("commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,");
-    out("          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, snap, uart");
+    out("          spi_slow (/32), spi_fast (/4), cam_clk <0..63>, snap, cam_exp,");
+    out("          uart");
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
     out("          log, dump <n>, stats, stats_reset");
@@ -200,6 +201,19 @@ static void cmd_cam_clk(const char *arg)
         st = BUS_ERR_DATA;
     }
     out("CAP,ov7670_clkrc,%s,clkrc=0x%02X", cap_status(st), v);
+}
+
+/* Exposure and gain of the automatic control: their product grows as the
+ * scene gets darker (FR-08). */
+static void cmd_cam_exp(void)
+{
+    const ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
+    ov7670_exposure_t e = { 0 };
+    const bus_status_t st = ov7670_read_exposure(&cam, &e);
+    const uint32_t gain = ov7670_gain_x16(e.gain);
+    out("CAP,cam_exp,%s,exposure=%u,gain=0x%03X,gain_x16=%lu,product=%lu", cap_status(st),
+        (unsigned)e.exposure, (unsigned)e.gain, (unsigned long)gain,
+        (unsigned long)((uint32_t)e.exposure * gain));
 }
 
 /* One 160x120 frame, as the snapshot of an incident stores it, dumped as
@@ -487,6 +501,8 @@ void cli_exec(const char *s)
         cmd_cam_clk(s + 8);
     } else if (strcmp(s, "snap") == 0) {
         cmd_snap();
+    } else if (strcmp(s, "cam_exp") == 0) {
+        cmd_cam_exp();
     } else if (strcmp(s, "uart") == 0) {
         out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
