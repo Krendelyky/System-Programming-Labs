@@ -100,8 +100,11 @@ bool sensors_read_accel(sensors_t *s)
         return false;
     }
     vec3_t v;
-    const bus_status_t st = lsm303d_read_accel_mg(&s->acc, &v);
-    if (!check(s, st, &s->acc_ok, &s->acc_failures, BOARD_ADDR_LSM303D)) {
+    bool fresh = false;
+    /* Only a sample converted since the last read: a stale one after a reset
+     * gave a false shock at boot, a repeated one would count twice. */
+    const bus_status_t st = lsm303d_read_new_accel_mg(&s->acc, &v, &fresh);
+    if (!check(s, st, &s->acc_ok, &s->acc_failures, BOARD_ADDR_LSM303D) || !fresh) {
         return false;
     }
     store_vec(&v, &s->accel_mg, &s->accel_count);
