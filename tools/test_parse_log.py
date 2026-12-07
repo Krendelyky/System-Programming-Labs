@@ -63,6 +63,22 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(run["count"]["button_lost"], 1)
         self.assertEqual(run["mem"]["stack_used"], 2104)
 
+    def test_count_difference_between_stats_outputs(self):
+        log = ("COUNT rx_lost=10 button_presses=5\n"
+               "STAT name=loop n=1 min_us=1 avg_us=1 max_us=1\n"
+               "COUNT rx_lost=15 button_presses=9 snap_taken=1\n")
+        run = run_of(log)
+        self.assertEqual(run["count_first"], {"rx_lost": 10, "button_presses": 5})
+        text = "\n".join(parse_log.markdown("x", run))
+        self.assertIn("| rx_lost | 10 | 15 | 5 |", text)
+        self.assertIn("| button_presses | 5 | 9 | 4 |", text)
+        self.assertIn("| snap_taken | – | 1 | – |", text)
+
+    def test_single_stats_output_has_no_difference(self):
+        text = "\n".join(parse_log.markdown("x", run_of()))
+        self.assertIn("### Лічильники (COUNT), від старту плати", text)
+        self.assertIsNone(run_of()["count_first"])
+
     def test_events_and_unparsed_lines(self):
         run = run_of()
         self.assertEqual(len(run["events"]), 5)

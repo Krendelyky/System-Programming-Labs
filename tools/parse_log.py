@@ -10,7 +10,10 @@ events of the same name. With --csv the same tables also go to
 DIR/<log name>_tasks.csv and DIR/<log name>_events.csv.
 
 Line formats and regular expressions: docs/contracts.md, section 6. If a log
-holds several stats outputs, the last one wins (it covers the whole run).
+holds several stats outputs, the last STAT and LOAD win (stats_reset starts
+them anew). The COUNT counters are never reset in the firmware: with two or
+more stats outputs the table shows the first, the last and their difference,
+which is what happened during the run.
 Only the standard library is used.
 """
 import argparse
@@ -39,10 +42,17 @@ def pairs(text):
 
 def parse(lines):
     """One run: header, last STAT per task, last LOAD, COUNT and MEM, all events."""
-    run = {"header": {}, "tasks": {}, "load": None, "count": {}, "mem": None, "events": [],
-           "other": 0}
+    run = {"header": {}, "tasks": {}, "load": None, "count": {}, "count_first": None,
+           "mem": None, "events": [], "other": 0}
+    in_count = False
     for raw in lines:
         line = raw.rstrip("\r\n")
+        is_count = COUNT.match(line) is not None
+        if is_count and not in_count and run["count"]:
+            # A new stats output: keep the first one for the difference.
+            if run["count_first"] is None:
+                run["count_first"] = dict(run["count"])
+        in_count = is_count
         if m := HEADER.match(line):
             run["header"][m[1]] = m[2]
         elif line == "STAT,reset":
@@ -112,8 +122,16 @@ def markdown(title, run):
     if run["load"]:
         out += [f"LOAD: останнє вікно {run['load']['pct']} %, найгірше {run['load']['max_pct']} %",
                 ""]
-    if run["count"]:
-        out += ["### Лічильники (COUNT)", ""]
+    if run["count"] and run["count_first"] is not None:
+        first = run["count_first"]
+        out += ["### Лічильники (COUNT): на початку, наприкінці, за прогін", ""]
+        out += md_table(["counter", "start", "end", "delta"],
+                        [{"counter": k, "start": first.get(k), "end": v,
+                          "delta": v - first[k] if k in first else None}
+                         for k, v in run["count"].items()])
+        out.append("")
+    elif run["count"]:
+        out += ["### Лічильники (COUNT), від старту плати", ""]
         out += md_table(["counter", "value"],
                         [{"counter": k, "value": v} for k, v in run["count"].items()])
         out.append("")
@@ -142,6 +160,8 @@ def main(argv=None):
     ap.add_argument("logs", nargs="+")
     ap.add_argument("--csv", metavar="DIR", help="also write the tables as CSV here")
     args = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # the Windows console is not UTF-8
     for path in args.logs:
         with open(path, encoding="utf-8", errors="replace") as f:
             run = parse(f)
