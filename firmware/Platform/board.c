@@ -4,9 +4,19 @@
  */
 #include "board.h"
 
+#include "FreeRTOSConfig.h"
 #include "board_config.h"
 #include "bus_hal.h"
 #include "mem_scan.h"
+
+/* An interrupt that calls ...FromISR() must not be above the kernel's limit
+ * (numerically smaller), or the port's configASSERT stops the firmware. */
+_Static_assert(BOARD_CONSOLE_IRQ_PRIORITY >= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY,
+               "console IRQ priority above configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY");
+_Static_assert(BOARD_BUTTON_IRQ_PRIORITY >= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY,
+               "button IRQ priority above configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY");
+_Static_assert(TICK_INT_PRIORITY <= configLIBRARY_LOWEST_INTERRUPT_PRIORITY,
+               "HAL tick priority out of range");
 
 static bus_hal_i2c_t i2c_sensors_ctx = {
     .hi2c = BOARD_I2C_SENSORS,
