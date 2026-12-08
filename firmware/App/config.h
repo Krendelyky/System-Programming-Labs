@@ -23,6 +23,7 @@ typedef struct {
     int32_t temp_ms;      /* ... left for longer than this              */
     int32_t vibration_mg; /* FR-06: RMS over one second                 */
     int32_t door_mgauss;  /* FR-07: change of the magnetic field        */
+    int32_t light_pct;    /* FR-08: brightness vs armed, percent        */
 } config_t;
 
 static inline config_t config_default(void)
@@ -40,6 +41,7 @@ static inline config_t config_default(void)
         .temp_ms = 60000,
         .vibration_mg = 100, /* starting values: tune on the stand */
         .door_mgauss = 150,
+        .light_pct = 200,    /* x2: room light x2.5..x4, dark noise x1.5 */
     };
 }
 

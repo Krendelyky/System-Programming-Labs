@@ -11,7 +11,7 @@
 #include "fake_i2c.h"
 #include "fake_spi.h"
 
-#define FAKE_BOARD_CONSOLE 4096
+#define FAKE_BOARD_CONSOLE 65536 /* a snap dump is ~39 KiB */
 #define FAKE_GPIO_LOG      16
 
 typedef struct {

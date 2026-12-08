@@ -7,6 +7,7 @@
 #include "cli.h"
 #include "events.h"
 #include "journal.h"
+#include "light.h"
 #include "monitor.h"
 #include "ov7670.h"
 #include "sched.h"
@@ -30,6 +31,7 @@ static monitor_t monitor;
 static journal_t journal;
 static snapshot_t snapshot;
 static w25q_t settings_flash;
+static light_sensor_t light;
 
 static bool task_console(void *ctx)
 {
@@ -60,6 +62,11 @@ static bool task_baro_start(void *ctx)
 static bool task_baro_poll(void *ctx)
 {
     return sensors_poll_baro(ctx);
+}
+
+static bool task_light(void *ctx)
+{
+    return light_sensor_read(ctx);
 }
 
 static bool task_monitor(void *ctx)
@@ -124,6 +131,7 @@ static sched_task_t tasks[] = {
     { .name = "baro", .period_ms = SENSORS_BARO_PERIOD_MS, .run = task_baro_start,
       .ctx = &sensors },
     { .name = "baro_poll", .run = task_baro_poll, .ctx = &sensors },
+    { .name = "light", .period_ms = LIGHT_PERIOD_MS, .run = task_light, .ctx = &light },
     { .name = "recover", .period_ms = SENSORS_RECOVERY_PERIOD_MS, .run = task_recover,
       .ctx = &sensors },
     { .name = "monitor", .run = task_monitor, .ctx = &monitor },
@@ -149,6 +157,9 @@ void app_start(void)
     (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), board_clock());
     (void)selftest_scan_i2c(&env);
     (void)selftest_run(&env);
+    /* Slow PCLK down to what the polling frame capture keeps up with. */
+    const ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
+    (void)ov7670_write_reg(&cam, OV7670_REG_CLKRC, BOARD_CAM_CLKRC);
     sensors_init(&sensors, board_i2c_sensors(), board_clock());
     const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
     char line[96];
@@ -168,6 +179,8 @@ void app_start(void)
     }
     console_line(NULL, "========================================");
     monitor_init(&monitor, &settings.cfg, &events);
+    light_sensor_init(&light, board_i2c_sensors(), BOARD_ADDR_OV7670);
+    monitor.light = &light;
     const cli_product_t product = {
         .settings = &settings,
         .monitor = &monitor,

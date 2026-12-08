@@ -7,21 +7,25 @@
 
 #include "config.h"
 #include "detect_env.h"
+#include "detect_light.h"
 #include "detect_motion.h"
 #include "detect_site.h"
 #include "events.h"
+#include "light.h"
 #include "sensors.h"
 
 typedef struct {
     const config_t *cfg;
     events_t *events;
-    uint32_t seen_accel, seen_rate, seen_mag, seen_air; /* samples already processed */
+    const light_sensor_t *light; /* NULL: no camera, FR-08 off */
+    uint32_t seen_accel, seen_rate, seen_mag, seen_air, seen_light; /* samples already processed */
     peak_t shock, rotation;
     tilt_t tilt;
     altitude_t altitude;
     corridor_t temperature;
     vibration_t vibration;
     door_t door;
+    light_t light_on;
 } monitor_t;
 
 void monitor_init(monitor_t *m, const config_t *cfg, events_t *events);

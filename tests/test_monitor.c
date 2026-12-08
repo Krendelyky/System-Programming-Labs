@@ -149,6 +149,40 @@ static void test_site_mode_reports_vibration_and_door(void)
     expect_none();
 }
 
+static light_sensor_t camera;
+
+static void light(uint32_t darkness)
+{
+    m.light = &camera;
+    camera.darkness = darkness;
+    camera.count++;
+    now_us += 1000000;
+    (void)monitor_run(&m, &s, now_us);
+}
+
+static void test_site_mode_reports_light_switched_on(void)
+{
+    cfg.mode = MODE_SITE;
+    for (unsigned i = 0; i < LIGHT_REFERENCE_SAMPLES; i++) {
+        light(250000);
+    }
+    for (unsigned i = 0; i < LIGHT_CONFIRM_SAMPLES; i++) {
+        light(100000);
+    }
+    expect(EVENT_LIGHT, 250);
+    expect_none();
+}
+
+static void test_light_is_off_in_cargo_mode_and_without_a_camera(void)
+{
+    for (unsigned i = 0; i < LIGHT_REFERENCE_SAMPLES + LIGHT_CONFIRM_SAMPLES; i++) {
+        light(i < LIGHT_REFERENCE_SAMPLES ? 250000 : 1000);
+    }
+    expect_none();
+    m.light = NULL;
+    TEST_ASSERT_FALSE(monitor_run(&m, &s, now_us));
+}
+
 static void test_a_sample_is_evaluated_once(void)
 {
     accel(0, 1000);
@@ -164,6 +198,8 @@ int main(void)
     RUN_TEST(test_cargo_detectors_are_off_in_site_mode);
     RUN_TEST(test_climb_and_warm_box_become_events);
     RUN_TEST(test_site_mode_reports_vibration_and_door);
+    RUN_TEST(test_site_mode_reports_light_switched_on);
+    RUN_TEST(test_light_is_off_in_cargo_mode_and_without_a_camera);
     RUN_TEST(test_a_sample_is_evaluated_once);
     return UNITY_END();
 }
