@@ -1,0 +1,40 @@
+# scenario=stress_sda
+# git=6145e1d
+# date=2026-12-07T18:01:22
+# port=/dev/ttyACM0
+# cmd=run_log.py stress_sda --duration 60 --echo
+stats_reset
+STAT,reset
+> EVT t_us=1813093003 name=sensor_lost boot=9 value=29
+EVT t_us=1813123003 name=sensor_lost boot=9 value=107
+EVT t_us=1814611910 name=sensor_back boot=9 value=29
+EVT t_us=1814612892 name=sensor_back boot=9 value=107
+EVT t_us=1817593003 name=sensor_lost boot=9 value=29
+EVT t_us=1817696003 name=sensor_lost boot=9 value=107
+EVT t_us=1818559906 name=sensor_back boot=9 value=29
+EVT t_us=1818560888 name=sensor_back boot=9 value=107
+EVT t_us=1819773003 name=sensor_lost boot=9 value=29
+EVT t_us=1819799003 name=sensor_lost boot=9 value=107
+EVT t_us=1821611908 name=sensor_back boot=9 value=29
+EVT t_us=1821612890 name=sensor_back boot=9 value=107
+stats
+STAT name=accel n=5657 min_us=842 avg_us=842 max_us=3309 period_ms=10 jit_max_us=150884 missed=70
+STAT name=gyro n=5655 min_us=842 avg_us=845 max_us=846 period_ms=10 jit_max_us=124909 missed=72
+STAT name=mag n=354 min_us=842 avg_us=845 max_us=847 period_ms=160 jit_max_us=47289 missed=0
+STAT name=baro n=56 min_us=286 avg_us=286 max_us=288 period_ms=1000 jit_max_us=32454 missed=0
+STAT name=baro_poll n=112 min_us=578 avg_us=675 max_us=775 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=56 min_us=2010 avg_us=2013 max_us=2015 period_ms=1000 jit_max_us=58162 missed=0
+STAT name=recover n=6 min_us=2889 avg_us=23111 max_us=52000 period_ms=1000 jit_max_us=87002 missed=0
+STAT name=monitor n=5888 min_us=4 avg_us=16 max_us=29 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=12 min_us=4761 avg_us=4806 max_us=4856 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=44387 min_us=17 avg_us=17 max_us=138 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=3 avg_us=409 max_us=2436 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=2059966 min_us=21 avg_us=27 max_us=160881
+LOAD pct=18 max_pct=23
+COUNT sensor_errors=28 events_dropped=0 rx_lost=7018
+COUNT journal_written=52 journal_dropped=0 journal_errors=0
+COUNT snap_taken=28 snap_limited=12 snap_busy=0 snap_failed=0
+COUNT button_presses=500 button_handled=429 button_lost=71 button_bounces=9 button_latency_max_us=3936492
+> mem
+MEM static=42552 heap=0 stack_reserved=1024 stack_used=1096 stack_free=87424

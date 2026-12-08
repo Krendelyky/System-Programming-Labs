@@ -1,0 +1,73 @@
+# scenario=S2_cargo
+# git=6145e1d
+# date=2026-12-07T17:46:23
+# port=/dev/ttyACM0
+# cmd=run_log.py S2_cargo --send 'mode cargo' --send arm --duration 180 --echo
+stats_reset
+STAT,reset
+> mode cargo
+CFG,OK,mode=cargo,armed=1,sealed=0
+> arm
+CFG,OK,mode=cargo,armed=1,sealed=0
+> EVT t_us=904335201 name=capture_done
+EVT t_us=903809702 name=shock boot=9 value=3305
+EVT t_us=904364712 name=rotation boot=9 value=403
+EVT t_us=907520921 name=capture_done
+EVT t_us=906939709 name=shock boot=9 value=3190
+EVT t_us=907719732 name=shock boot=9 value=3901
+EVT t_us=908519712 name=shock boot=9 value=4184
+EVT t_us=915504721 name=capture_done
+EVT t_us=914800562 name=tilt boot=9 value=84
+EVT t_us=922289001 name=capture_done
+EVT t_us=921819718 name=tilt boot=9 value=83
+EVT t_us=932272001 name=capture_done
+EVT t_us=931549699 name=tilt boot=9 value=80
+EVT t_us=960247801 name=capture_done
+EVT t_us=959592584 name=temperature boot=9 value=257
+EVT t_us=971967673 name=button boot=9 value=19
+EVT t_us=972527042 name=button boot=9 value=22
+EVT t_us=973133300 name=button boot=9 value=14
+EVT t_us=973345852 name=button boot=9 value=5
+EVT t_us=973731984 name=button boot=9 value=18
+EVT t_us=974131791 name=button boot=9 value=14
+EVT t_us=974306081 name=button boot=9 value=2
+EVT t_us=974521561 name=button boot=9 value=22
+EVT t_us=974689919 name=button boot=9 value=12
+EVT t_us=974885686 name=button boot=9 value=22
+EVT t_us=975206814 name=button boot=9 value=11
+EVT t_us=975401292 name=button boot=9 value=17
+EVT t_us=975596184 name=button boot=9 value=4
+EVT t_us=975971695 name=button boot=9 value=20
+EVT t_us=976188935 name=button boot=9 value=796
+EVT t_us=976377396 name=button boot=9 value=16
+EVT t_us=976588374 name=button boot=9 value=1350
+EVT t_us=976784395 name=button boot=9 value=23
+EVT t_us=976991369 name=button boot=9 value=23
+EVT t_us=977204388 name=button boot=9 value=19
+EVT t_us=977815004 name=button boot=9 value=9
+EVT t_us=978039002 name=button boot=9 value=729
+EVT t_us=978212795 name=button boot=9 value=12
+EVT t_us=978591587 name=button boot=9 value=18
+EVT t_us=978803002 name=button boot=9 value=17
+EVT t_us=979190269 name=button boot=9 value=14
+stats
+STAT name=accel n=17998 min_us=842 avg_us=842 max_us=843 period_ms=10 jit_max_us=740707 missed=379
+STAT name=gyro n=17997 min_us=842 avg_us=845 max_us=846 period_ms=10 jit_max_us=740706 missed=380
+STAT name=mag n=1131 min_us=842 avg_us=846 max_us=847 period_ms=160 jit_max_us=700693 missed=18
+STAT name=baro n=184 min_us=283 avg_us=286 max_us=288 period_ms=1000 jit_max_us=741555 missed=0
+STAT name=baro_poll n=368 min_us=578 avg_us=675 max_us=775 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=184 min_us=2010 avg_us=2013 max_us=2015 period_ms=1000 jit_max_us=741555 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=741555 missed=0
+STAT name=monitor n=18932 min_us=4 avg_us=15 max_us=30 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=9 min_us=4335 avg_us=412943 max_us=729708 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=26 min_us=4147 avg_us=4234 max_us=4405 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=37358 min_us=17 avg_us=23 max_us=19268 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=21 min_us=3 avg_us=3329 max_us=34033 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=6108153 min_us=21 avg_us=27 max_us=750703
+LOAD pct=17 max_pct=79
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=33 journal_dropped=0 journal_errors=0
+COUNT snap_taken=25 snap_limited=8 snap_busy=0 snap_failed=0
+COUNT button_presses=68 button_handled=66 button_lost=2 button_bounces=5 button_latency_max_us=655914
+> mem
+MEM static=42552 heap=0 stack_reserved=1024 stack_used=1064 stack_free=87456
