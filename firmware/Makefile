@@ -22,13 +22,14 @@ OWN_SOURCES = \
 Core/Src/main.c \
 Core/Src/stm32f4xx_it.c \
 Core/Src/stm32f4xx_hal_msp.c \
+Core/Src/stm32f4xx_hal_timebase_tim.c \
 $(wildcard Platform/*.c) \
 $(wildcard Devices/*/*.c) \
 $(wildcard App/*.c)
 
 # Vendor code: built with warnings silenced on purpose (we do not edit it).
 HAL_DIR = Drivers/STM32F4xx_HAL_Driver
-HAL_MODULES = cortex dma gpio i2c rcc rcc_ex spi uart
+HAL_MODULES = cortex dma gpio i2c rcc rcc_ex spi tim tim_ex uart
 
 VENDOR_SOURCES = \
 $(HAL_DIR)/Src/stm32f4xx_hal.c \
