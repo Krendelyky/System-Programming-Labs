@@ -38,9 +38,15 @@ typedef struct {
     size_t head, count;
     uint32_t boot;
     uint32_t dropped; /* events lost because the queue was full */
+    /* Called for every event that got into the queue (may be NULL). */
+    void (*on_push)(void *ctx, const event_t *e);
+    void *on_push_ctx;
 } events_t;
 
+/* Clears the queue and the on_push hook. */
 void events_init(events_t *q, uint32_t boot);
+
+void events_on_push(events_t *q, void (*fn)(void *ctx, const event_t *e), void *ctx);
 
 /* False (and counted in dropped) if the queue is full: old events are kept. */
 bool events_push(events_t *q, event_type_t type, uint64_t t_us, int32_t value);

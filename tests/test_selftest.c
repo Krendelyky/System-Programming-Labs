@@ -218,7 +218,8 @@ static void test_bus_error_during_data_phase(void)
 static void test_gyro_init_error(void)
 {
     gyro->regs[0x0F] = 0xD4;
-    fake_i2c_fail_at(&i2c, 7 + 1 + 5 + 2, BUS_ERR_NACK); /* L3GD20 ID read inside init */
+    /* LSM303D init: ID read, 5 register writes, 2 reads that drop a stale sample. */
+    fake_i2c_fail_at(&i2c, 7 + 1 + 7 + 2, BUS_ERR_NACK); /* L3GD20 ID read inside init */
     TEST_ASSERT_EQUAL_UINT(1, run());
     TEST_ASSERT_NOT_NULL(strstr(find_line("SELFTEST,l3gd20_gyro"), "FAIL"));
 }

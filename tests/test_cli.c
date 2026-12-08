@@ -398,6 +398,9 @@ static void test_bad_values_are_rejected(void)
 static void test_seal_blocks_changes_until_the_right_password(void)
 {
     bind_product();
+    cli_exec("unseal anything"); /* nothing sealed: no success for any password */
+    TEST_ASSERT_EQUAL_STRING("CFG,FAIL,err=NOT_SEALED\r\n", out());
+    clear();
     cli_exec("seal abc");
     TEST_ASSERT_EQUAL_STRING("CFG,FAIL,err=PASSWORD\r\n", out());
     cli_exec("seal secret1");

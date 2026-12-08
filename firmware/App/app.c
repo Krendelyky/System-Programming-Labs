@@ -101,6 +101,28 @@ static bool is_incident(event_type_t type)
 }
 
 /*
+ * DBG_MARKER (PB0) for FR-09 on the logic analyzer: high when an incident gets
+ * into the queue, low once its snapshot is done (or refused by the rate limit).
+ * snapshot_take() keeps it high over the frame itself, so the pulse now covers
+ * the wait in the queue too; the first VSYNC edge inside it starts the frame.
+ * With several incidents queued the pulse belongs to the first one. cli_exec()
+ * uses the same pin around a command.
+ */
+static void marker(int level)
+{
+    const gpio_line_t *m = board_debug_marker();
+    m->write(m->ctx, level);
+}
+
+static void on_event_pushed(void *ctx, const event_t *e)
+{
+    (void)ctx;
+    if (is_incident(e->type)) {
+        marker(1);
+    }
+}
+
+/*
  * One event per pass. The picture comes first (FR-09 counts from the incident),
  * then the log lines, which cost milliseconds of UART time.
  */
@@ -114,6 +136,7 @@ static bool task_events(void *ctx)
     if (is_incident(e.type)) {
         const uint32_t taken = snapshot.taken;
         frame = snapshot_take(&snapshot, &journal, board_clock()->now_ms(board_clock()->ctx));
+        marker(0);
         if (snapshot.taken != taken) {
             log_mark("capture_done");
         }
@@ -186,6 +209,7 @@ void app_start(void)
                    (unsigned long)journal.boot, (unsigned long)journal_count(&journal));
     console_line(NULL, line);
     events_init(&events, journal.boot);
+    events_on_push(&events, on_event_pushed, NULL);
     sensors.events = &events;
     snapshot_init(&snapshot);
     /* Independent of the journal: a seal must not depend on the boot counter. */
