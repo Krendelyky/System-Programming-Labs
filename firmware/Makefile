@@ -86,7 +86,12 @@ CFLAGS += -MMD -MP -MF"$(@:%.o=%.d)"
 LDSCRIPT = STM32F411xx_FLASH.ld
 LIBS     = -lc -lm -lnosys
 LDFLAGS  = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBS) \
-           -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections
+           -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections \
+           -Wl,--print-memory-usage
+
+# LR3: a <file>.su next to every object with the stack frame of each function
+# (tools/mem_report.sh lists the largest ones).
+STACK_USAGE = -fstack-usage
 
 #######################################
 # objects
@@ -117,7 +122,7 @@ all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET
 
 $(BUILD_DIR)/%.o: %.c Makefile
 	@mkdir -p $(@D)
-	$(CC) -c $(CFLAGS) $(WARNINGS) $(INCLUDES) -Wa,-a,-ad,-alms=$(@:.o=.lst) $< -o $@
+	$(CC) -c $(CFLAGS) $(STACK_USAGE) $(WARNINGS) $(INCLUDES) -Wa,-a,-ad,-alms=$(@:.o=.lst) $< -o $@
 
 $(BUILD_DIR)/%.o: %.s Makefile
 	@mkdir -p $(@D)

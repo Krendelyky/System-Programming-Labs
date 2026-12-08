@@ -71,6 +71,47 @@ static void test_reads_acceleration_and_field(void)
     TEST_ASSERT_EQUAL_INT32(0, m.z);
 }
 
+/* Init reads both outputs once, after the configuration, to drop a latched sample. */
+static void test_init_drops_a_latched_sample(void)
+{
+    TEST_ASSERT_EQUAL(BUS_OK, init());
+    TEST_ASSERT_EQUAL(8, i2c.count); /* ID read, five writes, two reads */
+    TEST_ASSERT_EQUAL(I2C_OP_WRITE_READ, i2c.journal[6].op);
+    TEST_ASSERT_EQUAL_HEX8(0xA8, i2c.journal[6].reg);
+    TEST_ASSERT_EQUAL(6, i2c.journal[6].len);
+    TEST_ASSERT_EQUAL_HEX8(0x88, i2c.journal[7].reg);
+}
+
+/* STATUS_A and the axes in one read; only a new sample is taken. */
+static void test_new_accel_needs_data_ready(void)
+{
+    static const uint8_t accel[] = { 0x02, 0x10, 0xFE, 0xEF, 0x00, 0x00 };
+    fake_i2c_set(chip, 0x28, accel, sizeof accel);
+    TEST_ASSERT_EQUAL(BUS_OK, init());
+
+    vec3_t a = { 7, 7, 7 };
+    bool fresh = true;
+    TEST_ASSERT_EQUAL(BUS_OK, lsm303d_read_new_accel_mg(&dev, &a, &fresh));
+    TEST_ASSERT_FALSE(fresh);
+    TEST_ASSERT_EQUAL_INT32(7, a.x); /* left alone */
+    TEST_ASSERT_EQUAL_HEX8(0xA7, i2c.journal[i2c.count - 1].reg);
+    TEST_ASSERT_EQUAL(7, i2c.journal[i2c.count - 1].len);
+
+    chip->regs[0x27] = 0x08; /* ZYXDA */
+    TEST_ASSERT_EQUAL(BUS_OK, lsm303d_read_new_accel_mg(&dev, &a, &fresh));
+    TEST_ASSERT_TRUE(fresh);
+    TEST_ASSERT_EQUAL_INT32(1000, a.x);
+    TEST_ASSERT_EQUAL_INT32(-1000, a.y);
+    TEST_ASSERT_EQUAL_INT32(0, a.z);
+
+    fake_i2c_fail_at(&i2c, i2c.count, BUS_ERR_TIMEOUT);
+    TEST_ASSERT_EQUAL(BUS_ERR_TIMEOUT, lsm303d_read_new_accel_mg(&dev, &a, &fresh));
+    TEST_ASSERT_FALSE(fresh);
+    TEST_ASSERT_EQUAL(BUS_ERR_PARAM, lsm303d_read_new_accel_mg(&dev, &a, NULL));
+    TEST_ASSERT_EQUAL(BUS_ERR_PARAM, lsm303d_read_new_accel_mg(&dev, NULL, &fresh));
+    TEST_ASSERT_EQUAL(BUS_ERR_PARAM, lsm303d_read_new_accel_mg(NULL, &a, &fresh));
+}
+
 static void test_unexpected_id_leaves_device_unconfigured(void)
 {
     chip->regs[0x0F] = 0x33; /* LSM303AGR */
@@ -97,8 +138,8 @@ static void test_wrong_address_is_nack(void)
 
 static void test_bus_errors_are_propagated(void)
 {
-    /* ID read, five register writes, one data read */
-    for (size_t step = 0; step < 7; step++) {
+    /* ID read, five register writes, two reads of init, one data read */
+    for (size_t step = 0; step < 9; step++) {
         setUp();
         fake_i2c_fail_at(&i2c, step, BUS_ERR_TIMEOUT);
         bus_status_t st = init();
@@ -124,6 +165,8 @@ int main(void)
     RUN_TEST(test_raw_to_milligauss);
     RUN_TEST(test_init_configures_both_sensors);
     RUN_TEST(test_reads_acceleration_and_field);
+    RUN_TEST(test_init_drops_a_latched_sample);
+    RUN_TEST(test_new_accel_needs_data_ready);
     RUN_TEST(test_unexpected_id_leaves_device_unconfigured);
     RUN_TEST(test_read_id_is_one_register_read);
     RUN_TEST(test_wrong_address_is_nack);

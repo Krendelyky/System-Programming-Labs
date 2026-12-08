@@ -18,6 +18,7 @@ static sched_t sched;
 static sched_task_t no_tasks[1];
 static snapshot_t snapshot;
 static sensors_t sensors;
+static button_t button;
 
 static void bind_product(void)
 {
@@ -30,9 +31,11 @@ static void bind_product(void)
     sched_init(&sched, no_tasks, 0, board_clock(), board_micros);
     snapshot_init(&snapshot);
     memset(&sensors, 0, sizeof sensors);
+    button_init(&button);
     const cli_product_t product = {
         .settings = &settings, .monitor = &monitor, .flash = &flash, .journal = &journal,
         .sched = &sched, .snapshot = &snapshot, .sensors = &sensors, .events = &events,
+        .button = &button,
     };
     cli_bind(&product);
 }
@@ -68,7 +71,7 @@ static void test_help(void)
         "          uart\r\n"
         "          config, mode cargo|site, set <name> <value>, arm, disarm,\r\n"
         "          seal <password>, unseal <password>\r\n"
-        "          log, dump <n>, stats, stats_reset\r\n",
+        "          log, dump <n>, stats, stats_reset, mem\r\n",
         out());
 }
 
@@ -498,6 +501,47 @@ static void test_stats_and_reset(void)
     TEST_ASSERT_EQUAL_STRING("STAT,reset\r\n", out());
 }
 
+/* Button counters: one press handled, one lost while it waited, one bounce. */
+static void test_stats_count_button_presses(void)
+{
+    bind_product();
+    button_edge(&button, 1000000, true);
+    button_edge(&button, 1010000, true); /* bounce */
+    button_edge(&button, 1200000, false);
+    button_edge(&button, 1400000, true); /* the first one is still waiting */
+    uint64_t t;
+    uint32_t latency;
+    TEST_ASSERT_TRUE(button_take(&button, 1250000, &t, &latency));
+    cli_exec("stats");
+    TEST_ASSERT_NOT_NULL(strstr(out(), "COUNT button_presses=2 button_handled=1 button_lost=1 "
+                                       "button_bounces=1 button_latency_max_us=250000\r\n"));
+}
+
+/* Without a button the stats have no button line. */
+static void test_stats_without_button(void)
+{
+    bind_product();
+    const cli_product_t product = {
+        .settings = &settings, .monitor = &monitor, .flash = &flash, .journal = &journal,
+        .sched = &sched, .snapshot = &snapshot, .sensors = &sensors, .events = &events,
+    };
+    cli_bind(&product);
+    cli_exec("stats");
+    TEST_ASSERT_NULL(strstr(out(), "button_"));
+}
+
+/* mem prints what the board measured; it needs no product. */
+static void test_mem(void)
+{
+    fake_board_mem = (board_mem_t){ .static_bytes = 61234, .heap_bytes = 0,
+                                    .stack_reserved = 1024, .stack_used = 2104,
+                                    .stack_free = 63000 };
+    cli_exec("mem");
+    TEST_ASSERT_EQUAL_STRING(
+        "MEM static=61234 heap=0 stack_reserved=1024 stack_used=2104 stack_free=63000\r\n",
+        out());
+}
+
 static void test_reports_need_the_application_and_a_flash(void)
 {
     cli_exec("log");
@@ -532,6 +576,9 @@ int main(void)
     RUN_TEST(test_snap_dumps_a_160x120_frame);
     RUN_TEST(test_snap_failure_prints_no_image);
     RUN_TEST(test_cam_exp_prints_exposure_gain_and_product);
+    RUN_TEST(test_stats_count_button_presses);
+    RUN_TEST(test_stats_without_button);
+    RUN_TEST(test_mem);
     RUN_TEST(test_cam_exp_silent_camera);
     RUN_TEST(test_unknown_and_empty);
     RUN_TEST(test_start_prints_prompt);

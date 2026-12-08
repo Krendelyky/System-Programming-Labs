@@ -138,10 +138,13 @@ EVT t_us=<мкс> name=<мітка>
 ```
 
 - `name` події: `shock`, `tilt`, `rotation`, `altitude`, `temperature`, `vibration`, `door`, `light`,
-  `sensor_lost`, `sensor_back`.
+  `sensor_lost`, `sensor_back`, `button`.
 - `value` (одиниця залежить від події): `shock` — мг, `rotation` — °/с, `tilt` — градуси, `altitude` —
   дм, `temperature` — 0,1 °C, `vibration` — мг RMS, `door` — мГс, `light` — яскравість відносно бази
-  у відсотках, `sensor_lost`/`sensor_back` — адреса I²C (десяткова).
+  у відсотках, `sensor_lost`/`sensor_back` — адреса I²C (десяткова), `button` — мкс від натискання B1
+  до обробки в циклі (затримка реакції).
+- `button` — тестова подія, а не інцидент: не потрапляє в журнал і не робить знімка. `t_us` — момент
+  натискання з переривання; поки чекає попереднє натискання, нові лише рахуються в `button_lost`.
 - `boot` — номер запуску з журналу; разом з `t_us` дає мітку часу FR-13.
 - Друга форма — мітка без значення для пари «початок → кінець»: `capture_done` (кадр знімка прочитано).
 - Регулярний вираз: `^EVT t_us=(\d+) name=([a-z0-9_]+)(?: boot=(\d+) value=(-?\d+))?$`
@@ -162,7 +165,9 @@ COUNT <лічильник>=<значення> ...
 - `jit_max_us` — найбільше `|інтервал між запусками − період|`; `missed` — періоди, що минули без
   запуску (вони не надолужуються).
 - Лічильники `COUNT`: `sensor_errors`, `events_dropped`, `rx_lost`, `journal_written`,
-  `journal_dropped`, `journal_errors`, `snap_taken`, `snap_limited`, `snap_busy`, `snap_failed`.
+  `journal_dropped`, `journal_errors`, `snap_taken`, `snap_limited`, `snap_busy`, `snap_failed`,
+  `button_presses`, `button_handled`, `button_lost`, `button_bounces`, `button_latency_max_us`.
+  Для кнопки `button_presses = button_handled + button_lost` (+ 1, якщо натискання ще чекає).
 - Регулярні вирази:
   `^STAT name=([a-z0-9_]+) n=(\d+) min_us=(\d+) avg_us=(\d+) max_us=(\d+)(?: period_ms=(\d+) jit_max_us=(\d+) missed=(\d+))?$`,
   `^LOAD pct=(\d+) max_pct=(\d+)$`, `^COUNT((?: [a-z0-9_]+=\d+)+)$`.
@@ -183,8 +188,21 @@ CAP,cam_exp,<OK|FAIL>,exposure=<рядків>,gain=0x<код>,gain_x16=<підс
 - `IMG` виводиться лише після `OK`.
 - `product` з `cam_exp` — та сама величина `darkness`, з якою працює детектор FR-08.
 
+### Пам'ять: `MEM`
+
+```text
+MEM static=<байт> heap=<байт> stack_reserved=<байт> stack_used=<байт> stack_free=<байт>
+```
+
+- `static` — `.data` + `.bss`; `heap` — скільки купи видав `_sbrk` від старту; `stack_reserved` —
+  `_Min_Stack_Size` лінкер-скрипта.
+- `stack_used` — найглибший стек від старту: `board_init()` заповнює вільну RAM між купою і стеком
+  шаблоном `0xC5C5C5C5`, команда шукає найнижче змінене слово. `stack_free` — скільки зафарбованої RAM
+  стек так і не зачепив. Обидва 0, якщо фарбування не було.
+- Регулярний вираз: `^MEM((?: [a-z0-9_]+=\d+)+)$`.
+
 ### Збірка в лозі
 
 Кожен лог прогону має починатися з git-хешу прошивки (методичка, розділ 6). Прошивка його поки не
-друкує: до цього хеш записується в заголовок файлу логу на ПК.
+друкує: до цього хеш записується в заголовок файлу логу на ПК (`tools/run_log.py`, рядки з `#`).
 

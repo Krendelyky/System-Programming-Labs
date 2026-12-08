@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <string.h>
 
 #include "app.h"
@@ -154,6 +155,34 @@ static void test_unreadable_settings_lock_the_device(void)
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "armed=0"));
 }
 
+static void clear_console(void)
+{
+    fake_board_console_len = 0;
+    fake_board_console[0] = '\0';
+}
+
+/* B1 is wired at start; a press becomes one EVT line with its waiting time. */
+static void test_button_press_is_logged_with_latency(void)
+{
+    TEST_ASSERT_FALSE(fake_board_button_enabled());
+    app_start();
+    TEST_ASSERT_TRUE(fake_board_button_enabled());
+    fake_board_clock.now_ms = 2000;   /* the loop gets to it at 2.000 s */
+    fake_board_button(1987654, true); /* pressed 12.346 ms earlier */
+    clear_console();
+    app_tick();
+    /* Tasks before it in the pass may let fake time run on: at least 12.346 ms. */
+    const char *prefix = "EVT t_us=1987654 name=button boot=0 value=";
+    const char *evt = strstr(fake_board_console, prefix);
+    TEST_ASSERT_NOT_NULL(evt);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(12346, strtoul(evt + strlen(prefix), NULL, 10));
+    TEST_ASSERT_EQUAL_UINT32(1, app_button()->handled);
+    /* Nothing pressed since: no more lines from the button. */
+    clear_console();
+    app_tick();
+    TEST_ASSERT_NULL(strstr(fake_board_console, "name=button"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -167,5 +196,6 @@ int main(void)
     RUN_TEST(test_flash_commands_wait_for_the_journal);
     RUN_TEST(test_selftest_restarts_the_barometer);
     RUN_TEST(test_unreadable_settings_lock_the_device);
+    RUN_TEST(test_button_press_is_logged_with_latency);
     return UNITY_END();
 }

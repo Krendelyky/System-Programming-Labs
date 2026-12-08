@@ -10,14 +10,15 @@
  * Product (FR-11): config, mode cargo|site, set <name> <value>, arm, disarm,
  *           seal <password>, unseal <password>. Replies start with CFG,.
  * Reports:  log (journal, newest first), dump <n> (snapshot of record n as hex),
- *           stats (STAT, LOAD and COUNT lines), stats_reset. A dump blocks the
- *           loop for seconds at 115200 baud.
+ *           stats (STAT, LOAD and COUNT lines), stats_reset, mem (RAM use,
+ *           MEM line). A dump blocks the loop for seconds at 115200 baud.
  */
 #ifndef APP_CLI_H
 #define APP_CLI_H
 
 #include <stdbool.h>
 
+#include "button.h"
 #include "journal.h"
 #include "monitor.h"
 #include "sched.h"
@@ -34,6 +35,7 @@ typedef struct {
     const snapshot_t *snapshot;
     sensors_t *sensors;
     const events_t *events;
+    const button_t *button; /* NULL: no button counters in stats */
 } cli_product_t;
 
 /* Connects the product commands; without it they answer err=UNAVAILABLE. */

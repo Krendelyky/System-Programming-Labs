@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Tests of parse_log.py and the offline parts of run_log.py.
+
+    python3 tools/test_parse_log.py
+"""
+import contextlib
+import datetime
+import io
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import parse_log  # noqa: E402
+import run_log  # noqa: E402
+
+# Lines in the exact format the firmware prints (tests/test_cli.c, test_app.c).
+LOG = """\
+# scenario=S2
+# git=4e2e669
+# date=2026-12-07T14:00:00
+STAT name=accel n=100 min_us=900 avg_us=950 max_us=1000 period_ms=10 jit_max_us=50 missed=0
+STAT,reset
+> stats
+STAT name=accel n=6000 min_us=910 avg_us=960 max_us=1450 period_ms=10 jit_max_us=420 missed=2
+STAT name=console n=12 min_us=30 avg_us=5000 max_us=106000 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=90000 min_us=12 avg_us=600 max_us=106500
+LOAD pct=18 max_pct=76
+COUNT sensor_errors=0 events_dropped=0 rx_lost=354
+COUNT button_presses=3 button_handled=2 button_lost=1 button_bounces=0 button_latency_max_us=400000
+MEM static=61234 heap=0 stack_reserved=1024 stack_used=2104 stack_free=63000
+EVT t_us=1000000 name=button boot=7 value=12000
+EVT t_us=1500000 name=shock boot=7 value=3500
+EVT t_us=1501000 name=capture_done
+EVT t_us=2000000 name=button boot=7 value=400000
+EVT t_us=2600000 name=button boot=7 value=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+"""
+
+
+def run_of(text=LOG):
+    return parse_log.parse(io.StringIO(text))
+
+
+class ParseTest(unittest.TestCase):
+    def test_header(self):
+        self.assertEqual(run_of()["header"]["git"], "4e2e669")
+        self.assertEqual(run_of()["header"]["scenario"], "S2")
+
+    def test_stats_reset_drops_the_earlier_block(self):
+        tasks = run_of()["tasks"]
+        self.assertEqual(list(tasks), ["accel", "console", "loop"])
+        self.assertEqual(tasks["accel"]["n"], 6000)
+        self.assertEqual(tasks["accel"]["missed"], 2)
+        self.assertIsNone(tasks["loop"]["period_ms"])
+
+    def test_load_count_mem(self):
+        run = run_of()
+        self.assertEqual(run["load"], {"pct": 18, "max_pct": 76})
+        self.assertEqual(run["count"]["rx_lost"], 354)
+        self.assertEqual(run["count"]["button_lost"], 1)
+        self.assertEqual(run["mem"]["stack_used"], 2104)
+
+    def test_count_difference_between_stats_outputs(self):
+        log = ("COUNT rx_lost=10 button_presses=5\n"
+               "STAT name=loop n=1 min_us=1 avg_us=1 max_us=1\n"
+               "COUNT rx_lost=15 button_presses=9 snap_taken=1\n")
+        run = run_of(log)
+        self.assertEqual(run["count_first"], {"rx_lost": 10, "button_presses": 5})
+        text = "\n".join(parse_log.markdown("x", run))
+        self.assertIn("| rx_lost | 10 | 15 | 5 |", text)
+        self.assertIn("| button_presses | 5 | 9 | 4 |", text)
+        self.assertIn("| snap_taken | – | 1 | – |", text)
+
+    def test_single_stats_output_has_no_difference(self):
+        text = "\n".join(parse_log.markdown("x", run_of()))
+        self.assertIn("### Лічильники (COUNT), від старту плати", text)
+        self.assertIsNone(run_of()["count_first"])
+
+    def test_events_and_unparsed_lines(self):
+        run = run_of()
+        self.assertEqual(len(run["events"]), 5)
+        self.assertIsNone(run["events"][2]["value"])
+        self.assertEqual(run["other"], 2)  # "> stats" and the CFG line
+
+    def test_event_table(self):
+        rows = {r["name"]: r for r in parse_log.event_table(run_of()["events"])}
+        b = rows["button"]
+        self.assertEqual((b["count"], b["value_min"], b["value_max"]), (3, 200, 400000))
+        self.assertEqual(b["value_avg"], round((12000 + 400000 + 200) / 3))
+        self.assertEqual(b["value_p99"], 400000)
+        self.assertEqual(b["gap_min_ms"], 600.0)
+        self.assertIsNone(rows["capture_done"]["value_min"])
+        self.assertIsNone(rows["shock"]["gap_min_ms"])
+
+    def test_p99_nearest_rank(self):
+        self.assertEqual(parse_log.p99(list(range(1, 101))), 99)
+        self.assertEqual(parse_log.p99([5]), 5)
+
+    def test_markdown(self):
+        text = "\n".join(parse_log.markdown("S2_run", run_of()))
+        self.assertIn("## S2_run", text)
+        self.assertIn("| accel | 6000 | 910 | 960 | 1450 | 10 | 420 | 2 |", text)
+        self.assertIn("| loop | 90000 | 12 | 600 | 106500 | – | – | – |", text)
+        self.assertIn("LOAD: останнє вікно 18 %, найгірше 76 %", text)
+        self.assertIn("| button | 3 | 200 | 137400 | 400000 | 400000 | 600.0 |", text)
+
+    def test_empty_log(self):
+        text = "\n".join(parse_log.markdown("empty", run_of("> help\n")))
+        self.assertIn("Рядків вимірювань у лозі немає.", text)
+
+    def test_main_writes_csv(self):
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "S2_x.log")
+            with open(log, "w", encoding="utf-8") as f:
+                f.write(LOG)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(parse_log.main([log, "--csv", d]), 0)
+            self.assertIn("## S2_x", out.getvalue())
+            with open(os.path.join(d, "S2_x_tasks.csv"), encoding="utf-8") as f:
+                self.assertEqual(f.readline().strip(), ",".join(parse_log.TASK_FIELDS))
+                self.assertEqual(len(f.readlines()), 3)
+            with open(os.path.join(d, "S2_x_events.csv"), encoding="utf-8") as f:
+                self.assertEqual(len(f.readlines()), 4)  # header + 3 names
+
+
+class RunLogTest(unittest.TestCase):
+    def test_header_and_path(self):
+        now = datetime.datetime(2026, 12, 7, 14, 5, 9)
+        lines = run_log.header("S1", "COM5", ["run_log.py", "S1", "--send", "arm x"], now)
+        self.assertEqual(lines[0], "# scenario=S1")
+        self.assertTrue(lines[1].startswith("# git="))
+        self.assertEqual(lines[4], "# cmd=run_log.py S1 --send 'arm x'")
+        self.assertEqual(run_log.log_path("out", "S1", now),
+                         os.path.join("out", "S1_20261207_140509.log"))
+        # The header is what parse_log reads back.
+        run = parse_log.parse(io.StringIO("\n".join(lines)))
+        self.assertEqual(run["header"]["scenario"], "S1")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,7 +6,9 @@
 #define REG_CTRL5     0x24U
 #define REG_CTRL6     0x25U
 #define REG_CTRL7     0x26U
+#define REG_STATUS_A  0x27U
 #define REG_OUT_X_L_A 0x28U
+#define STATUS_ZYXDA  0x08U /* new X, Y and Z acceleration sample */
 #define AUTO_INC      0x80U
 
 typedef struct {
@@ -27,6 +29,11 @@ bus_status_t lsm303d_read_id(lsm303d_t *dev, uint8_t *id)
         return BUS_ERR_PARAM;
     }
     return i2c_read_regs(dev->bus, dev->addr, LSM303D_REG_WHO_AM_I, id, 1);
+}
+
+static bus_status_t read_raw(const lsm303d_t *dev, uint8_t reg, uint8_t *raw, size_t len)
+{
+    return i2c_read_regs(dev->bus, dev->addr, (uint8_t)(reg | AUTO_INC), raw, len);
 }
 
 bus_status_t lsm303d_init(lsm303d_t *dev, const i2c_bus_t *bus, uint8_t addr7)
@@ -51,7 +58,13 @@ bus_status_t lsm303d_init(lsm303d_t *dev, const i2c_bus_t *bus, uint8_t addr7)
             return st;
         }
     }
-    return BUS_OK;
+    /* Release whatever sample is latched from before; the values are dropped. */
+    uint8_t raw[6];
+    st = read_raw(dev, REG_OUT_X_L_A, raw, sizeof raw);
+    if (st == BUS_OK) {
+        st = read_raw(dev, REG_OUT_X_L_M, raw, sizeof raw);
+    }
+    return st;
 }
 
 int32_t lsm303d_raw_to_mg(int16_t raw)
@@ -71,8 +84,7 @@ static bus_status_t read_axes(const lsm303d_t *dev, uint8_t reg,
         return BUS_ERR_PARAM;
     }
     uint8_t raw[6];
-    bus_status_t st = i2c_read_regs(dev->bus, dev->addr, (uint8_t)(reg | AUTO_INC), raw,
-                                    sizeof raw);
+    bus_status_t st = read_raw(dev, reg, raw, sizeof raw);
     if (st != BUS_OK) {
         return st;
     }
@@ -85,6 +97,24 @@ static bus_status_t read_axes(const lsm303d_t *dev, uint8_t reg,
 bus_status_t lsm303d_read_accel_mg(const lsm303d_t *dev, vec3_t *out)
 {
     return read_axes(dev, REG_OUT_X_L_A, lsm303d_raw_to_mg, out);
+}
+
+bus_status_t lsm303d_read_new_accel_mg(const lsm303d_t *dev, vec3_t *out, bool *fresh)
+{
+    if (dev == NULL || dev->bus == NULL || out == NULL || fresh == NULL) {
+        return BUS_ERR_PARAM;
+    }
+    *fresh = false;
+    uint8_t raw[7]; /* STATUS_A, then X, Y, Z */
+    const bus_status_t st = read_raw(dev, REG_STATUS_A, raw, sizeof raw);
+    if (st != BUS_OK || (raw[0] & STATUS_ZYXDA) == 0U) {
+        return st;
+    }
+    out->x = lsm303d_raw_to_mg(le16s(&raw[1]));
+    out->y = lsm303d_raw_to_mg(le16s(&raw[3]));
+    out->z = lsm303d_raw_to_mg(le16s(&raw[5]));
+    *fresh = true;
+    return BUS_OK;
 }
 
 bus_status_t lsm303d_read_mag_mgauss(const lsm303d_t *dev, vec3_t *out)

@@ -12,6 +12,8 @@
 #ifndef PLATFORM_BOARD_H
 #define PLATFORM_BOARD_H
 
+#include <stdbool.h>
+
 #include "bus.h"
 
 #ifdef __cplusplus
@@ -99,6 +101,30 @@ uint32_t board_console_overflows(void);
  * for the logic analyzer). Anything else -> BUS_ERR_PARAM, bus unchanged.
  */
 bus_status_t board_spi_flash_set_clock_div(uint16_t div);
+
+/**
+ * User button B1 (PC13, low while pressed). Called from the EXTI interrupt on
+ * every edge, with board_micros() of the edge and the level after it
+ * (pressed = true: the button is down). Runs in interrupt context: keep it short.
+ * The time can be up to 1 ms early while the SysTick interrupt (priority 15)
+ * waits behind the button interrupt.
+ */
+typedef void (*board_button_fn_t)(void *ctx, uint64_t t_us, bool pressed);
+
+/** Registers the B1 handler and enables its interrupt; fn = NULL disables it. */
+void board_button_on_edge(board_button_fn_t fn, void *ctx);
+
+/** RAM use for the mem console command, in bytes. */
+typedef struct {
+    uint32_t static_bytes;   /* .data + .bss                                     */
+    uint32_t heap_bytes;     /* heap handed out by _sbrk so far                  */
+    uint32_t stack_reserved; /* _Min_Stack_Size of the linker script             */
+    uint32_t stack_used;     /* deepest stack since boot (painted by board_init) */
+    uint32_t stack_free;     /* painted RAM never touched: room left for stack   */
+} board_mem_t;
+
+/** RAM use now. stack_used and stack_free are 0 if the RAM was not painted. */
+void board_mem_read(board_mem_t *m);
 
 #ifdef __cplusplus
 }

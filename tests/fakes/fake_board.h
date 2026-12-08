@@ -38,9 +38,16 @@ extern unsigned fake_board_i2c_resets;
 extern uint32_t fake_board_overflows;         /* board_console_overflows()  */
 extern const spi_dev_t *fake_board_flash;     /* NULL: fake_board_spi        */
 extern uint64_t fake_board_extra_us;         /* added to fake time by board_micros() */
+extern board_mem_t fake_board_mem;           /* what board_mem_read() reports */
 
 /* Bytes that board_console_getc() returns, in order; then it times out (-1). */
 void fake_board_type(const char *text);
+
+/* An edge of B1, as the EXTI interrupt would report it; ignored without a handler. */
+void fake_board_button(uint64_t t_us, bool pressed);
+
+/* True if App/ registered a B1 handler. */
+bool fake_board_button_enabled(void);
 
 /* Fresh fakes, empty console. Call from setUp(). */
 void fake_board_reset(void);

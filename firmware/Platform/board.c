@@ -6,6 +6,7 @@
 
 #include "board_config.h"
 #include "bus_hal.h"
+#include "mem_scan.h"
 
 static bus_hal_i2c_t i2c_sensors_ctx = {
     .hi2c = BOARD_I2C_SENSORS,
@@ -51,6 +52,98 @@ void BOARD_CONSOLE_IRQHandler(void)
     }
 }
 
+/* B1: the handler App/ registered; read by the interrupt only. */
+static board_button_fn_t button_fn;
+static void *button_ctx;
+
+void BOARD_BUTTON_IRQHandler(void)
+{
+    if (__HAL_GPIO_EXTI_GET_IT(BOARD_BUTTON_PIN) == 0U) {
+        return;
+    }
+    __HAL_GPIO_EXTI_CLEAR_IT(BOARD_BUTTON_PIN);
+    const uint64_t t_us = board_micros();
+    const bool pressed = HAL_GPIO_ReadPin(BOARD_BUTTON_PORT, BOARD_BUTTON_PIN) == GPIO_PIN_RESET;
+    if (button_fn != NULL) {
+        button_fn(button_ctx, t_us, pressed);
+    }
+}
+
+static void button_init(void)
+{
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    GPIO_InitTypeDef pin = {
+        .Pin = BOARD_BUTTON_PIN,
+        .Mode = GPIO_MODE_IT_RISING_FALLING, /* also enables SYSCFG and routes EXTI13 */
+        .Pull = GPIO_NOPULL,                 /* the board has its own pull-up */
+        .Speed = GPIO_SPEED_FREQ_LOW,
+    };
+    HAL_GPIO_Init(BOARD_BUTTON_PORT, &pin);
+    HAL_NVIC_SetPriority(BOARD_BUTTON_IRQn, BOARD_BUTTON_IRQ_PRIORITY, 0);
+}
+
+void board_button_on_edge(board_button_fn_t fn, void *ctx)
+{
+    HAL_NVIC_DisableIRQ(BOARD_BUTTON_IRQn);
+    button_fn = fn;
+    button_ctx = ctx;
+    if (fn != NULL) {
+        __HAL_GPIO_EXTI_CLEAR_IT(BOARD_BUTTON_PIN); /* no press from before */
+        HAL_NVIC_EnableIRQ(BOARD_BUTTON_IRQn);
+    }
+}
+
+/* ------------------------------------------------------------ RAM use */
+/* Linker script symbols: only their addresses mean something. */
+extern uint32_t _sdata, _ebss, _end, _estack, _Min_Stack_Size;
+void *_sbrk(ptrdiff_t incr); /* Core/Src/sysmem.c */
+
+static uintptr_t painted_lo, painted_hi; /* 0: nothing painted */
+
+static uintptr_t align4(uintptr_t a)
+{
+    return (a + 3U) & ~(uintptr_t)3U;
+}
+
+/* Everything between the heap end and the stack pointer is still unused at boot. */
+static void stack_paint(void)
+{
+    const uintptr_t lo = align4((uintptr_t)_sbrk(0));
+    const uintptr_t hi = (__get_MSP() - BOARD_STACK_PAINT_GUARD) & ~(uintptr_t)3U;
+    if (hi <= lo) {
+        return;
+    }
+    mem_paint((uint32_t *)lo, (hi - lo) / 4U, BOARD_STACK_PAINT);
+    painted_lo = lo;
+    painted_hi = hi;
+}
+
+void board_mem_read(board_mem_t *m)
+{
+    const uintptr_t heap_end = (uintptr_t)_sbrk(0);
+    m->static_bytes = (uint32_t)((uintptr_t)&_ebss - (uintptr_t)&_sdata);
+    m->heap_bytes = (uint32_t)(heap_end - (uintptr_t)&_end);
+    m->stack_reserved = (uint32_t)(uintptr_t)&_Min_Stack_Size;
+    m->stack_used = 0;
+    m->stack_free = 0;
+    if (painted_hi == 0U) {
+        return;
+    }
+    /* The heap may have grown into the painted RAM since boot: start above it. */
+    uintptr_t lo = align4(heap_end);
+    if (lo < painted_lo) {
+        lo = painted_lo;
+    }
+    if (lo > painted_hi) {
+        lo = painted_hi;
+    }
+    const size_t untouched =
+        mem_untouched_words((const uint32_t *)lo, (painted_hi - lo) / 4U, BOARD_STACK_PAINT);
+    const uintptr_t deepest = lo + untouched * 4U;
+    m->stack_used = (uint32_t)((uintptr_t)&_estack - deepest);
+    m->stack_free = (uint32_t)(untouched * 4U);
+}
+
 static i2c_bus_t i2c_sensors;
 static spi_dev_t spi_flash;
 static sys_clock_t clock_ms;
@@ -60,6 +153,9 @@ static gpio_line_t dbg_marker;
 
 void board_init(void)
 {
+    /* First, while the stack is still shallow. */
+    stack_paint();
+
     bus_hal_i2c_bind(&i2c_sensors, &i2c_sensors_ctx);
     bus_hal_spi_bind(&spi_flash, &spi_flash_ctx);
     bus_hal_clock_bind(&clock_ms);
@@ -75,6 +171,9 @@ void board_init(void)
     __HAL_UART_ENABLE_IT(BOARD_CONSOLE_UART, UART_IT_RXNE);
     HAL_NVIC_SetPriority(BOARD_CONSOLE_IRQn, BOARD_CONSOLE_IRQ_PRIORITY, 0);
     HAL_NVIC_EnableIRQ(BOARD_CONSOLE_IRQn);
+
+    /* The interrupt starts only once App/ registers a handler. */
+    button_init();
 }
 
 const i2c_bus_t *board_i2c_sensors(void)

@@ -60,6 +60,21 @@ extern UART_HandleTypeDef huart2;  /* PA2 TX / PA3 RX, AF7, ST-LINK VCP      */
  * Toggled around events to measure latency with the logic analyzer (e.g. event -> VSYNC). */
 #define BOARD_DBG_MARKER_PORT  DBG_MARKER_GPIO_Port
 #define BOARD_DBG_MARKER_PIN   DBG_MARKER_Pin
+
+/* ------------------------------------------------- user button B1 (LR3) */
+/* B1 USER on PC13: pull-up on the NUCLEO board, low while pressed (UM1724).
+ * Set up in board.c, not in firmware.ioc, like the console interrupt. Both
+ * edges: the debounce in App/button.c needs the release as well. */
+#define BOARD_BUTTON_PORT          GPIOC
+#define BOARD_BUTTON_PIN           GPIO_PIN_13
+#define BOARD_BUTTON_IRQn          EXTI15_10_IRQn
+#define BOARD_BUTTON_IRQHandler    EXTI15_10_IRQHandler
+#define BOARD_BUTTON_IRQ_PRIORITY  6u /* below the console receive (5) */
+
+/* Pattern written over the free RAM below the stack at boot (MEM command). */
+#define BOARD_STACK_PAINT          0xC5C5C5C5u
+#define BOARD_STACK_PAINT_GUARD    64u /* bytes left unpainted below the SP */
+
 /* I2C addresses are board knowledge too, but HAL-free: see BOARD_ADDR_* in board.h. */
 
 #endif /* PLATFORM_BOARD_CONFIG_H */

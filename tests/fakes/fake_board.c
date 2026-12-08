@@ -19,6 +19,10 @@ unsigned fake_board_i2c_resets;
 bus_status_t fake_board_camera_status;
 uint8_t fake_board_camera_fill;
 unsigned fake_board_captures;
+board_mem_t fake_board_mem;
+
+static board_button_fn_t button_fn;
+static void *button_ctx;
 
 static char typed[256];
 static size_t typed_len, typed_pos;
@@ -66,6 +70,9 @@ void fake_board_reset(void)
     fake_board_camera_status = BUS_OK;
     fake_board_camera_fill = 0x80;
     fake_board_captures = 0;
+    memset(&fake_board_mem, 0, sizeof fake_board_mem);
+    button_fn = NULL;
+    button_ctx = NULL;
     typed_len = 0;
     typed_pos = 0;
 }
@@ -85,6 +92,29 @@ int board_console_getc(uint32_t timeout_ms)
     }
     fake_board_clock.now_ms += timeout_ms; /* nothing arrived: the wait elapsed */
     return -1;
+}
+
+void board_button_on_edge(board_button_fn_t fn, void *ctx)
+{
+    button_fn = fn;
+    button_ctx = ctx;
+}
+
+void fake_board_button(uint64_t t_us, bool pressed)
+{
+    if (button_fn != NULL) {
+        button_fn(button_ctx, t_us, pressed);
+    }
+}
+
+bool fake_board_button_enabled(void)
+{
+    return button_fn != NULL;
+}
+
+void board_mem_read(board_mem_t *m)
+{
+    *m = fake_board_mem;
 }
 
 uint32_t board_console_overflows(void)

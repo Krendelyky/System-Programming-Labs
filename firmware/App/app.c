@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "button.h"
 #include "cli.h"
 #include "events.h"
 #include "journal.h"
@@ -32,6 +33,7 @@ static journal_t journal;
 static snapshot_t snapshot;
 static w25q_t settings_flash;
 static light_sensor_t light;
+static button_t button;
 
 static bool task_console(void *ctx)
 {
@@ -123,6 +125,22 @@ static bool task_events(void *ctx)
     return true;
 }
 
+/* B1 pressed: one EVT line, value = how long the press waited for the loop (us). */
+static bool task_button(void *ctx)
+{
+    uint64_t pressed_us;
+    uint32_t latency_us;
+    if (!button_take(ctx, board_micros(), &pressed_us, &latency_us)) {
+        return false;
+    }
+    char t[24], line[96];
+    event_format_time(t, sizeof t, pressed_us);
+    (void)snprintf(line, sizeof line, "EVT t_us=%s name=button boot=%lu value=%lu", t,
+                   (unsigned long)journal.boot, (unsigned long)latency_us);
+    console_line(NULL, line);
+    return true;
+}
+
 /* The main loop, in the order the tasks run within one pass. */
 static sched_task_t tasks[] = {
     { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
@@ -136,6 +154,7 @@ static sched_task_t tasks[] = {
       .ctx = &sensors },
     { .name = "monitor", .run = task_monitor, .ctx = &monitor },
     { .name = "events", .run = task_events, .ctx = &events },
+    { .name = "button", .run = task_button, .ctx = &button },
     { .name = "journal", .run = task_journal, .ctx = &journal },
     { .name = "console", .run = task_console },
 };
@@ -190,9 +209,12 @@ void app_start(void)
         .snapshot = &snapshot,
         .sensors = &sensors,
         .events = &events,
+        .button = &button,
     };
     cli_bind(&product);
     cli_start();
+    button_init(&button);
+    board_button_on_edge(button_edge, &button);
     sched_init(&sched, tasks, sizeof tasks / sizeof tasks[0], board_clock(), board_micros);
 }
 
@@ -219,6 +241,11 @@ journal_t *app_journal(void)
 const snapshot_t *app_snapshot(void)
 {
     return &snapshot;
+}
+
+const button_t *app_button(void)
+{
+    return &button;
 }
 
 /* Never returns, so the host tests cannot call it: excluded from coverage. */
