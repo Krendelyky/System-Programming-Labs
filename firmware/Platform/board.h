@@ -42,7 +42,8 @@ const spi_dev_t *board_spi_flash(void);
 /** SysTick-based millisecond clock. */
 const sys_clock_t *board_clock(void);
 
-/** Microseconds since boot (SysTick), for timing measurements and EVT lines. */
+/** Microseconds since boot (DWT cycle counter), for timing measurements and EVT lines.
+ *  Safe in interrupts; must be called at least once every 51 s (CYCCNT wrap). */
 uint64_t board_micros(void);
 
 /** OV7670 control lines. RESET: 0 = in reset. PWDN: 1 = powered down. */
