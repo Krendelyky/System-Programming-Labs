@@ -31,6 +31,13 @@ extern char fake_board_console[FAKE_BOARD_CONSOLE];
 extern size_t fake_board_console_len;
 extern unsigned fake_board_init_calls;
 extern uint16_t fake_board_spi_div;          /* last accepted divider, 4 after reset */
+extern bus_status_t fake_board_camera_status; /* BUS_OK after reset        */
+extern uint8_t fake_board_camera_fill;        /* every pixel of a capture  */
+extern unsigned fake_board_captures;
+extern unsigned fake_board_i2c_resets;
+extern uint32_t fake_board_overflows;         /* board_console_overflows()  */
+extern const spi_dev_t *fake_board_flash;     /* NULL: fake_board_spi        */
+extern uint64_t fake_board_extra_us;         /* added to fake time by board_micros() */
 
 /* Bytes that board_console_getc() returns, in order; then it times out (-1). */
 void fake_board_type(const char *text);

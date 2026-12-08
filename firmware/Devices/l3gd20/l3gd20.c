@@ -6,7 +6,7 @@
 #define AUTO_INC    0x80U
 
 #define CTRL1_ENABLE  0x0FU /* normal mode, X Y Z enabled */
-#define CTRL4_BDU_250 0x80U /* block data update, +-250 dps */
+#define CTRL4_BDU_500 0x90U /* block data update, +-500 dps: above the 300 dps threshold */
 
 bus_status_t l3gd20_read_id(l3gd20_t *dev, uint8_t *id)
 {
@@ -32,7 +32,7 @@ bus_status_t l3gd20_init(l3gd20_t *dev, const i2c_bus_t *bus, uint8_t addr7)
     if (dev->who_am_i != L3GD20_WHO_AM_I) {
         return BUS_ERR_ID;
     }
-    st = i2c_write_reg(bus, addr7, REG_CTRL4, CTRL4_BDU_250);
+    st = i2c_write_reg(bus, addr7, REG_CTRL4, CTRL4_BDU_500);
     if (st != BUS_OK) {
         return st;
     }
@@ -41,7 +41,7 @@ bus_status_t l3gd20_init(l3gd20_t *dev, const i2c_bus_t *bus, uint8_t addr7)
 
 int32_t l3gd20_raw_to_mdps(int16_t raw)
 {
-    return scale_round(raw, 875, 100);
+    return scale_round(raw, 35, 2);
 }
 
 bus_status_t l3gd20_read_mdps(const l3gd20_t *dev, vec3_t *out)

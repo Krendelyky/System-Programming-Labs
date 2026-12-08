@@ -68,6 +68,7 @@ bus_status_t bmp180_init(bmp180_t *dev, const i2c_bus_t *bus, uint8_t addr7,
     dev->clk = clk;
     dev->oss = BMP180_OSS_SINGLE;
     dev->chip_id = 0;
+    dev->phase = BMP180_IDLE;
 
     bus_status_t st = bmp180_read_id(dev, &dev->chip_id);
     if (st != BUS_OK) {
@@ -79,40 +80,108 @@ bus_status_t bmp180_init(bmp180_t *dev, const i2c_bus_t *bus, uint8_t addr7,
     return read_calib(dev);
 }
 
-static bus_status_t convert(bmp180_t *dev, uint8_t command, uint32_t wait_ms, uint8_t *out,
-                            size_t len)
+static bus_status_t start_conversion(const bmp180_t *dev, uint8_t command)
 {
     const uint8_t frame[2] = { REG_CTRL_MEAS, command };
-    bus_status_t st = dev->bus->write(dev->bus->ctx, dev->addr, frame, sizeof frame);
-    if (st != BUS_OK) {
-        return st;
-    }
-    dev->clk->delay_ms(dev->clk->ctx, wait_ms);
-    return i2c_read_regs(dev->bus, dev->addr, REG_OUT_MSB, out, len);
+    return dev->bus->write(dev->bus->ctx, dev->addr, frame, sizeof frame);
 }
 
-bus_status_t bmp180_measure(bmp180_t *dev, bmp180_data_t *out)
+static uint8_t pressure_command(const bmp180_t *dev)
 {
-    if (dev == NULL || out == NULL || (unsigned)dev->oss > BMP180_OSS_8) {
-        return BUS_ERR_PARAM;
-    }
+    return (uint8_t)(CMD_PRESSURE | ((unsigned)dev->oss << 6));
+}
 
-    uint8_t raw[3];
-    bus_status_t st = convert(dev, CMD_TEMPERATURE, TEMPERATURE_DELAY_MS, raw, 2);
-    if (st != BUS_OK) {
-        return st;
+static bus_status_t read_temperature(const bmp180_t *dev, int32_t *ut)
+{
+    uint8_t raw[2] = { 0 };
+    bus_status_t st = i2c_read_regs(dev->bus, dev->addr, REG_OUT_MSB, raw, sizeof raw);
+    if (st == BUS_OK) {
+        *ut = be16(raw);
     }
-    int32_t ut = be16(raw);
+    return st;
+}
 
-    uint8_t command = (uint8_t)(CMD_PRESSURE | ((unsigned)dev->oss << 6));
-    st = convert(dev, command, pressure_delay_ms[dev->oss], raw, 3);
+static bus_status_t read_pressure(const bmp180_t *dev, int32_t ut, bmp180_data_t *out)
+{
+    uint8_t raw[3] = { 0 };
+    bus_status_t st = i2c_read_regs(dev->bus, dev->addr, REG_OUT_MSB, raw, sizeof raw);
     if (st != BUS_OK) {
         return st;
     }
     uint32_t word = ((uint32_t)raw[0] << 16) | ((uint32_t)raw[1] << 8) | raw[2];
     int32_t up = (int32_t)(word >> (8U - (unsigned)dev->oss));
-
     return bmp180_compensate(&dev->calib, dev->oss, ut, up, out);
+}
+
+static bool valid(const bmp180_t *dev)
+{
+    return dev != NULL && (unsigned)dev->oss <= BMP180_OSS_8;
+}
+
+bus_status_t bmp180_measure(bmp180_t *dev, bmp180_data_t *out)
+{
+    if (!valid(dev) || out == NULL) {
+        return BUS_ERR_PARAM;
+    }
+    dev->phase = BMP180_IDLE; /* a blocking measurement replaces a running one */
+
+    bus_status_t st = start_conversion(dev, CMD_TEMPERATURE);
+    if (st != BUS_OK) {
+        return st;
+    }
+    dev->clk->delay_ms(dev->clk->ctx, TEMPERATURE_DELAY_MS);
+    int32_t ut = 0;
+    st = read_temperature(dev, &ut);
+    if (st == BUS_OK) {
+        st = start_conversion(dev, pressure_command(dev));
+    }
+    if (st != BUS_OK) {
+        return st;
+    }
+    dev->clk->delay_ms(dev->clk->ctx, pressure_delay_ms[dev->oss]);
+    return read_pressure(dev, ut, out);
+}
+
+bus_status_t bmp180_start(bmp180_t *dev)
+{
+    if (!valid(dev)) {
+        return BUS_ERR_PARAM;
+    }
+    bus_status_t st = start_conversion(dev, CMD_TEMPERATURE);
+    dev->phase = st == BUS_OK ? BMP180_TEMPERATURE : BMP180_IDLE;
+    dev->started_ms = dev->clk->now_ms(dev->clk->ctx);
+    return st;
+}
+
+bus_status_t bmp180_poll(bmp180_t *dev, bmp180_data_t *out, bool *done)
+{
+    if (!valid(dev) || out == NULL || done == NULL || dev->phase == BMP180_IDLE) {
+        return BUS_ERR_PARAM;
+    }
+    *done = false;
+
+    const uint32_t wait = dev->phase == BMP180_TEMPERATURE ? TEMPERATURE_DELAY_MS
+                                                           : pressure_delay_ms[dev->oss];
+    const uint32_t now = dev->clk->now_ms(dev->clk->ctx);
+    /* Strictly longer: a millisecond tick may be almost over when we start. */
+    if (now - dev->started_ms <= wait) {
+        return BUS_OK;
+    }
+
+    if (dev->phase == BMP180_TEMPERATURE) {
+        bus_status_t st = read_temperature(dev, &dev->ut);
+        if (st == BUS_OK) {
+            st = start_conversion(dev, pressure_command(dev));
+        }
+        dev->phase = st == BUS_OK ? BMP180_PRESSURE : BMP180_IDLE;
+        dev->started_ms = now;
+        return st;
+    }
+
+    dev->phase = BMP180_IDLE;
+    bus_status_t st = read_pressure(dev, dev->ut, out);
+    *done = st == BUS_OK;
+    return st;
 }
 
 /*

@@ -12,6 +12,13 @@ char fake_board_console[FAKE_BOARD_CONSOLE];
 size_t fake_board_console_len;
 unsigned fake_board_init_calls;
 uint16_t fake_board_spi_div;
+uint64_t fake_board_extra_us;
+const spi_dev_t *fake_board_flash;
+uint32_t fake_board_overflows;
+unsigned fake_board_i2c_resets;
+bus_status_t fake_board_camera_status;
+uint8_t fake_board_camera_fill;
+unsigned fake_board_captures;
 
 static char typed[256];
 static size_t typed_len, typed_pos;
@@ -52,6 +59,13 @@ void fake_board_reset(void)
     fake_board_console_len = 0;
     fake_board_init_calls = 0;
     fake_board_spi_div = 4;
+    fake_board_extra_us = 0;
+    fake_board_flash = NULL;
+    fake_board_overflows = 0;
+    fake_board_i2c_resets = 0;
+    fake_board_camera_status = BUS_OK;
+    fake_board_camera_fill = 0x80;
+    fake_board_captures = 0;
     typed_len = 0;
     typed_pos = 0;
 }
@@ -73,6 +87,11 @@ int board_console_getc(uint32_t timeout_ms)
     return -1;
 }
 
+uint32_t board_console_overflows(void)
+{
+    return fake_board_overflows;
+}
+
 bus_status_t board_spi_flash_set_clock_div(uint16_t div)
 {
     if (div < 2U || div > 256U || (div & (div - 1U)) != 0U) {
@@ -92,14 +111,34 @@ const i2c_bus_t *board_i2c_sensors(void)
     return &fake_board_i2c.bus;
 }
 
+bus_status_t board_i2c_sensors_reset(void)
+{
+    fake_board_i2c_resets++;
+    return BUS_OK;
+}
+
 const spi_dev_t *board_spi_flash(void)
 {
-    return &fake_board_spi.dev;
+    return fake_board_flash != NULL ? fake_board_flash : &fake_board_spi.dev;
 }
 
 const sys_clock_t *board_clock(void)
 {
     return &fake_board_clock.clock;
+}
+
+uint64_t board_micros(void)
+{
+    return (uint64_t)fake_board_clock.now_ms * 1000U + fake_board_extra_us;
+}
+
+bus_status_t board_camera_capture(uint8_t *frame, size_t len)
+{
+    fake_board_captures++;
+    if (fake_board_camera_status == BUS_OK) {
+        memset(frame, fake_board_camera_fill, len);
+    }
+    return fake_board_camera_status;
 }
 
 const gpio_line_t *board_cam_reset(void)

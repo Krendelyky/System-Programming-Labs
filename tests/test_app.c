@@ -1,7 +1,9 @@
 #include <string.h>
 
 #include "app.h"
+#include "cli.h"
 #include "fake_board.h"
+#include "fake_flash.h"
 #include "sensor_fixtures.h"
 #include "unity.h"
 
@@ -58,6 +60,100 @@ static void test_tick_serves_the_console(void)
                              fake_board_console);
 }
 
+/* A queued event becomes one EVT line in the main loop. */
+static void test_tick_logs_queued_events(void)
+{
+    app_start();
+    fake_board_reset();
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SHOCK, 12500123, 3500));
+    app_tick();
+    TEST_ASSERT_NOT_NULL(
+        strstr(fake_board_console, "EVT t_us=12500123 name=shock boot=0 value=3500\r\n"));
+}
+
+/* With a flash on the board the boot is counted and events are journalled. */
+static void test_events_reach_the_journal(void)
+{
+    static fake_flash_t chip;
+    fake_flash_init(&chip);
+    fake_board_flash = &chip.dev;
+    app_start();
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "JOURNAL,OK,boot=1,records=0\r\n"));
+    fake_board_camera_fill = 0x5A;
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_DOOR, 77, 200));
+    for (int i = 0; i < 600; i++) {
+        app_tick();
+        fake_board_clock.now_ms++;
+    }
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "name=capture_done"));
+    TEST_ASSERT_EQUAL_UINT32(1, journal_count(app_journal()));
+    journal_record_t r;
+    TEST_ASSERT_EQUAL(BUS_OK, journal_get(app_journal(), 0, &r));
+    TEST_ASSERT_EQUAL(EVENT_DOOR, r.event.type);
+    TEST_ASSERT_EQUAL_UINT32(1, r.event.boot);
+    TEST_ASSERT_EQUAL_UINT32(SNAPSHOT_SIZE, r.image_len);
+    uint8_t pixel = 0;
+    TEST_ASSERT_EQUAL(BUS_OK, journal_read_image(app_journal(), &r, SNAPSHOT_SIZE - 1U, &pixel, 1));
+    TEST_ASSERT_EQUAL_HEX8(0x5A, pixel);
+}
+
+/* Losing a sensor is logged without taking a picture. */
+static void test_no_snapshot_for_a_lost_sensor(void)
+{
+    app_start();
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SENSOR_LOST, 1, 0x1D));
+    app_tick();
+    TEST_ASSERT_EQUAL(0, fake_board_captures);
+}
+
+/* A busy chip ignores the JEDEC ID: the console waits for the journal. */
+static void test_flash_commands_wait_for_the_journal(void)
+{
+    static fake_flash_t chip;
+    fake_flash_init(&chip);
+    fake_board_flash = &chip.dev;
+    app_start();
+    chip.busy_polls = 50; /* slower than the loop, but only after the boot */
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_DOOR, 77, 200));
+    app_tick();
+    app_tick();
+    TEST_ASSERT_TRUE(app_journal()->in_flight);
+    cli_exec("spi_id");
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CAP,w25q32_jedec,OK,jedec=EF4016"));
+    TEST_ASSERT_EQUAL(0, chip.violations);
+}
+
+/* The self-test measures with the same BMP180: our conversion is abandoned. */
+static void test_selftest_restarts_the_barometer(void)
+{
+    (void)fixture_bmp180(&fake_board_i2c);
+    app_start();
+    app_tick(); /* starts a conversion */
+    TEST_ASSERT_NOT_EQUAL(BMP180_IDLE, app_sensors()->baro.phase);
+    cli_exec("selftest");
+    TEST_ASSERT_EQUAL(BMP180_IDLE, app_sensors()->baro.phase);
+}
+
+/* A sealed device with its flash pulled must not become an unsealed one. */
+static void test_unreadable_settings_lock_the_device(void)
+{
+    app_start(); /* no flash answers */
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CFG,WARN,settings not read, locked"));
+    fake_board_reset();
+    cli_exec("disarm");
+    cli_exec("mode site");
+    cli_exec("config");
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CFG,FAIL,err=UNAVAILABLE"));
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "mode=cargo,armed=1"));
+    TEST_ASSERT_NULL(strstr(fake_board_console, "armed=0"));
+
+    static fake_flash_t chip;
+    fake_flash_init(&chip);
+    fake_board_flash = &chip.dev; /* plugged back in */
+    cli_exec("disarm");
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "armed=0"));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -65,5 +161,11 @@ int main(void)
     RUN_TEST(test_start_resets_camera_first);
     RUN_TEST(test_start_ends_with_console_prompt);
     RUN_TEST(test_tick_serves_the_console);
+    RUN_TEST(test_tick_logs_queued_events);
+    RUN_TEST(test_events_reach_the_journal);
+    RUN_TEST(test_no_snapshot_for_a_lost_sensor);
+    RUN_TEST(test_flash_commands_wait_for_the_journal);
+    RUN_TEST(test_selftest_restarts_the_barometer);
+    RUN_TEST(test_unreadable_settings_lock_the_device);
     return UNITY_END();
 }

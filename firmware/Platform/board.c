@@ -23,6 +23,34 @@ static bus_hal_gpio_t cam_reset_ctx = { BOARD_CAM_RESET_PORT, BOARD_CAM_RESET_PI
 static bus_hal_gpio_t cam_pwdn_ctx = { BOARD_CAM_PWDN_PORT, BOARD_CAM_PWDN_PIN };
 static bus_hal_gpio_t dbg_marker_ctx = { BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN };
 
+/* Console receive ring: written by the interrupt only (head), read by the main
+ * loop only (tail). One writer per index, so volatile is enough. */
+static volatile uint8_t rx_ring[BOARD_CONSOLE_RX_SIZE];
+static volatile uint32_t rx_head, rx_tail;
+static volatile uint32_t rx_lost; /* ring full or hardware overrun */
+
+void BOARD_CONSOLE_IRQHandler(void)
+{
+    USART_TypeDef *uart = BOARD_CONSOLE_UART->Instance;
+    const uint32_t sr = uart->SR;
+    if ((sr & (USART_SR_RXNE | USART_SR_ORE)) == 0U) {
+        return;
+    }
+    const uint8_t byte = (uint8_t)uart->DR; /* reading DR clears RXNE and ORE */
+    if ((sr & USART_SR_ORE) != 0U) {
+        rx_lost++;
+    }
+    if ((sr & USART_SR_RXNE) != 0U) {
+        const uint32_t next = (rx_head + 1U) % BOARD_CONSOLE_RX_SIZE;
+        if (next == rx_tail) {
+            rx_lost++;
+        } else {
+            rx_ring[rx_head] = byte;
+            rx_head = next;
+        }
+    }
+}
+
 static i2c_bus_t i2c_sensors;
 static spi_dev_t spi_flash;
 static sys_clock_t clock_ms;
@@ -43,11 +71,66 @@ void board_init(void)
      * a safe state: flash deselected, marker low. */
     HAL_GPIO_WritePin(BOARD_FLASH_CS_PORT, BOARD_FLASH_CS_PIN, GPIO_PIN_SET);
     HAL_GPIO_WritePin(BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN, GPIO_PIN_RESET);
+
+    __HAL_UART_ENABLE_IT(BOARD_CONSOLE_UART, UART_IT_RXNE);
+    HAL_NVIC_SetPriority(BOARD_CONSOLE_IRQn, BOARD_CONSOLE_IRQ_PRIORITY, 0);
+    HAL_NVIC_EnableIRQ(BOARD_CONSOLE_IRQn);
 }
 
 const i2c_bus_t *board_i2c_sensors(void)
 {
     return &i2c_sensors;
+}
+
+static void i2c_half_bit(void)
+{
+    const uint64_t until = board_micros() + BOARD_I2C_HALF_BIT_US;
+    while (board_micros() <= until) {
+    }
+}
+
+static void i2c_drive(uint16_t pin, GPIO_PinState level)
+{
+    HAL_GPIO_WritePin(BOARD_I2C_PORT, pin, level);
+    i2c_half_bit();
+}
+
+/*
+ * A slave interrupted in the middle of a byte keeps SDA low until it has been
+ * clocked to the end of it, and no reset of our peripheral gives it clocks.
+ * Up to nine SCL pulses by hand, then a STOP.
+ */
+static void i2c_release_bus(void)
+{
+    GPIO_InitTypeDef pins = {
+        .Pin = BOARD_I2C_SCL_PIN | BOARD_I2C_SDA_PIN,
+        .Mode = GPIO_MODE_OUTPUT_OD,
+        .Pull = GPIO_NOPULL, /* the pull-ups are on the sensor board */
+        .Speed = GPIO_SPEED_FREQ_LOW,
+    };
+    BOARD_I2C_PORT_CLK_ENABLE();
+    HAL_GPIO_WritePin(BOARD_I2C_PORT, pins.Pin, GPIO_PIN_SET);
+    HAL_GPIO_Init(BOARD_I2C_PORT, &pins);
+    i2c_half_bit();
+    for (int i = 0; i < 9; i++) {
+        if (HAL_GPIO_ReadPin(BOARD_I2C_PORT, BOARD_I2C_SDA_PIN) == GPIO_PIN_SET) {
+            break;
+        }
+        i2c_drive(BOARD_I2C_SCL_PIN, GPIO_PIN_RESET);
+        i2c_drive(BOARD_I2C_SCL_PIN, GPIO_PIN_SET);
+    }
+    i2c_drive(BOARD_I2C_SCL_PIN, GPIO_PIN_RESET);
+    i2c_drive(BOARD_I2C_SDA_PIN, GPIO_PIN_RESET);
+    i2c_drive(BOARD_I2C_SCL_PIN, GPIO_PIN_SET);
+    i2c_drive(BOARD_I2C_SDA_PIN, GPIO_PIN_SET); /* STOP */
+}
+
+bus_status_t board_i2c_sensors_reset(void)
+{
+    (void)HAL_I2C_DeInit(BOARD_I2C_SENSORS);
+    i2c_release_bus();
+    /* HAL_I2C_Init gives the pins back to the peripheral and resets it. */
+    return bus_hal_status(HAL_I2C_Init(BOARD_I2C_SENSORS));
 }
 
 const spi_dev_t *board_spi_flash(void)
@@ -58,6 +141,17 @@ const spi_dev_t *board_spi_flash(void)
 const sys_clock_t *board_clock(void)
 {
     return &clock_ms;
+}
+
+uint64_t board_micros(void)
+{
+    uint32_t ms, ticks;
+    /* The tick may advance between the two reads: repeat until both match. */
+    do {
+        ms = HAL_GetTick();
+        ticks = SysTick->VAL; /* counts down from LOAD to 0 in one millisecond */
+    } while (ms != HAL_GetTick());
+    return (uint64_t)ms * 1000U + (SysTick->LOAD - ticks) / (SystemCoreClock / 1000000U);
 }
 
 const gpio_line_t *board_cam_reset(void)
@@ -75,6 +169,13 @@ const gpio_line_t *board_debug_marker(void)
     return &dbg_marker;
 }
 
+bus_status_t board_camera_capture(uint8_t *frame, size_t len)
+{
+    (void)frame;
+    (void)len;
+    return BUS_ERR_IO; /* the pixel read-out over GPIOC is not written yet */
+}
+
 void board_console_write(const char *buf, size_t len)
 {
     /* Long writes go out in chunks: the HAL length is 16-bit. */
@@ -88,11 +189,20 @@ void board_console_write(const char *buf, size_t len)
 
 int board_console_getc(uint32_t timeout_ms)
 {
-    uint8_t c;
-    if (HAL_UART_Receive(BOARD_CONSOLE_UART, &c, 1, timeout_ms) != HAL_OK) {
-        return -1;
+    const uint32_t start = HAL_GetTick();
+    while (rx_tail == rx_head) {
+        if (HAL_GetTick() - start >= timeout_ms) {
+            return -1;
+        }
     }
-    return c;
+    const uint8_t byte = rx_ring[rx_tail];
+    rx_tail = (rx_tail + 1U) % BOARD_CONSOLE_RX_SIZE;
+    return byte;
+}
+
+uint32_t board_console_overflows(void)
+{
+    return rx_lost;
 }
 
 bus_status_t board_spi_flash_set_clock_div(uint16_t div)

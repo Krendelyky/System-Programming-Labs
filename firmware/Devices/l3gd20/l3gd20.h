@@ -1,4 +1,4 @@
-/* ST L3GD20 gyroscope (GY-89 module). Full scale +-250 dps. */
+/* ST L3GD20 gyroscope (GY-89 module). Full scale +-500 dps. */
 #ifndef L3GD20_H
 #define L3GD20_H
 
@@ -23,7 +23,7 @@ bus_status_t l3gd20_read_id(l3gd20_t *dev, uint8_t *id);
 /* Angular rate in millidegrees per second. */
 bus_status_t l3gd20_read_mdps(const l3gd20_t *dev, vec3_t *out);
 
-/* 8.75 mdps per LSB at +-250 dps (L3GD20 datasheet, table 4). */
+/* 17.5 mdps per LSB at +-500 dps (L3GD20 datasheet, table 4). */
 int32_t l3gd20_raw_to_mdps(int16_t raw);
 
 #endif /* L3GD20_H */

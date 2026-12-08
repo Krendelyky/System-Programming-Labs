@@ -1,11 +1,19 @@
 #include "app.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "board.h"
 #include "cli.h"
+#include "events.h"
+#include "journal.h"
+#include "monitor.h"
 #include "ov7670.h"
+#include "sched.h"
 #include "selftest.h"
+#include "sensors.h"
+#include "settings.h"
+#include "snapshot.h"
 
 static void console_line(void *ctx, const char *line)
 {
@@ -13,6 +21,116 @@ static void console_line(void *ctx, const char *line)
     board_console_write(line, strlen(line));
     board_console_write("\r\n", 2);
 }
+
+static sensors_t sensors;
+static sched_t sched;
+static events_t events;
+static settings_t settings;
+static monitor_t monitor;
+static journal_t journal;
+static snapshot_t snapshot;
+static w25q_t settings_flash;
+
+static bool task_console(void *ctx)
+{
+    (void)ctx;
+    return cli_poll();
+}
+
+static bool task_accel(void *ctx)
+{
+    return sensors_read_accel(ctx);
+}
+
+static bool task_gyro(void *ctx)
+{
+    return sensors_read_gyro(ctx);
+}
+
+static bool task_mag(void *ctx)
+{
+    return sensors_read_mag(ctx);
+}
+
+static bool task_baro_start(void *ctx)
+{
+    return sensors_start_baro(ctx);
+}
+
+static bool task_baro_poll(void *ctx)
+{
+    return sensors_poll_baro(ctx);
+}
+
+static bool task_monitor(void *ctx)
+{
+    return monitor_run(ctx, &sensors, board_micros());
+}
+
+static bool task_recover(void *ctx)
+{
+    return sensors_recover(ctx);
+}
+
+static bool task_journal(void *ctx)
+{
+    return journal_task(ctx);
+}
+
+static void log_mark(const char *name)
+{
+    char t[24], line[96];
+    event_format_time(t, sizeof t, board_micros());
+    (void)snprintf(line, sizeof line, "EVT t_us=%s name=%s", t, name);
+    console_line(NULL, line);
+}
+
+/* Sensor loss and return are logged but are no reason for a picture. */
+static bool is_incident(event_type_t type)
+{
+    return type != EVENT_SENSOR_LOST && type != EVENT_SENSOR_BACK;
+}
+
+/*
+ * One event per pass. The picture comes first (FR-09 counts from the incident),
+ * then the log lines, which cost milliseconds of UART time.
+ */
+static bool task_events(void *ctx)
+{
+    event_t e;
+    if (!events_pop(ctx, &e)) {
+        return false;
+    }
+    const uint8_t *frame = NULL;
+    if (is_incident(e.type)) {
+        const uint32_t taken = snapshot.taken;
+        frame = snapshot_take(&snapshot, &journal, board_clock()->now_ms(board_clock()->ctx));
+        if (snapshot.taken != taken) {
+            log_mark("capture_done");
+        }
+    }
+    char line[96];
+    event_format(line, sizeof line, &e);
+    console_line(NULL, line);
+    (void)journal_add(&journal, &e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U);
+    return true;
+}
+
+/* The main loop, in the order the tasks run within one pass. */
+static sched_task_t tasks[] = {
+    { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
+    { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
+    { .name = "mag", .period_ms = SENSORS_MAG_PERIOD_MS, .run = task_mag, .ctx = &sensors },
+    { .name = "baro", .period_ms = SENSORS_BARO_PERIOD_MS, .run = task_baro_start,
+      .ctx = &sensors },
+    { .name = "baro_poll", .run = task_baro_poll, .ctx = &sensors },
+    { .name = "recover", .period_ms = SENSORS_RECOVERY_PERIOD_MS, .run = task_recover,
+      .ctx = &sensors },
+    { .name = "monitor", .run = task_monitor, .ctx = &monitor },
+    { .name = "events", .run = task_events, .ctx = &events },
+    { .name = "journal", .run = task_journal, .ctx = &journal },
+    { .name = "console", .run = task_console },
+};
 
 void app_start(void)
 {
@@ -31,13 +149,63 @@ void app_start(void)
     (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), board_clock());
     (void)selftest_scan_i2c(&env);
     (void)selftest_run(&env);
+    sensors_init(&sensors, board_i2c_sensors(), board_clock());
+    const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
+    char line[96];
+    (void)snprintf(line, sizeof line, "JOURNAL,%s,boot=%lu,records=%lu", bus_status_str(st),
+                   (unsigned long)journal.boot, (unsigned long)journal_count(&journal));
+    console_line(NULL, line);
+    events_init(&events, journal.boot);
+    sensors.events = &events;
+    snapshot_init(&snapshot);
+    /* Independent of the journal: a seal must not depend on the boot counter. */
+    const bus_status_t read =
+        settings_open(&settings, &settings_flash, board_spi_flash(), board_clock());
+    if (read != BUS_OK) {
+        (void)snprintf(line, sizeof line, "CFG,WARN,settings not read, locked, err=%s",
+                       bus_status_str(read));
+        console_line(NULL, line);
+    }
     console_line(NULL, "========================================");
+    monitor_init(&monitor, &settings.cfg, &events);
+    const cli_product_t product = {
+        .settings = &settings,
+        .monitor = &monitor,
+        .flash = &settings_flash,
+        .journal = &journal,
+        .sched = &sched,
+        .snapshot = &snapshot,
+        .sensors = &sensors,
+        .events = &events,
+    };
+    cli_bind(&product);
     cli_start();
+    sched_init(&sched, tasks, sizeof tasks / sizeof tasks[0], board_clock(), board_micros);
 }
 
 void app_tick(void)
 {
-    cli_poll();
+    sched_pass(&sched);
+}
+
+const sensors_t *app_sensors(void)
+{
+    return &sensors;
+}
+
+events_t *app_events(void)
+{
+    return &events;
+}
+
+journal_t *app_journal(void)
+{
+    return &journal;
+}
+
+const snapshot_t *app_snapshot(void)
+{
+    return &snapshot;
 }
 
 /* Never returns, so the host tests cannot call it: excluded from coverage. */

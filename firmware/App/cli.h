@@ -6,16 +6,44 @@
  *
  * Commands: help, selftest, i2c, sccb, spi_id, spi_write, bad_addr,
  *           spi_slow, spi_fast, cam_clk <0..63>, uart.
+ * Product (FR-11): config, mode cargo|site, set <name> <value>, arm, disarm,
+ *           seal <password>, unseal <password>. Replies start with CFG,.
+ * Reports:  log (journal, newest first), dump <n> (snapshot of record n as hex),
+ *           stats (STAT, LOAD and COUNT lines), stats_reset. A dump blocks the
+ *           loop for seconds at 115200 baud.
  */
 #ifndef APP_CLI_H
 #define APP_CLI_H
 
+#include <stdbool.h>
+
+#include "journal.h"
+#include "monitor.h"
+#include "sched.h"
+#include "settings.h"
+#include "snapshot.h"
+
+/* What the product commands act on. */
+typedef struct {
+    settings_t *settings;
+    monitor_t *monitor;     /* reset after arming or a mode change */
+    w25q_t *flash;          /* NULL: settings are not stored */
+    journal_t *journal;
+    sched_t *sched;
+    const snapshot_t *snapshot;
+    sensors_t *sensors;
+    const events_t *events;
+} cli_product_t;
+
+/* Connects the product commands; without it they answer err=UNAVAILABLE. */
+void cli_bind(const cli_product_t *product);
+
 /* Empties the line buffer and prints the "console ready" banner and prompt. */
 void cli_start(void);
 
-/* Waits up to 10 ms for one console byte and handles it: editing, echo on Enter,
- * command execution, new prompt. */
-void cli_poll(void);
+/* Takes the console bytes that have arrived, without waiting: editing, echo on
+ * Enter, execution of at most one command, new prompt. True if any byte came. */
+bool cli_poll(void);
 
 /* Runs one command line (no terminator). Unknown commands print a hint. */
 void cli_exec(const char *line);

@@ -25,17 +25,17 @@ static bus_status_t init(void)
 static void test_raw_to_millidegrees_per_second(void)
 {
     TEST_ASSERT_EQUAL_INT32(0, l3gd20_raw_to_mdps(0));
-    TEST_ASSERT_EQUAL_INT32(8750, l3gd20_raw_to_mdps(1000));
-    TEST_ASSERT_EQUAL_INT32(-8750, l3gd20_raw_to_mdps(-1000));
-    TEST_ASSERT_EQUAL_INT32(9, l3gd20_raw_to_mdps(1));
-    TEST_ASSERT_EQUAL_INT32(286711, l3gd20_raw_to_mdps(INT16_MAX));
-    TEST_ASSERT_EQUAL_INT32(-286720, l3gd20_raw_to_mdps(INT16_MIN));
+    TEST_ASSERT_EQUAL_INT32(17500, l3gd20_raw_to_mdps(1000));
+    TEST_ASSERT_EQUAL_INT32(-17500, l3gd20_raw_to_mdps(-1000));
+    TEST_ASSERT_EQUAL_INT32(18, l3gd20_raw_to_mdps(1));
+    TEST_ASSERT_EQUAL_INT32(573423, l3gd20_raw_to_mdps(INT16_MAX));
+    TEST_ASSERT_EQUAL_INT32(-573440, l3gd20_raw_to_mdps(INT16_MIN));
 }
 
 static void test_init_enables_all_axes(void)
 {
     TEST_ASSERT_EQUAL(BUS_OK, init());
-    TEST_ASSERT_EQUAL_HEX8(0x80, chip->regs[0x23]);
+    TEST_ASSERT_EQUAL_HEX8(0x90, chip->regs[0x23]);
     TEST_ASSERT_EQUAL_HEX8(0x0F, chip->regs[0x20]);
 }
 
@@ -48,8 +48,8 @@ static void test_read_is_little_endian_with_auto_increment(void)
     vec3_t rate;
     TEST_ASSERT_EQUAL(BUS_OK, l3gd20_read_mdps(&dev, &rate));
     TEST_ASSERT_EQUAL_HEX8(0xA8, i2c.journal[i2c.count - 1].reg);
-    TEST_ASSERT_EQUAL_INT32(8750, rate.x);
-    TEST_ASSERT_EQUAL_INT32(-8750, rate.y);
+    TEST_ASSERT_EQUAL_INT32(17500, rate.x);
+    TEST_ASSERT_EQUAL_INT32(-17500, rate.y);
     TEST_ASSERT_EQUAL_INT32(0, rate.z);
 }
 

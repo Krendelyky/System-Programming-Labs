@@ -77,7 +77,7 @@ static void report_id(run_t *run, const char *device, bus_status_t st, uint8_t g
     report(run, device, check_id(st, got, expected), details);
 }
 
-/* Integer square root, enough for |a|^2 of a +-2 g sensor. */
+/* Integer square root, enough for |a|^2 of a +-8 g sensor. */
 static int32_t isqrt(int32_t v)
 {
     int32_t r = 0;

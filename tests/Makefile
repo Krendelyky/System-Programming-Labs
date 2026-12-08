@@ -21,6 +21,7 @@ CAPTURES_DIR = $(abspath ../docs/captures)
 CFLAGS  = -std=c11 -O0 -g $(SANITIZE) $(COVERAGE_FLAGS) $(INCLUDES) -MMD -MP \
           -DCAPTURES_DIR=\"$(CAPTURES_DIR)\"
 LDFLAGS = $(SANITIZE) $(COVERAGE_FLAGS)
+LDLIBS  = -lm
 WARNINGS = -Wall -Wextra -Werror
 
 FW_SOURCES   = $(wildcard $(FW)/Devices/*/*.c) $(wildcard $(FW)/App/*.c) $(FW)/Platform/bus.c
@@ -52,7 +53,7 @@ $(BUILD)/%.o: %.c Makefile
 	$(CC) $(CFLAGS) $(WARNINGS) -c $< -o $@
 
 $(BUILD)/test_%: $(BUILD)/test_%.o $(FW_OBJECTS) $(FAKE_OBJECTS) $(UNITY_OBJECT)
-	$(CC) $^ $(LDFLAGS) -o $@
+	$(CC) $^ $(LDFLAGS) $(LDLIBS) -o $@
 
 COV = build/coverage
 

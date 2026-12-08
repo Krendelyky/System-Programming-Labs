@@ -160,6 +160,60 @@ static void test_invalid_arguments(void)
     TEST_ASSERT_EQUAL(BUS_ERR_PARAM, bmp180_compensate(NULL, 0, 0, 0, &data));
 }
 
+/* The same datasheet example without blocking: no delay, no early bus access. */
+static void test_start_and_poll_without_waiting(void)
+{
+    TEST_ASSERT_EQUAL(BUS_OK, bmp180_init(&dev, &i2c.bus, BOARD_ADDR_BMP180, &clk.clock));
+    TEST_ASSERT_EQUAL(BUS_OK, bmp180_start(&dev));
+    const size_t after_start = i2c.count;
+
+    bmp180_data_t data = { 0 };
+    bool done = true;
+    clk.now_ms += 5; /* not yet: the conversion needs more than 5 ms of ticks */
+    TEST_ASSERT_EQUAL(BUS_OK, bmp180_poll(&dev, &data, &done));
+    TEST_ASSERT_FALSE(done);
+    TEST_ASSERT_EQUAL(after_start, i2c.count);
+
+    clk.now_ms += 1;
+    TEST_ASSERT_EQUAL(BUS_OK, bmp180_poll(&dev, &data, &done));
+    TEST_ASSERT_FALSE(done);
+    TEST_ASSERT_EQUAL(BMP180_PRESSURE, dev.phase);
+
+    clk.now_ms += 6;
+    TEST_ASSERT_EQUAL(BUS_OK, bmp180_poll(&dev, &data, &done));
+    TEST_ASSERT_TRUE(done);
+    TEST_ASSERT_EQUAL_INT32(150, data.temperature_dc);
+    TEST_ASSERT_EQUAL_INT32(69964, data.pressure_pa);
+    TEST_ASSERT_EQUAL_UINT32(0, clk.total_ms);
+    TEST_ASSERT_EQUAL(BUS_ERR_PARAM, bmp180_poll(&dev, &data, &done)); /* idle again */
+}
+
+static void test_bus_error_aborts_a_started_measurement(void)
+{
+    TEST_ASSERT_EQUAL(BUS_OK, bmp180_init(&dev, &i2c.bus, BOARD_ADDR_BMP180, &clk.clock));
+    fake_i2c_fail_at(&i2c, i2c.count, BUS_ERR_TIMEOUT);
+    TEST_ASSERT_EQUAL(BUS_ERR_TIMEOUT, bmp180_start(&dev));
+    TEST_ASSERT_EQUAL(BMP180_IDLE, dev.phase);
+
+    /* The temperature read, the pressure command, the pressure read. */
+    for (size_t step = 0; step < 3; step++) {
+        i2c.fail_index = (size_t)-1;
+        TEST_ASSERT_EQUAL(BUS_OK, bmp180_start(&dev));
+        fake_i2c_fail_at(&i2c, i2c.count + step, BUS_ERR_NACK);
+        bmp180_data_t data;
+        bool done = false;
+        bus_status_t st = BUS_OK;
+        for (int i = 0; i < 2 && st == BUS_OK; i++) {
+            clk.now_ms += 30;
+            st = bmp180_poll(&dev, &data, &done);
+        }
+        TEST_ASSERT_EQUAL(BUS_ERR_NACK, st);
+        TEST_ASSERT_FALSE(done);
+        TEST_ASSERT_EQUAL(BMP180_IDLE, dev.phase);
+    }
+    TEST_ASSERT_EQUAL(BUS_ERR_PARAM, bmp180_start(NULL));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -167,6 +221,8 @@ int main(void)
     RUN_TEST(test_init_reads_id_then_calibration);
     RUN_TEST(test_measure_converts_raw_bytes_to_physical_units);
     RUN_TEST(test_oversampling_changes_command_delay_and_shift);
+    RUN_TEST(test_start_and_poll_without_waiting);
+    RUN_TEST(test_bus_error_aborts_a_started_measurement);
     RUN_TEST(test_unexpected_id);
     RUN_TEST(test_missing_device_is_nack);
     RUN_TEST(test_init_propagates_every_bus_error);

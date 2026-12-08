@@ -14,8 +14,8 @@ typedef struct {
 } reg_value_t;
 
 static const reg_value_t config[] = {
-    { REG_CTRL2, 0x00U }, /* accelerometer +-2 g */
-    { REG_CTRL1, 0x5FU }, /* 50 Hz, block data update, X Y Z enabled */
+    { REG_CTRL2, 0x18U }, /* accelerometer +-8 g: the 3 g shock threshold must fit */
+    { REG_CTRL1, 0x6FU }, /* 100 Hz, block data update, X Y Z enabled */
     { REG_CTRL5, 0x64U }, /* magnetometer high resolution, 6.25 Hz */
     { REG_CTRL6, 0x00U }, /* magnetometer +-2 gauss */
     { REG_CTRL7, 0x00U }, /* magnetometer continuous conversion */
@@ -56,7 +56,7 @@ bus_status_t lsm303d_init(lsm303d_t *dev, const i2c_bus_t *bus, uint8_t addr7)
 
 int32_t lsm303d_raw_to_mg(int16_t raw)
 {
-    return scale_round(raw, 61, 1000);
+    return scale_round(raw, 244, 1000);
 }
 
 int32_t lsm303d_raw_to_mgauss(int16_t raw)

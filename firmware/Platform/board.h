@@ -31,15 +31,27 @@ void board_init(void);
 /** I2C1 @ 100 kHz: GY-89 (LSM303D 0x1D, L3GD20 0x6B, BMP180 0x77) + OV7670 SCCB 0x21. */
 const i2c_bus_t *board_i2c_sensors(void);
 
+/** Frees a held SDA by clocking SCL by hand, sends STOP and re-initialises I2C1. */
+bus_status_t board_i2c_sensors_reset(void);
+
 /** SPI2 mode 0 @ 10.5 MHz with software CS on PB12: W25Q32 flash. */
 const spi_dev_t *board_spi_flash(void);
 
 /** SysTick-based millisecond clock. */
 const sys_clock_t *board_clock(void);
 
+/** Microseconds since boot (SysTick), for timing measurements and EVT lines. */
+uint64_t board_micros(void);
+
 /** OV7670 control lines. RESET: 0 = in reset. PWDN: 1 = powered down. */
 const gpio_line_t *board_cam_reset(void);
 const gpio_line_t *board_cam_pwdn(void);
+
+/**
+ * One OV7670 frame as len bytes of grayscale (160 x 120 = 19200), blocking.
+ * Not implemented yet (LR3 stage 2, camera): returns BUS_ERR_IO.
+ */
+bus_status_t board_camera_capture(uint8_t *frame, size_t len);
 
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
@@ -47,8 +59,12 @@ const gpio_line_t *board_debug_marker(void);
 /** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1). */
 void board_console_write(const char *buf, size_t len);
 
-/** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1. */
+/** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1.
+ * Bytes are received by interrupt into a 255 byte buffer. */
 int board_console_getc(uint32_t timeout_ms);
+
+/** Console bytes lost since boot: receive buffer full or UART overrun. */
+uint32_t board_console_overflows(void);
 
 /**
  * Change the SPI2 clock divider of the flash bus (APB1 42 MHz / div).

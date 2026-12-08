@@ -25,9 +25,9 @@ static bus_status_t init(void)
 static void test_raw_to_milli_g(void)
 {
     TEST_ASSERT_EQUAL_INT32(0, lsm303d_raw_to_mg(0));
-    TEST_ASSERT_EQUAL_INT32(1000, lsm303d_raw_to_mg(16393));
-    TEST_ASSERT_EQUAL_INT32(-1000, lsm303d_raw_to_mg(-16393));
-    TEST_ASSERT_EQUAL_INT32(-1999, lsm303d_raw_to_mg(INT16_MIN));
+    TEST_ASSERT_EQUAL_INT32(1000, lsm303d_raw_to_mg(4098));
+    TEST_ASSERT_EQUAL_INT32(-1000, lsm303d_raw_to_mg(-4098));
+    TEST_ASSERT_EQUAL_INT32(-7995, lsm303d_raw_to_mg(INT16_MIN));
 }
 
 static void test_raw_to_milligauss(void)
@@ -40,8 +40,8 @@ static void test_raw_to_milligauss(void)
 static void test_init_configures_both_sensors(void)
 {
     TEST_ASSERT_EQUAL(BUS_OK, init());
-    TEST_ASSERT_EQUAL_HEX8(0x5F, chip->regs[0x20]);
-    TEST_ASSERT_EQUAL_HEX8(0x00, chip->regs[0x21]);
+    TEST_ASSERT_EQUAL_HEX8(0x6F, chip->regs[0x20]);
+    TEST_ASSERT_EQUAL_HEX8(0x18, chip->regs[0x21]);
     TEST_ASSERT_EQUAL_HEX8(0x64, chip->regs[0x24]);
     TEST_ASSERT_EQUAL_HEX8(0x00, chip->regs[0x25]);
     TEST_ASSERT_EQUAL_HEX8(0x00, chip->regs[0x26]);
@@ -50,7 +50,7 @@ static void test_init_configures_both_sensors(void)
 static void test_reads_acceleration_and_field(void)
 {
     /* x = +1 g, y = -1 g, z = 0 */
-    static const uint8_t accel[] = { 0x09, 0x40, 0xF7, 0xBF, 0x00, 0x00 };
+    static const uint8_t accel[] = { 0x02, 0x10, 0xFE, 0xEF, 0x00, 0x00 };
     /* x = 1000 mG, y = -1000 mG, z = 0 */
     static const uint8_t mag[] = { 0xD4, 0x30, 0x2C, 0xCF, 0x00, 0x00 };
     fake_i2c_set(chip, 0x28, accel, sizeof accel);
