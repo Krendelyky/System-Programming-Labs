@@ -101,7 +101,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   /* Everything after CubeMX initialisation lives in Platform/ and App/. */
   board_init();
-  app_run(); /* never returns */
+  board_start_os(app_run); /* LR4: app_run() as a FreeRTOS task; never returns */
   /* USER CODE END 2 */
 
   /* Infinite loop */
