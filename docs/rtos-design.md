@@ -73,6 +73,30 @@
 Поки цикл ніколи не блокується, задача `IDLE` не отримує процесора. Тому `LOAD` ще рахується як у ЛР3,
 а не через час простою.
 
+## Обгортка ОС для `App/`
+
+`App/` не включає жодного заголовка FreeRTOS (`make check-deps`). Усе, що задачам потрібно від ядра,
+дає `Platform/os.h`:
+
+| Група | Функції | FreeRTOS (`Platform/os_freertos.c`) |
+|---|---|---|
+| задачі | `os_task_create`, `os_delay_ms`, `os_period_start/wait`, `os_now_ms`, `os_clock` | `xTaskCreate`, `vTaskDelay`, `xTaskDelayUntil`, `xTaskGetTickCount` |
+| критична секція | `os_critical_enter/exit` | `taskENTER_CRITICAL` / `taskEXIT_CRITICAL` |
+| м'ютекс | `os_mutex_create/take/give` | `xSemaphoreCreateMutex` (з успадкуванням пріоритету) |
+| черга | `os_queue_create/send/receive/peek/waiting` | `xQueueCreate`, `xQueueSend`, `xQueueReceive`, `xQueuePeek` |
+| сповіщення | `os_notify`, `os_notify_from_isr`, `os_notify_wait` | `xTaskNotifyGive`, `vTaskNotifyGiveFromISR`, `ulTaskNotifyTake` |
+
+- Час у мілісекундах, перерахунок у тіки — з округленням угору: при тіку 100 Гц (експеримент 5.7)
+  очікування 1 мс стає одним тіком, а не нулем.
+- `os_clock()` — `sys_clock_t` на часі ядра: `delay_ms()` блокує задачу замість активного очікування
+  HAL. Періоди задач рахуються саме на ньому, бо `HAL_GetTick()` іде від TIM11 зі своєю фазою, і
+  задача, розбуджена на тіку ядра, могла б виглядати «на 1 мс зарано».
+- До запуску планувальника м'ютекс не блокує, а черга не чекає: `board_init()` і `main()` користуються
+  шинами раніше, ніж з'являються задачі.
+- На хості `os.h` реалізує `tests/fakes/fake_os.c`: один потік, тож очікування повертається одразу,
+  затримка лише просуває фейковий час, а черги, м'ютекси і сповіщення мають справжній стан
+  (`tests/test_os_fake.c` перевіряє, що він збігається з поведінкою ядра там, де на неї спирається `App/`).
+
 ## Задачі
 
 Задачі продукту ЛР3 (`docs/tasks.md`, таблиця `tasks[]` в `App/app.c`) розкладено на задачі FreeRTOS

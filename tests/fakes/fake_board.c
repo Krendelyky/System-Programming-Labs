@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "fake_os.h"
 #include "unity.h"
 
 fake_i2c_t fake_board_i2c;
@@ -73,6 +74,7 @@ void fake_board_reset(void)
     memset(&fake_board_mem, 0, sizeof fake_board_mem);
     button_fn = NULL;
     button_ctx = NULL;
+    fake_os_reset();
     typed_len = 0;
     typed_pos = 0;
 }
