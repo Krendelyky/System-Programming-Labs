@@ -50,6 +50,7 @@ static button_t button;
  * the holders never block on anything but the console and the SPI bus.
  */
 static os_mutex_t journal_lock;
+static os_task_t logger; /* woken when a record is queued */
 
 static void journal_lock_take(void)
 {
@@ -179,8 +180,11 @@ static bool task_events(void *ctx)
     char line[96];
     event_format(line, sizeof line, &e);
     console_line(NULL, line);
-    (void)journal_add(&journal, &e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U);
+    const bool queued = journal_add(&journal, &e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U);
     journal_lock_give();
+    if (queued && logger != NULL) {
+        os_notify(logger);
+    }
     return true;
 }
 
@@ -236,11 +240,14 @@ static void assign(const char *name, uint8_t group)
 static os_task_t spawned[APP_MAX_TASKS];
 static size_t spawned_count;
 
-static void spawn(void (*fn)(void *), const char *name, uint32_t stack_words, unsigned priority)
+static os_task_t spawn(void (*fn)(void *), const char *name, uint32_t stack_words,
+                       unsigned priority)
 {
+    os_task_t t = os_task_create(fn, name, stack_words, priority, NULL);
     if (spawned_count < APP_MAX_TASKS) {
-        spawned[spawned_count++] = os_task_create(fn, name, stack_words, priority, NULL);
+        spawned[spawned_count++] = t;
     }
+    return t;
 }
 
 static void start_tasks(void)
@@ -310,6 +317,35 @@ static void events_task(void *arg)
         (void)sched_run_group(&sched, GROUP_EVENTS);
     }
 }
+
+/* Journal writer (FR-10): one flash step per run. Polls a running erase or
+ * program every millisecond, waits 10 ms after a flash error (the journal backs
+ * off on its own), sleeps until notified when there is nothing to write. */
+#define GROUP_LOGGER            4U
+#define LOGGER_TASK_PRIORITY    2U
+#define LOGGER_TASK_STACK_WORDS 384U
+#define LOGGER_POLL_MS          1U
+#define LOGGER_RETRY_MS         10U
+
+static void logger_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    for (;;) {
+        if (sched_run_group(&sched, GROUP_LOGGER)) {
+            os_delay_ms(LOGGER_POLL_MS);
+            continue;
+        }
+        journal_lock_take();
+        const bool idle = journal_idle(&journal);
+        journal_lock_give();
+        if (idle) {
+            (void)os_notify_wait(OS_WAIT_FOREVER);
+        } else {
+            os_delay_ms(LOGGER_RETRY_MS);
+        }
+    }
+}
 /* LCOV_EXCL_STOP */
 
 void app_start(void)
@@ -339,6 +375,8 @@ void app_start(void)
     assign("baro_poll", GROUP_BARO);
     spawn(baro_task, "baro", BARO_TASK_STACK_WORDS, BARO_TASK_PRIORITY);
     const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
+    assign("journal", GROUP_LOGGER);
+    logger = spawn(logger_task, "logger", LOGGER_TASK_STACK_WORDS, LOGGER_TASK_PRIORITY);
     char line[96];
     (void)snprintf(line, sizeof line, "JOURNAL,%s,boot=%lu,records=%lu", bus_status_str(st),
                    (unsigned long)journal.boot, (unsigned long)journal_count(&journal));
@@ -376,6 +414,7 @@ void app_start(void)
         .sensors = &sensors,
         .events = &events,
         .button = &button,
+        .flash_lock = journal_lock,
     };
     cli_bind(&product);
     cli_start();

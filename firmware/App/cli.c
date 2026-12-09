@@ -100,9 +100,30 @@ static void reset_detectors(void)
     os_critical_exit();
 }
 
+/* LR4: the journal writer runs in a task of its own. A command that uses the
+ * flash holds the journal lock until it ends (cli_exec), so no erase or program
+ * starts between its transactions. */
+static bool flash_held;
+
+static void flash_begin(void)
+{
+    if (product.flash_lock != NULL && !flash_held) {
+        flash_held = os_mutex_take(product.flash_lock, OS_WAIT_FOREVER);
+    }
+}
+
+static void flash_end(void)
+{
+    if (flash_held) {
+        flash_held = false;
+        os_mutex_give(product.flash_lock);
+    }
+}
+
 /* The console shares the flash with the journal writer. */
 static void wait_for_flash(void)
 {
+    flash_begin();
     if (product.journal != NULL) {
         (void)journal_wait(product.journal);
     }
@@ -432,6 +453,7 @@ static bool report_command(const char *s)
     if (product.journal == NULL || product.sched == NULL) {
         out("CFG,FAIL,err=UNAVAILABLE");
     } else if (strcmp(s, "log") == 0) {
+        flash_begin();
         cmd_log();
     } else if (strcmp(s, "stats") == 0) {
         cmd_stats();
@@ -439,6 +461,7 @@ static bool report_command(const char *s)
         sched_reset_stats(product.sched);
         out("STAT,reset");
     } else {
+        flash_begin();
         cmd_dump(s + 5);
     }
     return true;
@@ -471,6 +494,7 @@ static bool product_command(const char *s)
         out("CFG,FAIL,err=UNAVAILABLE");
         return true;
     }
+    flash_begin(); /* the settings live in the same chip */
     retry_locked_settings();
     if (strcmp(s, "config") == 0) {
         cmd_config();
@@ -546,6 +570,7 @@ void cli_exec(const char *s)
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
         out("unknown command: %s (try help)", s);
     }
+    flash_end();
 
     marker->write(marker->ctx, 0);
 }
