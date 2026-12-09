@@ -346,6 +346,24 @@ static void logger_task(void *arg)
         }
     }
 }
+
+/* Lost sensors, once a second (FR-12): bus reset and a new init. Apart from the
+ * IMU task, so a dead bus costs the sensor tasks only the I2C mutex wait (O-4). */
+#define GROUP_RECOVERY            5U
+#define RECOVERY_TASK_PRIORITY    2U
+#define RECOVERY_TASK_STACK_WORDS 384U
+
+static void recovery_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    os_period_t period;
+    os_period_start(&period);
+    for (;;) {
+        os_period_wait(&period, SENSORS_RECOVERY_PERIOD_MS);
+        (void)sched_run_group(&sched, GROUP_RECOVERY);
+    }
+}
 /* LCOV_EXCL_STOP */
 
 void app_start(void)
@@ -374,6 +392,8 @@ void app_start(void)
     assign("baro", GROUP_BARO);
     assign("baro_poll", GROUP_BARO);
     spawn(baro_task, "baro", BARO_TASK_STACK_WORDS, BARO_TASK_PRIORITY);
+    assign("recover", GROUP_RECOVERY);
+    spawn(recovery_task, "recovery", RECOVERY_TASK_STACK_WORDS, RECOVERY_TASK_PRIORITY);
     const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
     assign("journal", GROUP_LOGGER);
     logger = spawn(logger_task, "logger", LOGGER_TASK_STACK_WORDS, LOGGER_TASK_PRIORITY);

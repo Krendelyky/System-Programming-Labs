@@ -5,6 +5,7 @@
 #include "cli.h"
 #include "fake_board.h"
 #include "fake_flash.h"
+#include "fake_os.h"
 #include "sensor_fixtures.h"
 #include "unity.h"
 
@@ -201,6 +202,38 @@ static void test_button_press_is_logged_with_latency(void)
     TEST_ASSERT_NULL(strstr(fake_board_console, "name=button"));
 }
 
+/* LR4: the product runs in the tasks of docs/rtos-design.md, all released at the
+ * end of the start (one notification each). */
+static void test_start_creates_the_tasks(void)
+{
+    app_start();
+    static const struct {
+        const char *name;
+        unsigned priority;
+    } want[] = {
+        { "imu", 6 }, { "baro", 4 }, { "events", 3 }, { "logger", 2 }, { "recovery", 2 },
+    };
+    for (size_t i = 0; i < sizeof want / sizeof want[0]; i++) {
+        const os_task_t t = fake_os_task(want[i].name);
+        TEST_ASSERT_NOT_NULL_MESSAGE(t, want[i].name);
+        TEST_ASSERT_EQUAL_MESSAGE(want[i].priority, t->priority, want[i].name);
+        TEST_ASSERT_EQUAL_MESSAGE(1, t->notified, want[i].name);
+    }
+}
+
+/* LR4: a queued record wakes the journal writer. */
+static void test_event_wakes_the_logger(void)
+{
+    static fake_flash_t chip;
+    fake_flash_init(&chip);
+    fake_board_flash = &chip.dev;
+    app_start();
+    const os_task_t logger = fake_os_task("logger");
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SENSOR_LOST, 1, 0x1D));
+    app_tick();
+    TEST_ASSERT_EQUAL(2, logger->notified); /* the start, then the record */
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -216,5 +249,7 @@ int main(void)
     RUN_TEST(test_selftest_restarts_the_barometer);
     RUN_TEST(test_unreadable_settings_lock_the_device);
     RUN_TEST(test_button_press_is_logged_with_latency);
+    RUN_TEST(test_start_creates_the_tasks);
+    RUN_TEST(test_event_wakes_the_logger);
     return UNITY_END();
 }
