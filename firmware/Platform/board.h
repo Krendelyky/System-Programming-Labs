@@ -97,8 +97,13 @@ const gpio_line_t *board_debug_marker(void);
 void board_console_write(const char *buf, size_t len);
 
 /** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1.
- * Bytes are received by interrupt into a 255 byte buffer. */
+ * Bytes are received by interrupt into a 256 byte kernel stream buffer; the
+ * calling task sleeps while it waits (UINT32_MAX: no limit). One reading task only. */
 int board_console_getc(uint32_t timeout_ms);
+
+/** LR4: sleeps until a console byte has arrived, without taking it (the next
+ * board_console_getc() returns it). False on timeout. Same reader as getc. */
+bool board_console_wait(uint32_t timeout_ms);
 
 /** Console bytes lost since boot: receive buffer full or UART overrun. */
 uint32_t board_console_overflows(void);

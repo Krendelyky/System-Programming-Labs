@@ -4,7 +4,9 @@
  */
 #include "board.h"
 
-#include "FreeRTOSConfig.h"
+#include "FreeRTOS.h"
+#include "stream_buffer.h"
+#include "task.h"
 #include "board_config.h"
 #include "bus_hal.h"
 #include "bus_lock.h"
@@ -36,11 +38,16 @@ static bus_hal_gpio_t cam_reset_ctx = { BOARD_CAM_RESET_PORT, BOARD_CAM_RESET_PI
 static bus_hal_gpio_t cam_pwdn_ctx = { BOARD_CAM_PWDN_PORT, BOARD_CAM_PWDN_PIN };
 static bus_hal_gpio_t dbg_marker_ctx = { BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN };
 
-/* Console receive ring: written by the interrupt only (head), read by the main
- * loop only (tail). One writer per index, so volatile is enough. */
-static volatile uint8_t rx_ring[BOARD_CONSOLE_RX_SIZE];
-static volatile uint32_t rx_head, rx_tail;
-static volatile uint32_t rx_lost; /* ring full or hardware overrun */
+/*
+ * LR4: console bytes go from the interrupt into a kernel stream buffer (one
+ * writer, the interrupt; one reader, the console task), so the reader can sleep
+ * until a byte comes instead of polling. Same size as the LR3 ring, so rx_lost
+ * stays comparable (hypothesis of O-3). Bytes before the scheduler starts are
+ * counted as lost: a ...FromISR() call is not allowed then.
+ */
+static StreamBufferHandle_t rx_stream;
+static volatile uint32_t rx_lost; /* buffer full, hardware overrun or no kernel yet */
+static int rx_peeked = -1;        /* byte taken by board_console_wait(), reader only */
 
 void BOARD_CONSOLE_IRQHandler(void)
 {
@@ -53,15 +60,15 @@ void BOARD_CONSOLE_IRQHandler(void)
     if ((sr & USART_SR_ORE) != 0U) {
         rx_lost++;
     }
-    if ((sr & USART_SR_RXNE) != 0U) {
-        const uint32_t next = (rx_head + 1U) % BOARD_CONSOLE_RX_SIZE;
-        if (next == rx_tail) {
-            rx_lost++;
-        } else {
-            rx_ring[rx_head] = byte;
-            rx_head = next;
-        }
+    if ((sr & USART_SR_RXNE) == 0U) {
+        return;
     }
+    BaseType_t woken = pdFALSE;
+    if (rx_stream == NULL || xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED ||
+        xStreamBufferSendFromISR(rx_stream, &byte, 1, &woken) != 1U) {
+        rx_lost++;
+    }
+    portYIELD_FROM_ISR(woken);
 }
 
 /* B1: the handler App/ registered; read by the interrupt only. */
@@ -196,6 +203,8 @@ void board_init(void)
     HAL_GPIO_WritePin(BOARD_FLASH_CS_PORT, BOARD_FLASH_CS_PIN, GPIO_PIN_SET);
     HAL_GPIO_WritePin(BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN, GPIO_PIN_RESET);
 
+    rx_stream = xStreamBufferCreate(BOARD_CONSOLE_RX_SIZE, 1);
+    configASSERT(rx_stream != NULL);
     __HAL_UART_ENABLE_IT(BOARD_CONSOLE_UART, UART_IT_RXNE);
     HAL_NVIC_SetPriority(BOARD_CONSOLE_IRQn, BOARD_CONSOLE_IRQ_PRIORITY, 0);
     HAL_NVIC_EnableIRQ(BOARD_CONSOLE_IRQn);
@@ -349,17 +358,37 @@ void board_console_write(const char *buf, size_t len)
     }
 }
 
+static TickType_t rx_ticks(uint32_t timeout_ms)
+{
+    if (xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED || timeout_ms == 0U) {
+        return 0U; /* nothing can arrive before the kernel runs */
+    }
+    if (timeout_ms == UINT32_MAX) {
+        return portMAX_DELAY;
+    }
+    return (TickType_t)(((uint64_t)timeout_ms * configTICK_RATE_HZ + 999U) / 1000U);
+}
+
 int board_console_getc(uint32_t timeout_ms)
 {
-    const uint32_t start = HAL_GetTick();
-    while (rx_tail == rx_head) {
-        if (HAL_GetTick() - start >= timeout_ms) {
-            return -1;
-        }
+    if (rx_peeked >= 0) {
+        const int byte = rx_peeked;
+        rx_peeked = -1;
+        return byte;
     }
-    const uint8_t byte = rx_ring[rx_tail];
-    rx_tail = (rx_tail + 1U) % BOARD_CONSOLE_RX_SIZE;
+    uint8_t byte = 0;
+    if (xStreamBufferReceive(rx_stream, &byte, 1, rx_ticks(timeout_ms)) != 1U) {
+        return -1;
+    }
     return byte;
+}
+
+bool board_console_wait(uint32_t timeout_ms)
+{
+    if (rx_peeked < 0) {
+        rx_peeked = board_console_getc(timeout_ms);
+    }
+    return rx_peeked >= 0;
 }
 
 uint32_t board_console_overflows(void)

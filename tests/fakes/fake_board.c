@@ -96,6 +96,15 @@ int board_console_getc(uint32_t timeout_ms)
     return -1;
 }
 
+bool board_console_wait(uint32_t timeout_ms)
+{
+    if (typed_pos < typed_len) {
+        return true;
+    }
+    fake_board_clock.now_ms += timeout_ms == UINT32_MAX ? 0U : timeout_ms;
+    return false;
+}
+
 void board_button_on_edge(board_button_fn_t fn, void *ctx)
 {
     button_fn = fn;
