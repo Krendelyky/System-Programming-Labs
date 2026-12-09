@@ -61,6 +61,10 @@ bus_status_t bmp180_measure(bmp180_t *dev, bmp180_data_t *out);
 bus_status_t bmp180_start(bmp180_t *dev);
 bus_status_t bmp180_poll(bmp180_t *dev, bmp180_data_t *out, bool *done);
 
+/* Milliseconds until a poll finds the running conversion finished; 0 when idle
+ * or already due. Lets a task sleep instead of polling (LR4). */
+uint32_t bmp180_remaining_ms(const bmp180_t *dev);
+
 /* Pure datasheet compensation of raw values ut and up (section 3.5). */
 bus_status_t bmp180_compensate(const bmp180_calib_t *calib, bmp180_oss_t oss, int32_t ut,
                                int32_t up, bmp180_data_t *out);

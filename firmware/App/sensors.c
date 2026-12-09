@@ -140,6 +140,16 @@ bool sensors_read_gyro(sensors_t *s)
     return true;
 }
 
+bool sensors_baro_busy(const sensors_t *s)
+{
+    return s->baro_ok && s->baro.phase != BMP180_IDLE;
+}
+
+uint32_t sensors_baro_wait_ms(const sensors_t *s)
+{
+    return sensors_baro_busy(s) ? bmp180_remaining_ms(&s->baro) : 0U;
+}
+
 void sensors_restart_baro(sensors_t *s)
 {
     s->baro.phase = BMP180_IDLE;

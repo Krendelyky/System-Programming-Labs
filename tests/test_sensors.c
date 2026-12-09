@@ -39,10 +39,15 @@ static void test_every_task_stores_a_sample(void)
     TEST_ASSERT_TRUE(sensors_read_gyro(&s));
     TEST_ASSERT_TRUE(sensors_read_mag(&s));
     TEST_ASSERT_TRUE(sensors_start_baro(&s));
-    for (int ms = 0; ms < 40; ms++) {
-        clk.now_ms++;
-        (void)sensors_poll_baro(&s);
+    TEST_ASSERT_TRUE(sensors_baro_busy(&s));
+    /* As the barometer task does it (LR4): sleep until a step is due, collect it. */
+    for (int step = 0; step < 4 && sensors_baro_busy(&s); step++) {
+        TEST_ASSERT_GREATER_THAN_UINT32(0, sensors_baro_wait_ms(&s));
+        clk.now_ms += sensors_baro_wait_ms(&s);
+        TEST_ASSERT_TRUE(sensors_poll_baro(&s));
     }
+    TEST_ASSERT_FALSE(sensors_baro_busy(&s));
+    TEST_ASSERT_EQUAL_UINT32(0, sensors_baro_wait_ms(&s));
     TEST_ASSERT_EQUAL_INT32(1000, s.accel_mg.z);
     TEST_ASSERT_EQUAL_INT32(150, s.air.temperature_dc);
     TEST_ASSERT_EQUAL_UINT32(1, s.accel_count);
@@ -79,6 +84,7 @@ static void test_missing_devices_only_disable_their_tasks(void)
     TEST_ASSERT_FALSE(sensors_read_mag(&s));
     TEST_ASSERT_FALSE(sensors_start_baro(&s));
     TEST_ASSERT_FALSE(sensors_poll_baro(&s));
+    TEST_ASSERT_FALSE(sensors_baro_busy(&s));
     TEST_ASSERT_EQUAL(after_init, i2c.count);
 }
 

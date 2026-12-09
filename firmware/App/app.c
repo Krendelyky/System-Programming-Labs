@@ -247,6 +247,27 @@ static void imu_task(void *arg)
         (void)sched_run_group(&sched, GROUP_IMU);
     }
 }
+/* Barometer, once a second (FR-04, FR-05): starts a conversion, then sleeps
+ * until each of its two steps can be collected instead of polling. */
+#define GROUP_BARO            2U
+#define BARO_TASK_PRIORITY    4U
+#define BARO_TASK_STACK_WORDS 256U
+
+static void baro_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    os_period_t period;
+    os_period_start(&period);
+    for (;;) {
+        os_period_wait(&period, SENSORS_BARO_PERIOD_MS);
+        (void)sched_run_group(&sched, GROUP_BARO);
+        while (sensors_baro_busy(&sensors)) {
+            os_delay_ms(sensors_baro_wait_ms(&sensors));
+            (void)sched_run_group(&sched, GROUP_BARO);
+        }
+    }
+}
 /* LCOV_EXCL_STOP */
 
 void app_start(void)
@@ -271,6 +292,9 @@ void app_start(void)
     const ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
     (void)ov7670_write_reg(&cam, OV7670_REG_CLKRC, BOARD_CAM_CLKRC);
     sensors_init(&sensors, board_i2c_sensors(), board_clock());
+    assign("baro", GROUP_BARO);
+    assign("baro_poll", GROUP_BARO);
+    spawn(baro_task, "baro", BARO_TASK_STACK_WORDS, BARO_TASK_PRIORITY);
     const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
     char line[96];
     (void)snprintf(line, sizeof line, "JOURNAL,%s,boot=%lu,records=%lu", bus_status_str(st),
