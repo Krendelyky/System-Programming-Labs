@@ -4,11 +4,12 @@
 #   Devices/<drv>/ may include: its own directory, Devices/common/,
 #                               Platform/bus.h, the C library.
 #   App/           may include: App/, Devices/, Platform/bus.h,
-#                               Platform/board.h, the C library.
+#                               Platform/board.h, Platform/os.h, the C library.
 #   Platform/      must not include anything from Devices/ or App/.
 #
-# HAL, CMSIS, main.h, board_config.h and bus_hal.h are forbidden in App/ and
-# Devices/; board.h is forbidden in Devices/.
+# HAL, CMSIS, main.h, board_config.h, bus_hal.h and the FreeRTOS headers are
+# forbidden in App/ and Devices/: App/ sees the kernel only through os.h (LR4).
+# board.h and os.h are forbidden in Devices/.
 #
 # Usage: check_deps.sh [firmware-dir]
 set -u
@@ -37,7 +38,9 @@ includes() {
 }
 
 # 1. Textual check. Also catches includes hidden behind #if.
-hal='(^|/)stm32|(^|[/_])hal([_./]|conf)|(^|/)(cmsis|core_cm|main\.h|board_config\.h|bus_hal\.h)|(^|/)(core|platform|drivers)/|\.\./'
+hal='(^|/)stm32|(^|[/_])hal([_./]|conf)|(^|/)(cmsis|core_cm|main\.h|board_config\.h|bus_hal\.h)|(^|/)(core|platform|drivers|middlewares)/|\.\./'
+# FreeRTOS kernel headers (LR4): only Platform/ may use the kernel directly.
+rtos='(^|/)(freertos|freertosconfig|task|queue|semphr|timers|event_groups|stream_buffer|message_buffer|portable|portmacro|croutine)\.h$'
 
 text_check() {
     file=$1
@@ -60,10 +63,10 @@ report() {
 }
 
 for file in $(sources "$root/App"); do
-    report "$(text_check "$file" "$hal")"
+    report "$(text_check "$file" "$hal|$rtos")"
 done
 for file in $(sources "$root/Devices"); do
-    report "$(text_check "$file" "$hal|(^|/)board\.h$")"
+    report "$(text_check "$file" "$hal|$rtos|(^|/)(board|os)\.h$")"
 done
 
 # Platform/ must not reach up: no header that lives in Devices/ or App/.
@@ -106,7 +109,8 @@ for file in $(sources "$root/Devices"); do
     check_file "$file" "$own" "$root/Devices/common" "$root/Platform/bus.h"
 done
 for file in $(sources "$root/App"); do
-    check_file "$file" "$root/App" "$root/Devices" "$root/Platform/bus.h" "$root/Platform/board.h"
+    check_file "$file" "$root/App" "$root/Devices" "$root/Platform/bus.h" "$root/Platform/board.h" \
+        "$root/Platform/os.h"
 done
 
 [ "$status" -eq 0 ] && echo "check-deps: OK (layer rules of docs/contracts.md hold)"

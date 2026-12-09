@@ -16,7 +16,7 @@
 firmware/
 ├── Core/        ← CubeMX: main.c, MX_*_Init, IRQ. Свій код лише в USER CODE.
 ├── Drivers/     ← CMSIS + HAL від ST. Не редагуються.
-├── Platform/    ← bus.h, board.h, board_config.h, реалізації шин над HAL
+├── Platform/    ← bus.h, board.h, os.h, board_config.h, реалізації шин над HAL, обгортка FreeRTOS
 ├── Devices/     ← драйвери: lsm303d, l3gd20, bmp180, w25q, ov7670
 └── App/         ← самоперевірка, логіка продукту
 tests/           ← хостові тести (gcc + Unity), fake/mock шин
@@ -24,11 +24,16 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 
 | Шар | Може включати | Не може включати |
 |---|---|---|
-| `App/` | `Devices/*.h`, `Platform/board.h`, `Platform/bus.h`, libc | `stm32f4xx_hal*.h`, `main.h`, `board_config.h` |
-| `Devices/` | `Platform/bus.h`, `Devices/common/*.h` (байтовий порядок, масштабування — без доступу до шини), libc | усе з HAL/CMSIS, `board.h`, `board_config.h`, `main.h`, інші драйвери |
-| `Platform/` | HAL, `main.h`, `bus.h`, `board_config.h` | `Devices/`, `App/` |
+| `App/` | `Devices/*.h`, `Platform/board.h`, `Platform/bus.h`, `Platform/os.h`, libc | `stm32f4xx_hal*.h`, `main.h`, `board_config.h`, заголовки FreeRTOS (`FreeRTOS.h`, `task.h`, `queue.h`, `semphr.h`, …) |
+| `Devices/` | `Platform/bus.h`, `Devices/common/*.h` (байтовий порядок, масштабування — без доступу до шини), libc | усе з HAL/CMSIS, `board.h`, `os.h`, заголовки FreeRTOS, `board_config.h`, `main.h`, інші драйвери |
+| `Platform/` | HAL, `main.h`, `bus.h`, `board_config.h`, FreeRTOS | `Devices/`, `App/` |
 | `Core/` | усе (тут лише ініціалізація і виклик `App`) | — |
-| `tests/` | `Devices/`, `App/`, `Platform/bus.h`, `Platform/board.h` (з fake-реалізацією `board_*()`), fake-реалізації шин | HAL, `board_config.h` |
+| `tests/` | `Devices/`, `App/`, `Platform/bus.h`, `Platform/board.h`, `Platform/os.h` (з fake-реалізаціями `board_*()` і `os_*()`), fake-реалізації шин | HAL, `board_config.h`, FreeRTOS |
+
+**ОС (ЛР4).** `App/` створює задачі, черги, м'ютекси і чекає на них лише через `Platform/os.h` —
+тонку обгортку без жодного типу FreeRTOS. Ядро бачать тільки `Platform/` (`os_freertos.c`, хуки, старт)
+і `Core/`. На хості ту саму `os.h` реалізує фейк `tests/fakes/fake_os.c`, тож логіка задач
+тестується без ядра. `Devices/` не бачить навіть `os.h`: драйвер не знає, з якої задачі його викликають.
 
 Правило перевіряється автоматично (`make check-deps`, також у CI): текстова перевірка `#include` у `App/`, `Devices/`, `Platform/` і перевірка транзитивних залежностей компілятором (`gcc -MM`), див. `docs/architecture.md`.
 Будь-який збіг із забороненим заголовком ламає збірку.
