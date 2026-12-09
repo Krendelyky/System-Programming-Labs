@@ -8,6 +8,7 @@
 #include "board.h"
 #include "bmp180.h"
 #include "crc32.h"
+#include "os.h"
 #include "ov7670.h"
 #include "selftest.h"
 #include "w25q.h"
@@ -88,6 +89,15 @@ static void hex(char *buf, const uint8_t *data, size_t n)
 static const char *cap_status(bus_status_t st)
 {
     return st == BUS_OK ? "OK" : "FAIL";
+}
+
+/* LR4: the detectors run in the IMU task, which may preempt the console in the
+ * middle of the memset: the reset is done whole, in a critical section. */
+static void reset_detectors(void)
+{
+    os_critical_enter();
+    monitor_reset(product.monitor);
+    os_critical_exit();
 }
 
 /* The console shares the flash with the journal writer. */
@@ -288,7 +298,7 @@ static void apply(set_status_t st, bool restart)
         return;
     }
     if (restart) {
-        monitor_reset(product.monitor);
+        reset_detectors();
     }
     const bus_status_t saved =
         product.flash != NULL ? settings_save(product.settings, product.flash) : BUS_ERR_IO;
@@ -443,7 +453,7 @@ static void retry_locked_settings(void)
     wait_for_flash();
     if (settings_open(product.settings, product.flash, board_spi_flash(), board_clock()) ==
         BUS_OK) {
-        monitor_reset(product.monitor);
+        reset_detectors();
     }
 }
 

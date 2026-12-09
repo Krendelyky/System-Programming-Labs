@@ -1,5 +1,6 @@
 #include "sensors.h"
 
+#include <stdatomic.h>
 #include <string.h>
 
 #include "board.h"
@@ -175,6 +176,10 @@ bool sensors_poll_baro(sensors_t *s)
     if (done) {
         (void)check_baro(s, st);
         s->air = data;
+        /* LR4: the detectors read air in a task of higher priority, which can
+         * preempt us but not the other way round: the data first, then the count
+         * that tells them it is new. */
+        atomic_signal_fence(memory_order_release);
         s->air_count++;
     }
     return s->baro.phase != before;

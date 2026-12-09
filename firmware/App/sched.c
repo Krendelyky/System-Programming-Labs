@@ -3,8 +3,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "os.h"
+
+/* LR4: the counters are written by several tasks; the reset comes from the
+ * console task. A reset is a few microseconds of memset, so it is done whole. */
 void sched_reset_stats(sched_t *s)
 {
+    os_critical_enter();
     for (size_t i = 0; i < s->count; i++) {
         sched_task_t *t = &s->tasks[i];
         t->runs = 0;
@@ -18,6 +23,7 @@ void sched_reset_stats(sched_t *s)
     s->busy_us = 0;
     s->load_pct = 0;
     s->load_max_pct = 0;
+    os_critical_exit();
 }
 
 void sched_init(sched_t *s, sched_task_t *tasks, size_t count, const sys_clock_t *clk,
@@ -59,40 +65,81 @@ static void close_load_window(sched_t *s, uint64_t now_us)
     if (window < SCHED_LOAD_WINDOW_US) {
         return;
     }
+    os_critical_enter();
     s->load_pct = (uint32_t)(s->busy_us * 100U / window);
+    s->busy_us = 0;
+    os_critical_exit();
     if (s->load_pct > s->load_max_pct) {
         s->load_max_pct = s->load_pct;
     }
-    s->busy_us = 0;
     s->window_start_us = now_us;
+}
+
+/* Runs t if it is due; true if it did work. */
+static bool run_if_due(sched_t *s, sched_task_t *t)
+{
+    if (t->period_ms != 0U) {
+        const uint32_t now = s->clk->now_ms(s->clk->ctx);
+        if (!reached(now, t->next_ms)) {
+            return false;
+        }
+        /* Keep the phase: the next run is a whole number of periods later.
+         * Periods already gone are counted, not run in a burst. */
+        const uint32_t late = (now - t->next_ms) / t->period_ms;
+        t->missed += late;
+        t->next_ms += (late + 1U) * t->period_ms;
+    }
+    const uint64_t start = s->micros();
+    note_start(t, start);
+    t->runs++;
+    /* A task that only looked around is not load. */
+    if (!t->run(t->ctx)) {
+        return false;
+    }
+    const uint32_t spent = (uint32_t)(s->micros() - start);
+    perf_add(&t->time, spent);
+    /* Several tasks add to the same sum (LR4). */
+    os_critical_enter();
+    s->busy_us += spent;
+    os_critical_exit();
+    return true;
+}
+
+bool sched_run_group(sched_t *s, uint8_t group)
+{
+    bool worked = false;
+    for (size_t i = 0; i < s->count; i++) {
+        if (s->tasks[i].group == group && run_if_due(s, &s->tasks[i])) {
+            worked = true;
+        }
+    }
+    return worked;
+}
+
+void sched_run_groups(sched_t *s)
+{
+    for (size_t i = 0; i < s->count; i++) {
+        if (s->tasks[i].group != 0U) {
+            (void)run_if_due(s, &s->tasks[i]);
+        }
+    }
+}
+
+bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_t group)
+{
+    for (size_t i = 0; i < count; i++) {
+        if (strcmp(tasks[i].name, name) == 0) {
+            tasks[i].group = group;
+            return true;
+        }
+    }
+    return false;
 }
 
 void sched_pass(sched_t *s)
 {
     const uint64_t pass_start = s->micros();
-    for (size_t i = 0; i < s->count; i++) {
-        sched_task_t *t = &s->tasks[i];
-        if (t->period_ms != 0U) {
-            const uint32_t now = s->clk->now_ms(s->clk->ctx);
-            if (!reached(now, t->next_ms)) {
-                continue;
-            }
-            /* Keep the phase: the next run is a whole number of periods later.
-             * Periods already gone are counted, not run in a burst. */
-            const uint32_t late = (now - t->next_ms) / t->period_ms;
-            t->missed += late;
-            t->next_ms += (late + 1U) * t->period_ms;
-        }
-        const uint64_t start = s->micros();
-        note_start(t, start);
-        t->runs++;
-        /* A task that only looked around is not load. */
-        if (t->run(t->ctx)) {
-            const uint32_t spent = (uint32_t)(s->micros() - start);
-            perf_add(&t->time, spent);
-            s->busy_us += spent;
-        }
-    }
+    (void)sched_run_group(s, 0U);
     const uint64_t end = s->micros();
     perf_add(&s->pass, (uint32_t)(end - pass_start));
     close_load_window(s, end);

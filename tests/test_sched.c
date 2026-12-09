@@ -146,6 +146,28 @@ static void test_report_and_reset(void)
     TEST_ASSERT_EQUAL_UINT32(0, sched.pass.count);
 }
 
+/* LR4: an entry of another group is left to its OS task, with the same statistics. */
+static void test_group_runs_apart_from_the_loop(void)
+{
+    TEST_ASSERT_TRUE(sched_set_group(tasks, 2, "a", 1));
+    TEST_ASSERT_FALSE(sched_set_group(tasks, 2, "none", 1));
+    pass_at(0);
+    TEST_ASSERT_EQUAL(0, ran_a);
+    TEST_ASSERT_EQUAL(1, ran_poll);
+    cost_us = 300;
+    TEST_ASSERT_TRUE(sched_run_group(&sched, 1));
+    TEST_ASSERT_EQUAL(1, ran_a);
+    TEST_ASSERT_EQUAL(1, ran_poll);
+    TEST_ASSERT_FALSE(sched_run_group(&sched, 1)); /* not due again before 10 ms */
+    clk.now_ms = 10;
+    sched_run_groups(&sched);
+    TEST_ASSERT_EQUAL(2, ran_a);
+    TEST_ASSERT_EQUAL(1, ran_poll);
+    TEST_ASSERT_EQUAL_UINT32(2, tasks[0].time.count);
+    TEST_ASSERT_EQUAL_UINT32(300, tasks[0].time.max_us);
+    TEST_ASSERT_EQUAL_UINT32(0, tasks[0].missed);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -156,5 +178,6 @@ int main(void)
     RUN_TEST(test_task_time_and_jitter);
     RUN_TEST(test_load_of_one_window);
     RUN_TEST(test_report_and_reset);
+    RUN_TEST(test_group_runs_apart_from_the_loop);
     return UNITY_END();
 }

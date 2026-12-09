@@ -1,6 +1,10 @@
 /*
  * Super loop scheduler (LR3): a table of tasks, each either periodic or polled on
  * every pass. Cooperative: a task runs to completion, nothing preempts it.
+ *
+ * LR4: an entry may belong to a group other than 0. Such entries are run by an
+ * OS task (sched_run_group) instead of the loop pass, with the same timing
+ * statistics, so the STAT lines keep their meaning while the loop shrinks.
  */
 #ifndef APP_SCHED_H
 #define APP_SCHED_H
@@ -22,6 +26,7 @@ typedef struct {
     uint32_t period_ms; /* 0: run on every pass */
     sched_fn_t run;
     void *ctx;
+    uint8_t group; /* 0: the super loop; else the OS task that runs it (LR4) */
     /* state, owned by the scheduler */
     uint32_t next_ms;
     uint32_t runs;
@@ -45,8 +50,19 @@ typedef struct {
 void sched_init(sched_t *s, sched_task_t *tasks, size_t count, const sys_clock_t *clk,
                 uint64_t (*micros)(void));
 
-/* One pass of the main loop: runs every due task once, in table order. */
+/* One pass of the main loop: runs every due task of group 0 once, in table order. */
 void sched_pass(sched_t *s);
+
+/* LR4: runs every due task of one group once, in table order (called by the OS
+ * task of that group). True if any of them did work. */
+bool sched_run_group(sched_t *s, uint8_t group);
+
+/* Host tests: sched_run_group() for every group but 0, in table order. */
+void sched_run_groups(sched_t *s);
+
+/* Puts the entry called name into group; false if there is none. Call before the
+ * tasks start. */
+bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_t group);
 
 /* Starts the measurements anew (the schedule is not touched). */
 void sched_reset_stats(sched_t *s);

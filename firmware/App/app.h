@@ -11,10 +11,13 @@
 #include "sensors.h"
 #include "snapshot.h"
 
-/* Boot sequence: banner, camera reset, I2C scan, self-test, sensors, console prompt. */
+/* Boot sequence: banner, camera reset, I2C scan, self-test, sensors, console prompt.
+ * LR4: creates the OS tasks and lets them run once everything is set up. */
 void app_start(void);
 
-/* One pass of the main loop: every due task of the table in app.c runs once. */
+/* Host tests: every due task of the table in app.c runs once, the ones of the OS
+ * tasks first, then a pass of the super loop. On the board the OS tasks run
+ * their groups themselves. */
 void app_tick(void);
 
 /* The event queue of the running application (valid after app_start()). */
@@ -24,7 +27,7 @@ journal_t *app_journal(void);
 const snapshot_t *app_snapshot(void);
 const button_t *app_button(void);
 
-/* app_start(), then app_tick() forever. Never returns. */
+/* app_start(), then the super loop (group 0) forever. Never returns. */
 void app_run(void);
 
 #endif /* APP_APP_H */

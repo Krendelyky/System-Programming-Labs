@@ -10,6 +10,7 @@
 #include "journal.h"
 #include "light.h"
 #include "monitor.h"
+#include "os.h"
 #include "ov7670.h"
 #include "sched.h"
 #include "selftest.h"
@@ -172,7 +173,8 @@ static bool task_button(void *ctx)
     return true;
 }
 
-/* The main loop, in the order the tasks run within one pass. */
+/* The main loop, in the order the tasks run within one pass. LR4: entries of a
+ * group other than 0 are run by an OS task instead (docs/rtos-design.md). */
 static sched_task_t tasks[] = {
     { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
     { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
@@ -190,8 +192,66 @@ static sched_task_t tasks[] = {
     { .name = "console", .run = task_console },
 };
 
+#define TASK_COUNT (sizeof tasks / sizeof tasks[0])
+
+static void assign(const char *name, uint8_t group)
+{
+    (void)sched_set_group(tasks, TASK_COUNT, name, group);
+}
+
+/*
+ * LR4: OS tasks are created where their part of the product is set up, but each
+ * first waits for one notification, sent once app_start() has set up everything
+ * (start_tasks). Until then they cannot see half-initialised data.
+ */
+#define APP_MAX_TASKS 12U
+
+static os_task_t spawned[APP_MAX_TASKS];
+static size_t spawned_count;
+
+static void spawn(void (*fn)(void *), const char *name, uint32_t stack_words, unsigned priority)
+{
+    if (spawned_count < APP_MAX_TASKS) {
+        spawned[spawned_count++] = os_task_create(fn, name, stack_words, priority, NULL);
+    }
+}
+
+static void start_tasks(void)
+{
+    for (size_t i = 0; i < spawned_count; i++) {
+        os_notify(spawned[i]);
+    }
+}
+
+/* The task bodies never return, so the host tests cannot call them. */
+/* LCOV_EXCL_START */
+static void wait_for_start(void)
+{
+    while (!os_notify_wait(OS_WAIT_FOREVER)) {
+    }
+}
+
+/* Accelerometer, gyro, magnetometer and the detectors, every 10 ms (FR-01..07). */
+#define GROUP_IMU            1U
+#define IMU_TASK_PRIORITY    6U
+#define IMU_TASK_STACK_WORDS 384U
+
+static void imu_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    os_period_t period;
+    os_period_start(&period);
+    for (;;) {
+        os_period_wait(&period, SENSORS_ACCEL_PERIOD_MS);
+        (void)sched_run_group(&sched, GROUP_IMU);
+    }
+}
+/* LCOV_EXCL_STOP */
+
 void app_start(void)
 {
+    spawned_count = 0;
     const selftest_env_t env = {
         .i2c = board_i2c_sensors(),
         .flash = board_spi_flash(),
@@ -232,6 +292,11 @@ void app_start(void)
     monitor_init(&monitor, &settings.cfg, &events);
     light_sensor_init(&light, board_i2c_sensors(), BOARD_ADDR_OV7670);
     monitor.light = &light;
+    assign("accel", GROUP_IMU);
+    assign("gyro", GROUP_IMU);
+    assign("mag", GROUP_IMU);
+    assign("monitor", GROUP_IMU);
+    spawn(imu_task, "imu", IMU_TASK_STACK_WORDS, IMU_TASK_PRIORITY);
     const cli_product_t product = {
         .settings = &settings,
         .monitor = &monitor,
@@ -247,11 +312,14 @@ void app_start(void)
     cli_start();
     button_init(&button);
     board_button_on_edge(button_edge, &button);
-    sched_init(&sched, tasks, sizeof tasks / sizeof tasks[0], board_clock(), board_micros);
+    /* Periods on the kernel clock: a task woken on a tick is never "early". */
+    sched_init(&sched, tasks, TASK_COUNT, os_clock(), board_micros);
+    start_tasks();
 }
 
 void app_tick(void)
 {
+    sched_run_groups(&sched);
     sched_pass(&sched);
 }
 
@@ -286,7 +354,7 @@ void app_run(void)
 {
     app_start();
     for (;;) {
-        app_tick();
+        sched_pass(&sched); /* what is left of the super loop */
     }
 }
 /* LCOV_EXCL_STOP */
