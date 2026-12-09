@@ -138,7 +138,7 @@ static void test_lost_device_is_probed_and_taken_back(void)
 
     TEST_ASSERT_TRUE(sensors_recover(&s));
     TEST_ASSERT_FALSE(s.gyro_ok);
-    TEST_ASSERT_EQUAL(0, q.count);
+    TEST_ASSERT_EQUAL(0, events_pending(&q));
 
     gyro->addr = BOARD_ADDR_L3GD20;
     TEST_ASSERT_TRUE(sensors_recover(&s));

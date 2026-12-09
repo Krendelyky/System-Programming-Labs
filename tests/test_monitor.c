@@ -54,7 +54,7 @@ static void expect(event_type_t type, int32_t value)
 
 static void expect_none(void)
 {
-    TEST_ASSERT_EQUAL(0, events.count);
+    TEST_ASSERT_EQUAL(0, events_pending(&events));
 }
 
 static void test_shock_and_rotation_become_events(void)

@@ -44,6 +44,23 @@ static w25q_t settings_flash;
 static light_sensor_t light;
 static button_t button;
 
+/*
+ * LR4: the journal (its queue of records and the flash operations it starts) is
+ * shared by the events task and the journal writer. Waited for without a limit:
+ * the holders never block on anything but the console and the SPI bus.
+ */
+static os_mutex_t journal_lock;
+
+static void journal_lock_take(void)
+{
+    (void)os_mutex_take(journal_lock, OS_WAIT_FOREVER);
+}
+
+static void journal_lock_give(void)
+{
+    os_mutex_give(journal_lock);
+}
+
 static bool task_console(void *ctx)
 {
     (void)ctx;
@@ -92,7 +109,10 @@ static bool task_recover(void *ctx)
 
 static bool task_journal(void *ctx)
 {
-    return journal_task(ctx);
+    journal_lock_take();
+    const bool worked = journal_task(ctx);
+    journal_lock_give();
+    return worked;
 }
 
 static void log_mark(const char *name)
@@ -134,6 +154,11 @@ static void on_event_pushed(void *ctx, const event_t *e)
 /*
  * One event per pass. The picture comes first (FR-09 counts from the incident),
  * then the log lines, which cost milliseconds of UART time.
+ *
+ * LR4: the journal lock is held throughout, the capture included: the frame
+ * buffer may still be in a record the writer has not finished, and only the
+ * lock makes "is it still in use" and "take a new frame" one step. The writer
+ * waits for the frame (0.4-0.8 s) as it did in the super loop.
  */
 static bool task_events(void *ctx)
 {
@@ -141,6 +166,7 @@ static bool task_events(void *ctx)
     if (!events_pop(ctx, &e)) {
         return false;
     }
+    journal_lock_take();
     const uint8_t *frame = NULL;
     if (is_incident(e.type)) {
         const uint32_t taken = snapshot.taken;
@@ -154,6 +180,7 @@ static bool task_events(void *ctx)
     event_format(line, sizeof line, &e);
     console_line(NULL, line);
     (void)journal_add(&journal, &e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U);
+    journal_lock_give();
     return true;
 }
 
@@ -268,11 +295,27 @@ static void baro_task(void *arg)
         }
     }
 }
+/* Events from the queue: EVT line, snapshot of an incident, record for the
+ * journal (FR-09, FR-10, FR-13). Sleeps while the queue is empty. */
+#define GROUP_EVENTS            3U
+#define EVENTS_TASK_PRIORITY    3U
+#define EVENTS_TASK_STACK_WORDS 512U
+
+static void events_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    for (;;) {
+        (void)events_wait(&events, OS_WAIT_FOREVER);
+        (void)sched_run_group(&sched, GROUP_EVENTS);
+    }
+}
 /* LCOV_EXCL_STOP */
 
 void app_start(void)
 {
     spawned_count = 0;
+    journal_lock = os_mutex_create();
     const selftest_env_t env = {
         .i2c = board_i2c_sensors(),
         .flash = board_spi_flash(),
@@ -302,6 +345,8 @@ void app_start(void)
     console_line(NULL, line);
     events_init(&events, journal.boot);
     events_on_push(&events, on_event_pushed, NULL);
+    assign("events", GROUP_EVENTS);
+    spawn(events_task, "events", EVENTS_TASK_STACK_WORDS, EVENTS_TASK_PRIORITY);
     sensors.events = &events;
     snapshot_init(&snapshot);
     /* Independent of the journal: a seal must not depend on the boot counter. */
