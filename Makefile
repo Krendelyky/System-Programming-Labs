@@ -1,7 +1,9 @@
 IMAGE ?= stm32-build
-# LR4: EXP=<name> builds an experiment into firmware/build-<name>/ (5.2).
+# LR4: EXP=<name> builds an experiment into firmware/build-<name>/ (5.2);
+# TICK_HZ=<n> changes the kernel tick, firmware/build[-<name>]-tick<n>/ (5.7).
 EXP ?=
-FW_BUILD = firmware/build$(if $(EXP),-$(EXP))
+TICK_HZ ?=
+FW_BUILD = firmware/build$(if $(EXP),-$(EXP))$(if $(TICK_HZ),-tick$(TICK_HZ))
 BIN_PATH ?= $(FW_BUILD)/firmware.bin
 SERIAL_PORT ?= /dev/ttyACM0
 BAUD ?= 115200
@@ -23,7 +25,7 @@ image:
 	docker build -t $(IMAGE) Docker/
 
 build:
-	$(DOCKER_RUN) make -C firmware all WERROR=$(WERROR) EXP=$(EXP)
+	$(DOCKER_RUN) make -C firmware all WERROR=$(WERROR) EXP=$(EXP) TICK_HZ=$(TICK_HZ)
 
 memory: build
 	$(DOCKER_RUN) sh tools/mem_report.sh $(FW_BUILD)

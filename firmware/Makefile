@@ -18,6 +18,14 @@ EXP_DEFS  = -DEXPERIMENT=\"$(EXP)\" -DEXP_$(shell echo '$(EXP)' | tr 'a-z-' 'A-Z
 BUILD_DIR := $(BUILD_DIR)-$(EXP)
 endif
 
+# LR4 (5.7): TICK_HZ=<n> sets configTICK_RATE_HZ (default 1000 in
+# FreeRTOSConfig.h) and builds into build[-<exp>]-tick<n>/.
+TICK_HZ ?=
+ifneq ($(TICK_HZ),)
+EXP_DEFS  += -DconfigTICK_RATE_HZ=$(TICK_HZ)
+BUILD_DIR := $(BUILD_DIR)-tick$(TICK_HZ)
+endif
+
 DEBUG  = 1
 OPT    = -Og
 # WERROR=1 turns warnings in our own code into errors (used by CI).
