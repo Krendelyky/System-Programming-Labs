@@ -380,7 +380,36 @@ static void console_task(void *arg)
         (void)sched_run_group(&sched, GROUP_CONSOLE);
     }
 }
+
+/* B1 (the reaction metric of LR3): woken by the EXTI interrupt, prints the EVT
+ * line with the time the press waited for it. */
+#define GROUP_BUTTON            7U
+#define BUTTON_TASK_PRIORITY    5U
+#define BUTTON_TASK_STACK_WORDS 256U
+
+static void button_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    for (;;) {
+        (void)os_notify_wait(OS_WAIT_FOREVER);
+        (void)sched_run_group(&sched, GROUP_BUTTON);
+    }
+}
 /* LCOV_EXCL_STOP */
+
+static os_task_t button_waker;
+
+/* Interrupt context (board_button_fn_t): the debounce as in LR3, then a wake-up
+ * for the button task if a press waits. */
+static void on_button_edge(void *ctx, uint64_t t_us, bool pressed)
+{
+    button_t *b = ctx;
+    button_edge(b, t_us, pressed);
+    if (b->pending && button_waker != NULL) {
+        os_notify_from_isr(button_waker);
+    }
+}
 
 void app_start(void)
 {
@@ -457,10 +486,13 @@ void app_start(void)
     assign("console", GROUP_CONSOLE);
     spawn(console_task, "console", CONSOLE_TASK_STACK_WORDS, CONSOLE_TASK_PRIORITY);
     button_init(&button);
-    board_button_on_edge(button_edge, &button);
+    assign("button", GROUP_BUTTON);
+    button_waker = spawn(button_task, "button", BUTTON_TASK_STACK_WORDS, BUTTON_TASK_PRIORITY);
     /* Periods on the kernel clock: a task woken on a tick is never "early". */
     sched_init(&sched, tasks, TASK_COUNT, os_clock(), board_micros);
     start_tasks();
+    /* Only now: a press before the start would be taken for the start signal. */
+    board_button_on_edge(on_button_edge, &button);
 }
 
 void app_tick(void)

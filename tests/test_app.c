@@ -196,6 +196,8 @@ static void test_button_press_is_logged_with_latency(void)
     TEST_ASSERT_NOT_NULL(evt);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT32(12346, strtoul(evt + strlen(prefix), NULL, 10));
     TEST_ASSERT_EQUAL_UINT32(1, app_button()->handled);
+    /* LR4: the interrupt woke the button task (after the start notification). */
+    TEST_ASSERT_EQUAL(2, fake_os_task("button")->notified);
     /* Nothing pressed since: no more lines from the button. */
     clear_console();
     app_tick();
@@ -212,7 +214,7 @@ static void test_start_creates_the_tasks(void)
         unsigned priority;
     } want[] = {
         { "imu", 6 }, { "baro", 4 }, { "events", 3 }, { "logger", 2 }, { "recovery", 2 },
-        { "console", 2 },
+        { "console", 2 }, { "button", 5 },
     };
     for (size_t i = 0; i < sizeof want / sizeof want[0]; i++) {
         const os_task_t t = fake_os_task(want[i].name);
