@@ -149,6 +149,61 @@ static void start(void)
     (void)os_task_create(high_task, "exp_high", INV_STACK_WORDS, INV_HIGH_PRIORITY, NULL);
 }
 
+/* ------------------------------------------------------------ starvation */
+#elif defined(EXP_STARVATION)
+/*
+ * Starvation (5.4). Every 10 s a busy task of priority 5 works 3 s without
+ * blocking. A probe of priority 2 (as console, logger, recovery) wants to run
+ * every 10 ms and reports its worst lateness per round: about 3000 ms, while
+ * imu (6) keeps its 10 ms (STAT accel) and the console does not answer.
+ */
+#define HOG_PRIORITY      5U
+#define HOG_EVERY_MS      10000U
+#define HOG_WORK_MS       3000U
+#define PROBE_PRIORITY    2U
+#define PROBE_PERIOD_MS   10U
+#define STARVE_STACK_WORDS 256U
+
+static volatile uint32_t probe_late_max_ms; /* reset by the hog each round */
+
+static void hog_task(void *arg)
+{
+    (void)arg;
+    os_delay_ms(EXP_START_DELAY_MS);
+    os_period_t p;
+    os_period_start(&p);
+    for (;;) {
+        const uint32_t late = probe_late_max_ms;
+        probe_late_max_ms = 0U;
+        exp_line("hog=start,probe_late_max_ms=%lu", (unsigned long)late);
+        busy_us(HOG_WORK_MS * 1000U);
+        exp_line("hog=stop");
+        os_period_wait(&p, HOG_EVERY_MS);
+    }
+}
+
+static void probe_task(void *arg)
+{
+    (void)arg;
+    os_delay_ms(EXP_START_DELAY_MS);
+    uint32_t due = os_now_ms() + PROBE_PERIOD_MS;
+    for (;;) {
+        os_delay_ms(PROBE_PERIOD_MS);
+        const uint32_t now = os_now_ms();
+        const uint32_t late = now - due;
+        if ((int32_t)late > 0 && late > probe_late_max_ms) {
+            probe_late_max_ms = late;
+        }
+        due = now + PROBE_PERIOD_MS;
+    }
+}
+
+static void start(void)
+{
+    (void)os_task_create(hog_task, "exp_hog", STARVE_STACK_WORDS, HOG_PRIORITY, NULL);
+    (void)os_task_create(probe_task, "exp_probe", STARVE_STACK_WORDS, PROBE_PRIORITY, NULL);
+}
+
 #else
 #error "unknown EXP: see the list in App/experiments.c and docs/rtos-design.md"
 #endif
