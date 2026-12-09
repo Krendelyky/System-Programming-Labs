@@ -45,6 +45,10 @@ extern UART_HandleTypeDef huart2;  /* PA2 TX / PA3 RX, AF7, ST-LINK VCP      */
 /* --------------------------------------------------------------- timeouts */
 #define BOARD_I2C_TIMEOUT_MS   20u
 #define BOARD_SPI_TIMEOUT_MS   20u
+/* LR4: how long a task waits for an I2C or SPI bus another task holds. Longer
+ * than the worst transfer plus a bus recovery (73 ms in LR3, selftest_unplugged),
+ * so a healthy bus is never reported busy. */
+#define BOARD_BUS_LOCK_TIMEOUT_MS 100u
 
 /* ---------------------------------------------------------- W25Q32 (SPI) */
 #define BOARD_FLASH_CS_PORT    FLASH_CS_GPIO_Port   /* PB12, idle High */

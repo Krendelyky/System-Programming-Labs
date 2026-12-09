@@ -39,16 +39,24 @@ static void out_raw(const char *s)
     board_console_write(s, strlen(s));
 }
 
+/* The line and its CR LF in one write: under the OS other tasks print too, and
+ * the console mutex keeps one write together (LR4). */
 __attribute__((format(printf, 1, 2)))
 static void out(const char *fmt, ...)
 {
-    char buf[160];
+    char buf[162];
     va_list args;
     va_start(args, fmt);
-    (void)vsnprintf(buf, sizeof buf, fmt, args);
+    const int n = vsnprintf(buf, sizeof buf - 2U, fmt, args);
     va_end(args);
+    size_t len = n < 0 ? 0U : (size_t)n;
+    if (len > sizeof buf - 3U) {
+        len = sizeof buf - 3U; /* what vsnprintf kept */
+    }
+    buf[len] = '\r';
+    buf[len + 1U] = '\n';
+    buf[len + 2U] = '\0';
     out_raw(buf);
-    out_raw("\r\n");
 }
 
 static void print_line(void *ctx, const char *line)

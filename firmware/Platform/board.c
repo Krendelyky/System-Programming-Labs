@@ -7,7 +7,9 @@
 #include "FreeRTOSConfig.h"
 #include "board_config.h"
 #include "bus_hal.h"
+#include "bus_lock.h"
 #include "mem_scan.h"
+#include "os.h"
 
 /* An interrupt that calls ...FromISR() must not be above the kernel's limit
  * (numerically smaller), or the port's configASSERT stops the firmware. */
@@ -154,8 +156,15 @@ void board_mem_read(board_mem_t *m)
     m->stack_free = (uint32_t)(untouched * 4U);
 }
 
-static i2c_bus_t i2c_sensors;
-static spi_dev_t spi_flash;
+/* LR4: the buses App/ gets are the HAL ones behind a mutex per transaction
+ * (several tasks share them); the console has a mutex per write. */
+static i2c_bus_t i2c_sensors_hal, i2c_sensors;
+static spi_dev_t spi_flash_hal, spi_flash;
+static bus_lock_i2c_t i2c_sensors_lock = { .inner = &i2c_sensors_hal,
+                                           .timeout_ms = BOARD_BUS_LOCK_TIMEOUT_MS };
+static bus_lock_spi_t spi_flash_lock = { .inner = &spi_flash_hal,
+                                         .timeout_ms = BOARD_BUS_LOCK_TIMEOUT_MS };
+static os_mutex_t console_lock;
 static sys_clock_t clock_ms;
 static gpio_line_t cam_reset;
 static gpio_line_t cam_pwdn;
@@ -168,8 +177,15 @@ void board_init(void)
     stack_paint();
     micros_start();
 
-    bus_hal_i2c_bind(&i2c_sensors, &i2c_sensors_ctx);
-    bus_hal_spi_bind(&spi_flash, &spi_flash_ctx);
+    bus_hal_i2c_bind(&i2c_sensors_hal, &i2c_sensors_ctx);
+    bus_hal_spi_bind(&spi_flash_hal, &spi_flash_ctx);
+    /* Mutexes may be created before the scheduler starts; until then they do
+     * not block (os.h). */
+    i2c_sensors_lock.lock = os_mutex_create();
+    spi_flash_lock.lock = os_mutex_create();
+    console_lock = os_mutex_create();
+    bus_lock_i2c_bind(&i2c_sensors, &i2c_sensors_lock);
+    bus_lock_spi_bind(&spi_flash, &spi_flash_lock);
     bus_hal_clock_bind(&clock_ms);
     bus_hal_gpio_bind(&cam_reset, &cam_reset_ctx);
     bus_hal_gpio_bind(&cam_pwdn, &cam_pwdn_ctx);
@@ -238,10 +254,16 @@ static void i2c_release_bus(void)
 
 bus_status_t board_i2c_sensors_reset(void)
 {
+    /* The same mutex as the transfers: nobody talks to a bus being reset. */
+    if (!os_mutex_take(i2c_sensors_lock.lock, BOARD_BUS_LOCK_TIMEOUT_MS)) {
+        return BUS_ERR_BUSY;
+    }
     (void)HAL_I2C_DeInit(BOARD_I2C_SENSORS);
     i2c_release_bus();
     /* HAL_I2C_Init gives the pins back to the peripheral and resets it. */
-    return bus_hal_status(HAL_I2C_Init(BOARD_I2C_SENSORS));
+    const bus_status_t st = bus_hal_status(HAL_I2C_Init(BOARD_I2C_SENSORS));
+    os_mutex_give(i2c_sensors_lock.lock);
+    return st;
 }
 
 const spi_dev_t *board_spi_flash(void)
@@ -305,14 +327,25 @@ const gpio_line_t *board_debug_marker(void)
     return &dbg_marker;
 }
 
+/* A fatal hook writes with interrupts off or from an exception: no mutex can
+ * be waited for there, and whoever held it will never run again anyway. */
+static bool console_can_lock(void)
+{
+    return console_lock != NULL && __get_IPSR() == 0U && __get_PRIMASK() == 0U;
+}
+
 void board_console_write(const char *buf, size_t len)
 {
+    const bool locked = console_can_lock() && os_mutex_take(console_lock, OS_WAIT_FOREVER);
     /* Long writes go out in chunks: the HAL length is 16-bit. */
     while (len > 0U) {
         uint16_t chunk = len > UINT16_MAX ? UINT16_MAX : (uint16_t)len;
         (void)HAL_UART_Transmit(BOARD_CONSOLE_UART, (const uint8_t *)buf, chunk, HAL_MAX_DELAY);
         buf += chunk;
         len -= chunk;
+    }
+    if (locked) {
+        os_mutex_give(console_lock);
     }
 }
 
@@ -347,8 +380,13 @@ bus_status_t board_spi_flash_set_clock_div(uint16_t div)
     };
     for (size_t i = 0; i < sizeof table / sizeof table[0]; i++) {
         if (table[i].div == div) {
+            if (!os_mutex_take(spi_flash_lock.lock, BOARD_BUS_LOCK_TIMEOUT_MS)) {
+                return BUS_ERR_BUSY;
+            }
             BOARD_SPI_FLASH->Init.BaudRatePrescaler = table[i].prescaler;
-            return bus_hal_status(HAL_SPI_Init(BOARD_SPI_FLASH));
+            const bus_status_t st = bus_hal_status(HAL_SPI_Init(BOARD_SPI_FLASH));
+            os_mutex_give(spi_flash_lock.lock);
+            return st;
         }
     }
     return BUS_ERR_PARAM;

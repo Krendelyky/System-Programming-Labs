@@ -17,11 +17,19 @@
 #include "settings.h"
 #include "snapshot.h"
 
+/* One write per line: lines of different tasks never mix (LR4). */
 static void console_line(void *ctx, const char *line)
 {
     (void)ctx;
-    board_console_write(line, strlen(line));
-    board_console_write("\r\n", 2);
+    char buf[256];
+    size_t len = strlen(line);
+    if (len > sizeof buf - 2U) {
+        len = sizeof buf - 2U;
+    }
+    memcpy(buf, line, len);
+    buf[len] = '\r';
+    buf[len + 1U] = '\n';
+    board_console_write(buf, len + 2U);
 }
 
 static sensors_t sensors;
