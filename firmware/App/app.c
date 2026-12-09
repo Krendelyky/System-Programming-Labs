@@ -364,6 +364,22 @@ static void recovery_task(void *arg)
         (void)sched_run_group(&sched, GROUP_RECOVERY);
     }
 }
+
+/* Console (FR-11): sleeps until a byte arrives, then edits and runs commands. A
+ * long command (snap, dump, log, selftest) now only holds up this task (O-1). */
+#define GROUP_CONSOLE            6U
+#define CONSOLE_TASK_PRIORITY    2U
+#define CONSOLE_TASK_STACK_WORDS 768U
+
+static void console_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    for (;;) {
+        (void)board_console_wait(OS_WAIT_FOREVER);
+        (void)sched_run_group(&sched, GROUP_CONSOLE);
+    }
+}
 /* LCOV_EXCL_STOP */
 
 void app_start(void)
@@ -438,6 +454,8 @@ void app_start(void)
     };
     cli_bind(&product);
     cli_start();
+    assign("console", GROUP_CONSOLE);
+    spawn(console_task, "console", CONSOLE_TASK_STACK_WORDS, CONSOLE_TASK_PRIORITY);
     button_init(&button);
     board_button_on_edge(button_edge, &button);
     /* Periods on the kernel clock: a task woken on a tick is never "early". */

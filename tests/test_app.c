@@ -212,6 +212,7 @@ static void test_start_creates_the_tasks(void)
         unsigned priority;
     } want[] = {
         { "imu", 6 }, { "baro", 4 }, { "events", 3 }, { "logger", 2 }, { "recovery", 2 },
+        { "console", 2 },
     };
     for (size_t i = 0; i < sizeof want / sizeof want[0]; i++) {
         const os_task_t t = fake_os_task(want[i].name);
