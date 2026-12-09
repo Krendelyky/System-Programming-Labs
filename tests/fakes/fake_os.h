@@ -28,6 +28,10 @@ struct os_mutex {
     unsigned takes, refused; /* successful takes, takes that would have blocked */
 };
 
+struct os_sem {
+    bool taken;
+};
+
 struct os_queue {
     uint8_t buf[FAKE_OS_QUEUE_BYTES];
     size_t length, item_size, head, count;

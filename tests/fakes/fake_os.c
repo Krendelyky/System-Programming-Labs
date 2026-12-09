@@ -124,6 +124,31 @@ void os_mutex_give(os_mutex_t m)
     m->taken = false;
 }
 
+static struct os_sem sems[FAKE_OS_MUTEXES];
+static size_t sem_count;
+
+os_sem_t os_sem_create_binary(void)
+{
+    struct os_sem *sem = &sems[sem_count++ % FAKE_OS_MUTEXES];
+    sem->taken = false;
+    return sem;
+}
+
+bool os_sem_take(os_sem_t s, uint32_t timeout_ms)
+{
+    (void)timeout_ms;
+    if (s->taken) {
+        return false;
+    }
+    s->taken = true;
+    return true;
+}
+
+void os_sem_give(os_sem_t s)
+{
+    s->taken = false;
+}
+
 /* ----------------------------------------------------------------- queues */
 os_queue_t os_queue_create(size_t length, size_t item_size)
 {

@@ -54,6 +54,101 @@ static void start(void)
 {
 }
 
+/* ---------------------------------------------------- priority inversion */
+#elif defined(EXP_INVERSION_MUTEX) || defined(EXP_INVERSION_SEM)
+/*
+ * Priority inversion (5.3). Three tasks and one shared resource, every 2 s:
+ *   low  (2): takes the lock and works 20 ms with it;
+ *   high (5): 2 ms later wants the same lock;
+ *   mid  (3): 4 ms later works 100 ms without any lock.
+ * With a binary semaphore, mid preempts low while high waits: high waits for
+ * low and mid, about 118 ms. With a mutex, low inherits priority 5, mid has to
+ * wait, and high waits only for the rest of low's work, about 18 ms. The IMU
+ * task (6) adds its 1.8 ms per 10 ms to both.
+ */
+#define INV_PERIOD_MS       2000U
+#define INV_LOW_WORK_US     20000U
+#define INV_MID_WORK_US     100000U
+#define INV_HIGH_AT_MS      2U
+#define INV_MID_AT_MS       4U
+#define INV_LOW_PRIORITY    2U
+#define INV_MID_PRIORITY    3U
+#define INV_HIGH_PRIORITY   5U
+#define INV_STACK_WORDS     256U
+
+#if defined(EXP_INVERSION_MUTEX)
+#define INV_LOCK "mutex"
+static os_mutex_t lock;
+static void lock_create(void) { lock = os_mutex_create(); }
+static void lock_take(void) { (void)os_mutex_take(lock, OS_WAIT_FOREVER); }
+static void lock_give(void) { os_mutex_give(lock); }
+#else
+#define INV_LOCK "semaphore"
+static os_sem_t lock;
+static void lock_create(void) { lock = os_sem_create_binary(); }
+static void lock_take(void) { (void)os_sem_take(lock, OS_WAIT_FOREVER); }
+static void lock_give(void) { os_sem_give(lock); }
+#endif
+
+static volatile uint32_t mid_took_us; /* wall time of the last 100 ms of work of mid */
+
+/* Same start for all three, then each its own offset within the period. */
+static void begin(os_period_t *p, uint32_t offset_ms)
+{
+    os_delay_ms(EXP_START_DELAY_MS + offset_ms);
+    os_period_start(p);
+}
+
+static void low_task(void *arg)
+{
+    (void)arg;
+    os_period_t p;
+    begin(&p, 0U);
+    for (;;) {
+        lock_take();
+        busy_us(INV_LOW_WORK_US);
+        lock_give();
+        os_period_wait(&p, INV_PERIOD_MS);
+    }
+}
+
+static void mid_task(void *arg)
+{
+    (void)arg;
+    os_period_t p;
+    begin(&p, INV_MID_AT_MS);
+    for (;;) {
+        const uint64_t t = board_micros();
+        busy_us(INV_MID_WORK_US);
+        mid_took_us = (uint32_t)(board_micros() - t);
+        os_period_wait(&p, INV_PERIOD_MS);
+    }
+}
+
+static void high_task(void *arg)
+{
+    (void)arg;
+    os_period_t p;
+    begin(&p, INV_HIGH_AT_MS);
+    for (;;) {
+        const uint64_t t = board_micros();
+        lock_take();
+        const uint32_t waited = (uint32_t)(board_micros() - t);
+        lock_give();
+        exp_line("lock=%s,high_wait_us=%lu,mid_prev_us=%lu", INV_LOCK, (unsigned long)waited,
+                 (unsigned long)mid_took_us);
+        os_period_wait(&p, INV_PERIOD_MS);
+    }
+}
+
+static void start(void)
+{
+    lock_create();
+    (void)os_task_create(low_task, "exp_low", INV_STACK_WORDS, INV_LOW_PRIORITY, NULL);
+    (void)os_task_create(mid_task, "exp_mid", INV_STACK_WORDS, INV_MID_PRIORITY, NULL);
+    (void)os_task_create(high_task, "exp_high", INV_STACK_WORDS, INV_HIGH_PRIORITY, NULL);
+}
+
 #else
 #error "unknown EXP: see the list in App/experiments.c and docs/rtos-design.md"
 #endif
