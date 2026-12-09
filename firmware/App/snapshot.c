@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "marker.h"
 
 void snapshot_init(snapshot_t *s)
 {
@@ -22,10 +23,9 @@ const uint8_t *snapshot_take(snapshot_t *s, const journal_t *journal, uint32_t n
     s->taken_once = true;
     s->last_ms = now_ms;
 
-    const gpio_line_t *marker = board_debug_marker();
-    marker->write(marker->ctx, 1);
+    marker_hold();
     const bus_status_t st = board_camera_capture(s->frame, sizeof s->frame);
-    marker->write(marker->ctx, 0);
+    marker_release();
 
     if (st != BUS_OK) {
         s->failed++;

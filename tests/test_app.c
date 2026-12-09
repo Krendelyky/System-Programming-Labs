@@ -117,6 +117,21 @@ static void test_marker_spans_incident_to_snapshot(void)
     TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level);
 }
 
+/* LR4: two incidents in the camera queue keep one pulse until the second
+ * picture is settled (here refused by the 3 s rate limit). */
+static void test_marker_covers_every_queued_incident(void)
+{
+    app_start();
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SHOCK, 1, 3500));
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_TILT, 2, 70));
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 3U));
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 3U));
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 6U));
+    TEST_ASSERT_EQUAL_INT(1, fake_board_marker.level);
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 6U));
+    TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level);
+}
+
 /* LR4: the EVT line does not wait for the picture; the camera task takes it. */
 static void test_incident_line_comes_before_the_picture(void)
 {
@@ -273,6 +288,7 @@ int main(void)
     RUN_TEST(test_tick_logs_queued_events);
     RUN_TEST(test_events_reach_the_journal);
     RUN_TEST(test_marker_spans_incident_to_snapshot);
+    RUN_TEST(test_marker_covers_every_queued_incident);
     RUN_TEST(test_incident_line_comes_before_the_picture);
     RUN_TEST(test_full_incident_queue_counts_as_limited);
     RUN_TEST(test_no_snapshot_for_a_lost_sensor);

@@ -16,6 +16,7 @@
 #include "selftest.h"
 #include "sensors.h"
 #include "settings.h"
+#include "marker.h"
 #include "snapshot.h"
 
 /* One write per line: lines of different tasks never mix (LR4). */
@@ -132,24 +133,18 @@ static bool is_incident(event_type_t type)
 }
 
 /*
- * DBG_MARKER (PB0) for FR-09 on the logic analyzer: high when an incident gets
- * into the queue, low once its snapshot is done (or refused by the rate limit).
- * snapshot_take() keeps it high over the frame itself, so the pulse now covers
- * the wait in the queue too; the first VSYNC edge inside it starts the frame.
- * With several incidents queued the pulse belongs to the first one. cli_exec()
- * uses the same pin around a command.
+ * DBG_MARKER (PB0) for FR-09 on the logic analyzer: every incident holds the
+ * marker from the moment it gets into the event queue until its snapshot is
+ * done (or refused: rate limit, busy buffer, full camera queue). The first VSYNC
+ * edge inside the pulse starts the frame. LR4: the console holds the same pin
+ * around a command (marker.h); an overlap makes the pulse longer, never shorter,
+ * so FR-09 is measured with the console quiet.
  */
-static void marker(int level)
-{
-    const gpio_line_t *m = board_debug_marker();
-    m->write(m->ctx, level);
-}
-
 static void on_event_pushed(void *ctx, const event_t *e)
 {
     (void)ctx;
     if (is_incident(e->type)) {
-        marker(1);
+        marker_hold();
     }
 }
 
@@ -183,6 +178,7 @@ static bool task_events(void *ctx)
     journal_lock_take();
     if (is_incident(e.type)) {
         snapshot.limited++;
+        marker_release();
     }
     record(&e, NULL);
     journal_lock_give();
@@ -208,7 +204,7 @@ static bool task_snapshot(void *ctx)
     const uint32_t taken = snapshot.taken;
     const uint8_t *frame =
         snapshot_take(&snapshot, &journal, board_clock()->now_ms(board_clock()->ctx));
-    marker(0);
+    marker_release();
     if (snapshot.taken != taken) {
         log_mark("capture_done");
     }
@@ -438,6 +434,7 @@ static void camera_task(void *arg)
 void app_start(void)
 {
     spawned_count = 0;
+    marker_init();
     journal_lock = os_mutex_create();
     const selftest_env_t env = {
         .i2c = board_i2c_sensors(),
