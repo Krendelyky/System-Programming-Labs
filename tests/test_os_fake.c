@@ -60,6 +60,14 @@ static void test_semaphore_is_created_free(void)
     TEST_ASSERT_TRUE(os_sem_take(s, 0));
 }
 
+static void test_heap_runs_out(void)
+{
+    const size_t before = os_heap_free();
+    TEST_ASSERT_NOT_NULL(os_alloc(100));
+    TEST_ASSERT_EQUAL_size_t(before - 104, os_heap_free()); /* 8-byte aligned */
+    TEST_ASSERT_NULL(os_alloc(before));
+}
+
 static void test_period_does_not_drift(void)
 {
     os_period_t p;
@@ -117,6 +125,7 @@ int main(void)
     RUN_TEST(test_queue_is_fifo_and_refuses_when_full);
     RUN_TEST(test_mutex_is_not_taken_twice);
     RUN_TEST(test_semaphore_is_created_free);
+    RUN_TEST(test_heap_runs_out);
     RUN_TEST(test_period_does_not_drift);
     RUN_TEST(test_delay_and_clock_move_the_board_time);
     RUN_TEST(test_notification_reaches_the_waiting_task);

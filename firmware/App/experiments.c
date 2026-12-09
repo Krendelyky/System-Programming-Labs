@@ -247,6 +247,80 @@ static void start(void)
     (void)os_task_create(flood_task, "exp_flood", FLOOD_STACK_WORDS, FLOOD_PRIORITY, NULL);
 }
 
+/* ---------------------------------------------------------- stack, heap */
+#elif defined(EXP_STACK_OVERFLOW)
+/*
+ * Stack overflow (5.6). A task of 256 words (1 KB, room for the EXP line
+ * itself) goes one 64 byte frame deeper every 500 ms and prints the depth.
+ * Within a few steps the kernel check (configCHECK_FOR_STACK_OVERFLOW 2) stops
+ * the firmware: "FATAL stack overflow in exp_stack".
+ */
+#define DEEP_STACK_WORDS 256U
+#define DEEP_FRAME_BYTES 64U
+#define DEEP_STEP_MS     500U
+#define DEEP_PRIORITY    1U
+
+/* Every frame keeps a filled buffer, and the depth is read after the call, so
+ * the compiler can neither drop the buffer nor turn the recursion into a loop. */
+static uint32_t dive(uint32_t depth)
+{
+    volatile uint8_t frame[DEEP_FRAME_BYTES];
+    for (size_t i = 0; i < sizeof frame; i++) {
+        frame[i] = (uint8_t)depth;
+    }
+    if (depth == 0U) {
+        os_delay_ms(1U); /* a task switch here runs the kernel check */
+        return frame[0];
+    }
+    return dive(depth - 1U) + frame[DEEP_FRAME_BYTES - 1U];
+}
+
+static void stack_task(void *arg)
+{
+    (void)arg;
+    os_delay_ms(EXP_START_DELAY_MS);
+    for (uint32_t depth = 1U;; depth++) {
+        exp_line("depth=%lu,frame_bytes=%lu,stack_bytes=%lu", (unsigned long)depth,
+                 (unsigned long)DEEP_FRAME_BYTES, (unsigned long)(DEEP_STACK_WORDS * 4U));
+        (void)dive(depth);
+        os_delay_ms(DEEP_STEP_MS);
+    }
+}
+
+static void start(void)
+{
+    (void)os_task_create(stack_task, "exp_stack", DEEP_STACK_WORDS, DEEP_PRIORITY, NULL);
+}
+
+#elif defined(EXP_HEAP_EXHAUST)
+/*
+ * Heap exhaustion (5.6). After the start, 1 KB more of the kernel heap every
+ * 500 ms, with the free bytes printed each time. When it runs out the malloc
+ * failed hook stops the firmware: "FATAL heap exhausted, free=...". The first
+ * line shows what the product left free of configTOTAL_HEAP_SIZE (32 KB).
+ */
+#define HEAP_STEP_BYTES 1024U
+#define HEAP_STEP_MS    500U
+#define HEAP_PRIORITY   1U
+#define HEAP_STACK_WORDS 256U
+
+static void heap_task(void *arg)
+{
+    (void)arg;
+    os_delay_ms(EXP_START_DELAY_MS);
+    for (uint32_t taken = 0;; taken += HEAP_STEP_BYTES) {
+        exp_line("taken=%lu,free=%lu", (unsigned long)taken, (unsigned long)os_heap_free());
+        volatile uint8_t *p = os_alloc(HEAP_STEP_BYTES);
+        p[0] = 1U; /* NULL never comes back: the hook stops first */
+        os_delay_ms(HEAP_STEP_MS);
+    }
+}
+
+static void start(void)
+{
+    (void)os_task_create(heap_task, "exp_heap", HEAP_STACK_WORDS, HEAP_PRIORITY, NULL);
+}
+
 #else
 #error "unknown EXP: see the list in App/experiments.c and docs/rtos-design.md"
 #endif

@@ -15,11 +15,15 @@ static struct os_mutex mutexes[FAKE_OS_MUTEXES];
 static size_t mutex_count;
 static struct os_queue queues[FAKE_OS_QUEUES];
 static size_t queue_count;
+/* os_alloc(): a fixed arena, so a test sees the same exhaustion as the board. */
+static unsigned char heap[FAKE_OS_HEAP];
+static size_t heap_used;
 
 void fake_os_reset(void)
 {
     memset(fake_os_tasks, 0, sizeof fake_os_tasks);
     fake_os_task_count = 0;
+    heap_used = 0;
     fake_os_critical_depth = 0;
     fake_os_criticals = 0;
     fake_os_current = NULL;
@@ -147,6 +151,23 @@ bool os_sem_take(os_sem_t s, uint32_t timeout_ms)
 void os_sem_give(os_sem_t s)
 {
     s->taken = false;
+}
+
+/* ------------------------------------------------------------------- heap */
+void *os_alloc(size_t size)
+{
+    size = (size + 7U) & ~(size_t)7U;
+    if (size > sizeof heap - heap_used) {
+        return NULL;
+    }
+    void *p = &heap[heap_used];
+    heap_used += size;
+    return p;
+}
+
+size_t os_heap_free(void)
+{
+    return sizeof heap - heap_used;
 }
 
 /* ----------------------------------------------------------------- queues */

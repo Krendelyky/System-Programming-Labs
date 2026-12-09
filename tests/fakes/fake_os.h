@@ -13,6 +13,7 @@
 #define FAKE_OS_MUTEXES     32
 #define FAKE_OS_QUEUES      32
 #define FAKE_OS_QUEUE_BYTES 1024
+#define FAKE_OS_HEAP        4096 /* os_alloc() arena, emptied by fake_os_reset() */
 
 struct os_task {
     void (*fn)(void *arg);

@@ -86,6 +86,18 @@ os_sem_t os_sem_create_binary(void);
 bool os_sem_take(os_sem_t s, uint32_t timeout_ms);
 void os_sem_give(os_sem_t s);
 
+/* ------------------------------------------------------------------- heap */
+/**
+ * Bytes from the kernel heap (heap_4), never freed by App/. NULL never returns:
+ * an empty heap stops the firmware with "FATAL heap exhausted" (malloc failed
+ * hook). For the heap experiment (stage 5.6); the product allocates only tasks,
+ * mutexes and queues.
+ */
+void *os_alloc(size_t size);
+
+/** Free bytes of the kernel heap now. */
+size_t os_heap_free(void);
+
 /* ----------------------------------------------------------------- queues */
 /** FIFO of length items of item_size bytes; items are copied in and out. */
 os_queue_t os_queue_create(size_t length, size_t item_size);

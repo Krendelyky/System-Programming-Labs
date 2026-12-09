@@ -146,6 +146,17 @@ void os_sem_give(os_sem_t s)
     }
 }
 
+/* ------------------------------------------------------------------- heap */
+void *os_alloc(size_t size)
+{
+    return pvPortMalloc(size); /* NULL: vApplicationMallocFailedHook stops first */
+}
+
+size_t os_heap_free(void)
+{
+    return xPortGetFreeHeapSize();
+}
+
 /* ----------------------------------------------------------------- queues */
 os_queue_t os_queue_create(size_t length, size_t item_size)
 {
