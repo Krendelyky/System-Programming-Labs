@@ -7,6 +7,7 @@
 #include "button.h"
 #include "cli.h"
 #include "events.h"
+#include "experiments.h"
 #include "journal.h"
 #include "light.h"
 #include "monitor.h"
@@ -405,6 +406,7 @@ void app_start(void)
     events_on_push(&events, on_event_pushed, NULL);
     assign("events", GROUP_EVENTS);
     spawn(events_task, "events", EVENTS_TASK_STACK_WORDS, EVENTS_TASK_PRIORITY);
+    experiments_start(&events); /* nothing unless built with EXP=<name> */
     sensors.events = &events;
     snapshot_init(&snapshot);
     /* Independent of the journal: a seal must not depend on the boot counter. */

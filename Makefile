@@ -1,5 +1,8 @@
 IMAGE ?= stm32-build
-BIN_PATH ?= firmware/build/firmware.bin
+# LR4: EXP=<name> builds an experiment into firmware/build-<name>/ (5.2).
+EXP ?=
+FW_BUILD = firmware/build$(if $(EXP),-$(EXP))
+BIN_PATH ?= $(FW_BUILD)/firmware.bin
 SERIAL_PORT ?= /dev/ttyACM0
 BAUD ?= 115200
 # WERROR=1 fails the firmware build on warnings in our own code.
@@ -20,10 +23,10 @@ image:
 	docker build -t $(IMAGE) Docker/
 
 build:
-	$(DOCKER_RUN) make -C firmware all WERROR=$(WERROR)
+	$(DOCKER_RUN) make -C firmware all WERROR=$(WERROR) EXP=$(EXP)
 
 memory: build
-	$(DOCKER_RUN) sh tools/mem_report.sh firmware/build
+	$(DOCKER_RUN) sh tools/mem_report.sh $(FW_BUILD)
 
 test:
 	$(DOCKER_RUN) make -C tests test
@@ -35,7 +38,7 @@ check-deps:
 	$(DOCKER_RUN) sh -c 'sh tools/test_check_deps.sh && sh tools/check_deps.sh firmware'
 
 clean:
-	$(DOCKER_RUN) sh -c 'make -C firmware clean && make -C tests clean'
+	$(DOCKER_RUN) sh -c 'make -C firmware clean && make -C tests clean && rm -rf firmware/build-*'
 
 probe:
 	st-info --probe
