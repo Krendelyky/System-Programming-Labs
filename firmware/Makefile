@@ -22,13 +22,14 @@ OWN_SOURCES = \
 Core/Src/main.c \
 Core/Src/stm32f4xx_it.c \
 Core/Src/stm32f4xx_hal_msp.c \
+Core/Src/stm32f4xx_hal_timebase_tim.c \
 $(wildcard Platform/*.c) \
 $(wildcard Devices/*/*.c) \
 $(wildcard App/*.c)
 
 # Vendor code: built with warnings silenced on purpose (we do not edit it).
 HAL_DIR = Drivers/STM32F4xx_HAL_Driver
-HAL_MODULES = cortex dma gpio i2c rcc rcc_ex spi uart
+HAL_MODULES = cortex dma gpio i2c rcc rcc_ex spi tim tim_ex uart
 
 VENDOR_SOURCES = \
 $(HAL_DIR)/Src/stm32f4xx_hal.c \
@@ -36,6 +37,14 @@ $(foreach m,$(HAL_MODULES),$(HAL_DIR)/Src/stm32f4xx_hal_$(m).c) \
 Core/Src/system_stm32f4xx.c \
 Core/Src/sysmem.c \
 Core/Src/syscalls.c
+
+# FreeRTOS-Kernel (LR4): submodule, vendor code too. heap_4: free and coalesce.
+RTOS_DIR = Middlewares/FreeRTOS
+RTOS_SOURCES = \
+$(foreach m,tasks queue list timers event_groups stream_buffer,$(RTOS_DIR)/$(m).c) \
+$(RTOS_DIR)/portable/GCC/ARM_CM4F/port.c \
+$(RTOS_DIR)/portable/MemMang/heap_4.c
+VENDOR_SOURCES += $(RTOS_SOURCES)
 
 ASM_SOURCES = startup_stm32f411xe.s
 
@@ -68,6 +77,8 @@ VENDOR_INCLUDES = \
 -isystem $(HAL_DIR)/Inc/Legacy \
 -isystem Drivers/CMSIS/Device/ST/STM32F4xx/Include \
 -isystem Drivers/CMSIS/Include
+
+RTOS_INCLUDES = -isystem $(RTOS_DIR)/include -isystem $(RTOS_DIR)/portable/GCC/ARM_CM4F
 
 DEVICE_INCLUDES = $(addprefix -I,$(patsubst %/,%,$(sort $(dir $(wildcard Devices/*/*.h)))))
 
@@ -107,9 +118,9 @@ $(VENDOR_OBJECTS): WARNINGS = $(VENDOR_WARNINGS)
 # Include paths per layer. Devices/ and App/ get no HAL or CMSIS path at all:
 # -IPlatform lets them reach bus.h and board.h, while board_config.h and
 # bus_hal.h fail to compile there (they need main.h and HAL).
-$(VENDOR_OBJECTS): INCLUDES = -ICore/Inc $(VENDOR_INCLUDES)
-$(BUILD_DIR)/Core/%.o: INCLUDES = -ICore/Inc -IPlatform -IApp $(DEVICE_INCLUDES) $(VENDOR_INCLUDES)
-$(BUILD_DIR)/Platform/%.o: INCLUDES = -ICore/Inc -IPlatform $(VENDOR_INCLUDES)
+$(VENDOR_OBJECTS): INCLUDES = -ICore/Inc $(VENDOR_INCLUDES) $(RTOS_INCLUDES)
+$(BUILD_DIR)/Core/%.o: INCLUDES = -ICore/Inc -IPlatform -IApp $(DEVICE_INCLUDES) $(VENDOR_INCLUDES) $(RTOS_INCLUDES)
+$(BUILD_DIR)/Platform/%.o: INCLUDES = -ICore/Inc -IPlatform $(VENDOR_INCLUDES) $(RTOS_INCLUDES)
 $(BUILD_DIR)/Devices/%.o: INCLUDES = $(DEVICE_INCLUDES) -IPlatform
 $(BUILD_DIR)/App/%.o: INCLUDES = -IApp $(DEVICE_INCLUDES) -IPlatform
 

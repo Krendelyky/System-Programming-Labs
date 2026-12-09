@@ -26,6 +26,16 @@ extern UART_HandleTypeDef huart2;  /* PA2 TX / PA3 RX, AF7, ST-LINK VCP      */
 #define BOARD_I2C_PORT_CLK_ENABLE() __HAL_RCC_GPIOB_CLK_ENABLE()
 #define BOARD_I2C_HALF_BIT_US     5u /* 100 kHz */
 
+/*
+ * Interrupt priorities with FreeRTOS (LR4), group 4: 0 is the highest.
+ *   0..4  may not call the kernel (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY
+ *         is 5); none is used.
+ *   5     console receive: will hand bytes to a task with ...FromISR().
+ *   6     button B1: will notify its task with ...FromISR().
+ *   15    HAL tick (TIM11, TICK_INT_PRIORITY), kernel tick and PendSV.
+ * board.c checks the first two against FreeRTOSConfig.h at compile time.
+ */
+
 /* Receive interrupt of the console. Not enabled in CubeMX: board.c owns it. */
 #define BOARD_CONSOLE_IRQn        USART2_IRQn
 #define BOARD_CONSOLE_IRQHandler  USART2_IRQHandler

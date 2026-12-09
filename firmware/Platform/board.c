@@ -4,9 +4,19 @@
  */
 #include "board.h"
 
+#include "FreeRTOSConfig.h"
 #include "board_config.h"
 #include "bus_hal.h"
 #include "mem_scan.h"
+
+/* An interrupt that calls ...FromISR() must not be above the kernel's limit
+ * (numerically smaller), or the port's configASSERT stops the firmware. */
+_Static_assert(BOARD_CONSOLE_IRQ_PRIORITY >= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY,
+               "console IRQ priority above configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY");
+_Static_assert(BOARD_BUTTON_IRQ_PRIORITY >= configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY,
+               "button IRQ priority above configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY");
+_Static_assert(TICK_INT_PRIORITY <= configLIBRARY_LOWEST_INTERRUPT_PRIORITY,
+               "HAL tick priority out of range");
 
 static bus_hal_i2c_t i2c_sensors_ctx = {
     .hi2c = BOARD_I2C_SENSORS,
@@ -150,11 +160,13 @@ static sys_clock_t clock_ms;
 static gpio_line_t cam_reset;
 static gpio_line_t cam_pwdn;
 static gpio_line_t dbg_marker;
+static void micros_start(void);
 
 void board_init(void)
 {
     /* First, while the stack is still shallow. */
     stack_paint();
+    micros_start();
 
     bus_hal_i2c_bind(&i2c_sensors, &i2c_sensors_ctx);
     bus_hal_spi_bind(&spi_flash, &spi_flash_ctx);
@@ -242,15 +254,40 @@ const sys_clock_t *board_clock(void)
     return &clock_ms;
 }
 
+/*
+ * Microseconds from the DWT cycle counter, not from SysTick: the kernel takes
+ * SysTick over in LR4. CYCCNT is 32 bits and wraps every 2^32 / 84 MHz = 51 s,
+ * so every call adds the cycles since the previous one; the remainder below one
+ * microsecond is kept. It must be called at least once per wrap: the main loop
+ * (and later the tick hook) does it far more often.
+ */
+static uint32_t micros_last_cyc, micros_rest_cyc;
+static uint64_t micros_us;
+
+static void micros_start(void)
+{
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CYCCNT = 0U;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    micros_last_cyc = 0U;
+    micros_rest_cyc = 0U;
+    micros_us = 0U;
+}
+
 uint64_t board_micros(void)
 {
-    uint32_t ms, ticks;
-    /* The tick may advance between the two reads: repeat until both match. */
-    do {
-        ms = HAL_GetTick();
-        ticks = SysTick->VAL; /* counts down from LOAD to 0 in one millisecond */
-    } while (ms != HAL_GetTick());
-    return (uint64_t)ms * 1000U + (SysTick->LOAD - ticks) / (SystemCoreClock / 1000000U);
+    const uint32_t per_us = SystemCoreClock / 1000000U;
+    /* Called from interrupts too: the update must not be split. */
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    const uint32_t now = DWT->CYCCNT;
+    micros_rest_cyc += now - micros_last_cyc; /* modulo 2^32: one wrap is fine */
+    micros_last_cyc = now;
+    micros_us += micros_rest_cyc / per_us;
+    micros_rest_cyc %= per_us;
+    const uint64_t us = micros_us;
+    __set_PRIMASK(primask);
+    return us;
 }
 
 const gpio_line_t *board_cam_reset(void)
