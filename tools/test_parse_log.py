@@ -13,6 +13,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import mem_components  # noqa: E402
 import parse_log  # noqa: E402
 import run_log  # noqa: E402
 
@@ -38,6 +39,75 @@ EVT t_us=2000000 name=button boot=7 value=400000
 EVT t_us=2600000 name=button boot=7 value=200
 CFG,OK,mode=cargo,armed=1,sealed=0
 """
+
+
+# A map as arm-none-eabi-ld writes it, cut down.
+MAP = """\
+Discarded input sections
+ .text.unused   0x00000000       0x99 build/app.o
+
+Linker script and memory map
+
+.text           0x08000198      0x100
+ *(.text*)
+ .text.app_start
+                0x08000198       0x40 build/app.o
+ .text.xQueueSend  0x080001d8       0x30 build/queue.o
+                0x080001d8                xQueueSend
+ *fill*         0x08000208        0x4
+ .text          0x0800020c       0x20 /usr/lib/arm-none-eabi/newlib/libc_nano.a(lib_a-memcpy.o)
+
+.data           0x20000000        0x8 load address 0x08000298
+ .data.sched    0x20000000        0x8 build/app.o
+
+._user_heap_stack
+                0x20008018      0xa00
+ *fill*         0x20008018      0xa00
+
+.bss            0x20000008     0x8010
+ .bss.ucHeap    0x20000008     0x8000 build/heap_4.o
+ .bss.rx        0x20008008       0x10 build/board.o
+
+.debug_info     0x00000000     0x1000
+ .debug_info    0x00000000     0x1000 build/app.o
+"""
+OBJECTS = {"app.o": "App", "queue.o": "FreeRTOS", "heap_4.o": "FreeRTOS", "board.o": "Platform"}
+
+
+class MemComponentsTest(unittest.TestCase):
+    def test_cmsis_templates_do_not_take_over_project_files(self):
+        with tempfile.TemporaryDirectory() as root:
+            for path in ("Core/Src/system.c", "startup.s",
+                         "Drivers/CMSIS/Templates/system.c", "Drivers/CMSIS/Templates/startup.s",
+                         "Middlewares/FreeRTOS/examples/system.c"):
+                os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
+                open(os.path.join(root, path), "w").close()
+            self.assertEqual(mem_components.sources(root),
+                             {"system.o": "Core (CubeMX)", "startup.o": "Core (CubeMX)"})
+
+    def sizes(self):
+        return mem_components.parse_map(io.StringIO(MAP), OBJECTS)
+
+    def test_flash_and_ram_by_component(self):
+        sizes = self.sizes()
+        self.assertEqual(sizes["App"], [0x48, 0x8])  # code and initialised data
+        self.assertEqual(sizes["FreeRTOS"], [0x30, 0])
+        self.assertEqual(sizes["Platform"], [0, 0x10])
+        self.assertEqual(sizes["newlib (libc, libm)"], [0x20, 0])
+        self.assertEqual(sizes["alignment"], [4, 0])
+        self.assertEqual(sizes["main stack reserve"], [0, 0xa00])
+
+    def test_kernel_by_object_file(self):
+        kernel = {}
+        mem_components.parse_map(io.StringIO(MAP), OBJECTS, kernel)
+        self.assertEqual(kernel, {"queue.o": [0x30, 0]})  # ucHeap is not in it
+
+    def test_heap_is_shown_apart_from_the_kernel(self):
+        self.assertEqual(self.sizes()["kernel heap (ucHeap)"], [0, 0x8000])
+
+    def test_total_leaves_out_discarded_and_debug_sections(self):
+        last = mem_components.table(self.sizes())[-1].split()
+        self.assertEqual(last, ["total", str(0x40 + 0x30 + 4 + 0x20 + 8), str(8 + 0x8010 + 0xa00)])
 
 
 def run_of(text=LOG):
