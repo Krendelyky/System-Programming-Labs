@@ -100,17 +100,15 @@ void os_critical_exit(void)
 }
 
 /* ------------------------------------------------------------ CPU time */
-volatile uint64_t os_switched_in_us; /* written by traceTASK_SWITCHED_IN() */
-
+/* For the running task the V11 kernel already adds the time since it was last
+ * switched in (tasks.c, ulTaskGetRunTimeCounter): adding it here as well counted
+ * that part twice, and every STAT duration came out doubled on the board. */
 uint64_t os_task_cpu_us(void)
 {
     if (!running()) {
         return board_micros();
     }
-    taskENTER_CRITICAL(); /* no switch between the two reads */
-    const uint64_t t = ulTaskGetRunTimeCounter(NULL) + (board_micros() - os_switched_in_us);
-    taskEXIT_CRITICAL();
-    return t;
+    return ulTaskGetRunTimeCounter(NULL);
 }
 
 uint64_t os_idle_us(void)
