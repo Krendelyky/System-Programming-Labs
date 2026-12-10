@@ -22,6 +22,30 @@ static const char *us_text(char *buf, size_t size, uint64_t us)
     return buf;
 }
 
+static void print_stack(const char *name, uint32_t size, uint32_t free_bytes,
+                        metrics_print_t print, void *ctx)
+{
+    char line[LINE_SIZE];
+    const uint32_t used = size > free_bytes ? size - free_bytes : 0U;
+    (void)snprintf(line, sizeof line, "STACK name=%s size=%lu used=%lu free=%lu", name,
+                   (unsigned long)size, (unsigned long)used, (unsigned long)free_bytes);
+    print(ctx, line);
+}
+
+/* Bytes; "used" is the deepest the stack has ever been. */
+static void print_stacks(size_t n, metrics_print_t print, void *ctx)
+{
+    uint32_t size = 0, free_bytes = 0;
+    for (size_t i = 0; i < n; i++) {
+        const uint32_t s = tasks[i].stack_words * 4U;
+        const uint32_t f = tasks[i].stack_free_words * 4U;
+        print_stack(tasks[i].name, s, f, print, ctx);
+        size += s;
+        free_bytes += f;
+    }
+    print_stack("total", size, free_bytes, print, ctx);
+}
+
 void metrics_tasks(metrics_print_t print, void *ctx)
 {
     const size_t n = os_tasks_info(tasks, OS_MAX_TASKS);
@@ -40,4 +64,5 @@ void metrics_tasks(metrics_print_t print, void *ctx)
                        (unsigned long)(permille % 10U));
         print(ctx, line);
     }
+    print_stacks(n, print, ctx);
 }

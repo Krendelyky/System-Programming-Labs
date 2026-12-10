@@ -8,7 +8,8 @@
 
 typedef void (*metrics_print_t)(void *ctx, const char *line);
 
-/* "TASKS n=.. t_us=.." and one TASK line per task. */
+/* "TASKS n=.. t_us=..", one TASK line per task, then one STACK line per task
+ * (bytes) and their sum. */
 void metrics_tasks(metrics_print_t print, void *ctx);
 
 #endif /* APP_METRICS_H */

@@ -81,13 +81,18 @@ static void test_tasks_lists_every_task(void)
     os_task_t imu = os_task_create(NULL, "imu", 384, 6, NULL);
     os_task_t console = os_task_create(NULL, "console", 768, 2, NULL);
     imu->cpu_us = 1500000;
+    imu->stack_free_words = 200;
+    console->stack_free_words = 500;
     console->cpu_us = 20;
     fake_board_clock.now_ms = 10000;
     cli_exec("tasks");
     TEST_ASSERT_EQUAL_STRING(
         "TASKS n=2 t_us=10000000\r\n"
         "TASK name=imu num=1 prio=6 state=B cpu_us=1500000 cpu_pct=15.0\r\n"
-        "TASK name=console num=2 prio=2 state=B cpu_us=20 cpu_pct=0.0\r\n",
+        "TASK name=console num=2 prio=2 state=B cpu_us=20 cpu_pct=0.0\r\n"
+        "STACK name=imu size=1536 used=736 free=800\r\n"
+        "STACK name=console size=3072 used=1072 free=2000\r\n"
+        "STACK name=total size=4608 used=1808 free=2800\r\n",
         out());
 }
 
