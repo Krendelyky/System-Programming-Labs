@@ -560,9 +560,12 @@ static void test_mem(void)
     fake_board_mem = (board_mem_t){ .static_bytes = 61234, .heap_bytes = 0,
                                     .stack_reserved = 1024, .stack_used = 2104,
                                     .stack_free = 63000 };
+    fake_os_heap_free = 9000;
+    fake_os_heap_min_free = 8000;
     cli_exec("mem");
     TEST_ASSERT_EQUAL_STRING(
-        "MEM static=61234 heap=0 stack_reserved=1024 stack_used=2104 stack_free=63000\r\n",
+        "MEM static=61234 heap=0 stack_reserved=1024 stack_used=2104 stack_free=63000\r\n"
+        "HEAP total=32768 free=9000 min_ever_free=8000\r\n",
         out());
 }
 

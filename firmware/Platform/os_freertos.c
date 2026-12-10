@@ -163,6 +163,22 @@ size_t os_tasks_info(os_task_info_t *out, size_t max)
     return n;
 }
 
+/* ------------------------------------------------------------------- heap */
+size_t os_heap_total(void)
+{
+    return configTOTAL_HEAP_SIZE;
+}
+
+size_t os_heap_free(void)
+{
+    return xPortGetFreeHeapSize();
+}
+
+size_t os_heap_min_free(void)
+{
+    return xPortGetMinimumEverFreeHeapSize();
+}
+
 /* ---------------------------------------------------------------- mutexes */
 os_mutex_t os_mutex_create(void)
 {

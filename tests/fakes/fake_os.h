@@ -43,6 +43,9 @@ extern unsigned fake_os_criticals; /* critical sections entered */
 /* The task whose os_notify_wait() is being asked; NULL: nobody waits. */
 extern os_task_t fake_os_current;
 
+/* What os_heap_total / free / min_free() return; reset to 32 KB, all free. */
+extern size_t fake_os_heap_total, fake_os_heap_free, fake_os_heap_min_free;
+
 /* The task created with this name, or NULL. */
 os_task_t fake_os_task(const char *name);
 

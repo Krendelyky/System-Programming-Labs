@@ -12,4 +12,7 @@ typedef void (*metrics_print_t)(void *ctx, const char *line);
  * (bytes) and their sum. */
 void metrics_tasks(metrics_print_t print, void *ctx);
 
+/* "HEAP total=.. free=.. min_ever_free=..": the kernel heap, bytes. */
+void metrics_heap(metrics_print_t print, void *ctx);
+
 #endif /* APP_METRICS_H */

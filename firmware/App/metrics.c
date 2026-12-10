@@ -66,3 +66,12 @@ void metrics_tasks(metrics_print_t print, void *ctx)
     }
     print_stacks(n, print, ctx);
 }
+
+void metrics_heap(metrics_print_t print, void *ctx)
+{
+    char line[LINE_SIZE];
+    (void)snprintf(line, sizeof line, "HEAP total=%lu free=%lu min_ever_free=%lu",
+                   (unsigned long)os_heap_total(), (unsigned long)os_heap_free(),
+                   (unsigned long)os_heap_min_free());
+    print(ctx, line);
+}

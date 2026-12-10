@@ -100,6 +100,12 @@ typedef struct {
  */
 size_t os_tasks_info(os_task_info_t *out, size_t max);
 
+/* ------------------------------------------------------------------- heap */
+/** Kernel heap (heap_4) in bytes: configured size, free now, smallest ever free. */
+size_t os_heap_total(void);
+size_t os_heap_free(void);
+size_t os_heap_min_free(void);
+
 /* ---------------------------------------------------------------- mutexes */
 /** Mutex with priority inheritance (not recursive). */
 os_mutex_t os_mutex_create(void);

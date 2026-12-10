@@ -10,6 +10,7 @@ size_t fake_os_task_count;
 int fake_os_critical_depth;
 unsigned fake_os_criticals;
 os_task_t fake_os_current;
+size_t fake_os_heap_total, fake_os_heap_free, fake_os_heap_min_free;
 
 static struct os_mutex mutexes[FAKE_OS_MUTEXES];
 static size_t mutex_count;
@@ -23,6 +24,7 @@ void fake_os_reset(void)
     fake_os_critical_depth = 0;
     fake_os_criticals = 0;
     fake_os_current = NULL;
+    fake_os_heap_total = fake_os_heap_free = fake_os_heap_min_free = 32U * 1024U;
     fake_os_idle_us = 0;
 }
 
@@ -61,6 +63,21 @@ size_t os_tasks_info(os_task_info_t *out, size_t max)
         };
     }
     return fake_os_task_count;
+}
+
+size_t os_heap_total(void)
+{
+    return fake_os_heap_total;
+}
+
+size_t os_heap_free(void)
+{
+    return fake_os_heap_free;
+}
+
+size_t os_heap_min_free(void)
+{
+    return fake_os_heap_min_free;
 }
 
 /* The board clock may not have been reset by a test that does not need it. */

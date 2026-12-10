@@ -568,6 +568,7 @@ void cli_exec(const char *s)
         out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
     } else if (strcmp(s, "mem") == 0) {
         cmd_mem();
+        metrics_heap(print_line, NULL);
     } else if (strcmp(s, "tasks") == 0) {
         metrics_tasks(print_line, NULL);
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
