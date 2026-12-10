@@ -8,6 +8,7 @@
 #include "board.h"
 #include "bmp180.h"
 #include "crc32.h"
+#include "marker.h"
 #include "os.h"
 #include "ov7670.h"
 #include "selftest.h"
@@ -536,8 +537,7 @@ static void cmd_selftest(void)
 
 void cli_exec(const char *s)
 {
-    const gpio_line_t *marker = board_debug_marker();
-    marker->write(marker->ctx, 1);
+    marker_hold();
 
     if (strcmp(s, "help") == 0) {
         cmd_help();
@@ -572,7 +572,7 @@ void cli_exec(const char *s)
     }
     flash_end();
 
-    marker->write(marker->ctx, 0);
+    marker_release();
 }
 
 void cli_start(void)

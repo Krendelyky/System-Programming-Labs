@@ -8,6 +8,7 @@
 #include "button.h"
 #include "events.h"
 #include "journal.h"
+#include "sched.h"
 #include "sensors.h"
 #include "snapshot.h"
 
@@ -26,6 +27,8 @@ const sensors_t *app_sensors(void);
 journal_t *app_journal(void);
 const snapshot_t *app_snapshot(void);
 const button_t *app_button(void);
+/* The task table: a test runs one OS task's group with sched_run_group(). */
+sched_t *app_sched(void);
 
 /* app_start(), then the super loop (group 0) forever. Never returns. */
 void app_run(void);
