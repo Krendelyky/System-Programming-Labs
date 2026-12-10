@@ -32,9 +32,11 @@ void rtos_assert_failed(const char *file, int line);
 /* ---------------------------------------------------------------- memory */
 #define configSUPPORT_DYNAMIC_ALLOCATION        1
 #define configSUPPORT_STATIC_ALLOCATION         0
-/* The stacks of docs/rtos-design.md (task table) take 21 KB: 32 KB until stage 6
- * measures the high water marks, then cut to their sum plus 25 %. */
-#define configTOTAL_HEAP_SIZE                   (32U * 1024U)
+/* The stacks of docs/rtos-design.md (task table) take 21 KB, the TCBs with their
+ * newlib state and the start task (freed after the start) the rest: the peak
+ * measured on the board is 36 048 B, and 32 KB stopped the start with "heap
+ * exhausted". Cut to the measured need after stage 6. */
+#define configTOTAL_HEAP_SIZE                   (40U * 1024U)
 #define configAPPLICATION_ALLOCATED_HEAP        0
 /* snprintf runs in several tasks: each gets its own newlib state (errno etc.). */
 #define configUSE_NEWLIB_REENTRANT              1
