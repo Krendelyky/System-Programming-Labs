@@ -23,6 +23,7 @@ void fake_os_reset(void)
     fake_os_critical_depth = 0;
     fake_os_criticals = 0;
     fake_os_current = NULL;
+    fake_os_idle_us = 0;
 }
 
 os_task_t fake_os_task(const char *name)
@@ -94,6 +95,19 @@ void os_critical_exit(void)
 {
     TEST_ASSERT_TRUE_MESSAGE(fake_os_critical_depth > 0, "fake_os: critical exit without enter");
     fake_os_critical_depth--;
+}
+
+/* ------------------------------------------------------------ CPU time */
+uint64_t fake_os_idle_us;
+
+uint64_t os_task_cpu_us(void)
+{
+    return board_micros();
+}
+
+uint64_t os_idle_us(void)
+{
+    return fake_os_idle_us;
 }
 
 /* ---------------------------------------------------------------- mutexes */

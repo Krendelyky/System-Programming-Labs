@@ -31,7 +31,7 @@ typedef struct {
     uint32_t next_ms;
     uint32_t runs;
     uint32_t missed; /* periods that passed without a run */
-    perf_stat_t time;        /* duration of the runs that did work */
+    perf_stat_t time;        /* CPU time of the runs that did work */
     uint32_t jitter_max_us;  /* largest |start interval - period| */
     uint64_t last_start_us;  /* valid once runs > 0 */
 } sched_task_t;
@@ -41,8 +41,11 @@ typedef struct {
     size_t count;
     const sys_clock_t *clk;
     uint64_t (*micros)(void); /* monotonic, for the measurements only */
-    perf_stat_t pass;         /* duration of a whole pass of the loop */
-    uint64_t window_start_us, busy_us;
+    /* LR4 (3.14), see sched_use_kernel_time(); by default micros and NULL. */
+    uint64_t (*cpu_us)(void);  /* CPU time of the calling task */
+    uint64_t (*idle_us)(void); /* CPU time of the idle task; NULL: LOAD = busy_us */
+    perf_stat_t pass;          /* duration of a whole pass of the loop */
+    uint64_t window_start_us, busy_us, window_idle_us;
     uint32_t load_pct, load_max_pct; /* last full window and the worst one */
 } sched_t;
 
@@ -59,6 +62,15 @@ bool sched_run_group(sched_t *s, uint8_t group);
 
 /* Host tests: sched_run_group() for every group but 0, in table order. */
 void sched_run_groups(sched_t *s);
+
+/*
+ * LR4 (3.14): under preemption the wall time of a run includes the tasks that
+ * preempted it, and LOAD as a sum of such times goes past 100 %. With the kernel
+ * run-time stats a run costs the CPU time of the task that ran it (cpu_us), and
+ * LOAD is the share of the window the idle task did not get (idle_us). Starts
+ * the measurements anew.
+ */
+void sched_use_kernel_time(sched_t *s, uint64_t (*cpu_us)(void), uint64_t (*idle_us)(void));
 
 /* Puts the entry called name into group; false if there is none. Call before the
  * tasks start. */

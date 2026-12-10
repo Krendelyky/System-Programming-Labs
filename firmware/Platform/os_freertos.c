@@ -99,6 +99,26 @@ void os_critical_exit(void)
     taskEXIT_CRITICAL();
 }
 
+/* ------------------------------------------------------------ CPU time */
+volatile uint64_t os_switched_in_us; /* written by traceTASK_SWITCHED_IN() */
+
+uint64_t os_task_cpu_us(void)
+{
+    if (!running()) {
+        return board_micros();
+    }
+    taskENTER_CRITICAL(); /* no switch between the two reads */
+    const uint64_t t = ulTaskGetRunTimeCounter(NULL) + (board_micros() - os_switched_in_us);
+    taskEXIT_CRITICAL();
+    return t;
+}
+
+uint64_t os_idle_us(void)
+{
+    /* Up to date: the caller is a task, so the idle task is not running now. */
+    return running() ? ulTaskGetIdleRunTimeCounter() : 0U;
+}
+
 /* ---------------------------------------------------------------- mutexes */
 os_mutex_t os_mutex_create(void)
 {

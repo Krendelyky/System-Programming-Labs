@@ -67,6 +67,10 @@ void rtos_assert_failed(const char *file, int line);
 #define configRUN_TIME_COUNTER_TYPE             uint64_t
 #define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS() /* DWT is started in board_init() */
 #define portGET_RUN_TIME_COUNTER_VALUE()        board_micros()
+/* LR4 (3.14): when the running task got the CPU, so os_task_cpu_us() can add the
+ * time since then to the kernel counter (which grows only at a switch). */
+extern volatile uint64_t os_switched_in_us;
+#define traceTASK_SWITCHED_IN()                 (os_switched_in_us = board_micros())
 
 #define configASSERT(x)                                                                            \
     do {                                                                                           \

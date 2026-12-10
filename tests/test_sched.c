@@ -168,6 +168,44 @@ static void test_group_runs_apart_from_the_loop(void)
     TEST_ASSERT_EQUAL_UINT32(0, tasks[0].missed);
 }
 
+/* LR4 (3.14): with kernel time LOAD is what the idle task did not get, and a
+ * run costs the CPU time of its task, not the wall time with preemptions. */
+static uint64_t idle_total_us, cpu_total_us;
+
+static uint64_t idle_us(void)
+{
+    return idle_total_us;
+}
+
+static uint64_t cpu_us(void)
+{
+    return cpu_total_us;
+}
+
+static bool preempted(void *ctx)
+{
+    (void)ctx;
+    extra_us += 5000;     /* 5 ms of wall time... */
+    cpu_total_us += 1000; /* ...of which 1 ms was this task */
+    return true;
+}
+
+static void test_kernel_time_for_load_and_runs(void)
+{
+    idle_total_us = cpu_total_us = 0;
+    tasks[0].run = preempted;
+    tasks[0].group = 1;
+    sched_use_kernel_time(&sched, cpu_us, idle_us);
+    clk.now_ms = 0;
+    TEST_ASSERT_TRUE(sched_run_group(&sched, 1));
+    TEST_ASSERT_EQUAL_UINT32(1000, tasks[0].time.max_us);
+    idle_total_us = 250000; /* a quarter of the window idle */
+    clk.now_ms = 1000;
+    extra_us = 0;
+    (void)sched_run_group(&sched, 1);
+    TEST_ASSERT_EQUAL_UINT32(75, sched.load_pct);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -179,5 +217,6 @@ int main(void)
     RUN_TEST(test_load_of_one_window);
     RUN_TEST(test_report_and_reset);
     RUN_TEST(test_group_runs_apart_from_the_loop);
+    RUN_TEST(test_kernel_time_for_load_and_runs);
     return UNITY_END();
 }

@@ -68,6 +68,17 @@ const sys_clock_t *os_clock(void);
 void os_critical_enter(void);
 void os_critical_exit(void);
 
+/* ------------------------------------------------------------ CPU time */
+/**
+ * Microseconds of CPU the calling task has had since it was created (kernel
+ * run-time stats, DWT based): time while it was preempted is not in it. Before
+ * the scheduler starts: board_micros(). For STAT lines (3.14).
+ */
+uint64_t os_task_cpu_us(void);
+
+/** Microseconds of CPU the idle task has had since the start: LOAD is the rest. */
+uint64_t os_idle_us(void);
+
 /* ---------------------------------------------------------------- mutexes */
 /** Mutex with priority inheritance (not recursive). */
 os_mutex_t os_mutex_create(void);

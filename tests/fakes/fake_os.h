@@ -46,6 +46,9 @@ os_task_t fake_os_task(const char *name);
 
 /* Forgets the tasks, the critical depth and fake_os_current; mutexes and
  * queues keep their state. fake_board_reset() calls it. */
+/* What os_idle_us() returns; os_task_cpu_us() is board_micros(). */
+extern uint64_t fake_os_idle_us;
+
 void fake_os_reset(void);
 
 #endif /* FAKE_OS_H */

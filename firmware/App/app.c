@@ -560,6 +560,7 @@ void app_start(void)
     button_waker = spawn(button_task, "button", BUTTON_TASK_STACK_WORDS, BUTTON_TASK_PRIORITY);
     /* Periods on the kernel clock: a task woken on a tick is never "early". */
     sched_init(&sched, tasks, TASK_COUNT, os_clock(), board_micros);
+    sched_use_kernel_time(&sched, os_task_cpu_us, os_idle_us);
     start_tasks();
     /* Only now: a press before the start would be taken for the start signal. */
     board_button_on_edge(on_button_edge, &button);
