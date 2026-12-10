@@ -2,6 +2,7 @@
 """Turn run logs (tools/run_log.py) into result tables for docs/metrics/.
 
 usage: parse_log.py LOG... [--csv DIR]
+       parse_log.py --compare BASE.log NEW.log
 
 For every log prints a Markdown section: header of the run, task times
 (STAT), CPU load (LOAD), counters (COUNT), RAM use (MEM) and events (EVT) with
@@ -11,6 +12,10 @@ and stack of every OS task (TASK, STACK), the kernel heap (HEAP), the context
 switch cost (SWITCH), tick cost (TICK), a summary of the last switch trace (TRACE) and the
 experiment lines (EXP). With --csv the same tables also go to
 DIR/<log name>_tasks.csv and DIR/<log name>_events.csv.
+
+--compare prints one table set for two runs of the same scenario, such as the
+super loop of LR3 against FreeRTOS of LR4: task times, load, counters, memory
+and events of the first log next to those of the second and their difference.
 
 Line formats and regular expressions: docs/contracts.md, section 6. If a log
 holds several stats outputs, the last STAT and LOAD win (stats_reset starts
@@ -270,6 +275,55 @@ def markdown(title, run):
     return out
 
 
+COMPARE_FIELDS = ["metric", "base", "new", "delta"]
+COMPARED_STATS = ["n", "avg_us", "max_us", "jit_max_us", "missed"]
+
+
+def metrics_of(run):
+    """The numbers of a run as {group: {metric: value}}, for the comparison."""
+    groups = {"STAT": {}, "LOAD": {}, "COUNT": {}, "MEM": {}, "EVT": {}}
+    for name, task in run["tasks"].items():
+        for field in COMPARED_STATS:
+            if task.get(field) is not None:
+                groups["STAT"][f"{name} {field}"] = task[field]
+    groups["LOAD"] = dict(run["load"] or {})
+    first = run["count_first"]
+    for name, value in run["count"].items():
+        # A maximum is not a counter: no difference to the start of the run.
+        counted = first is not None and not name.endswith("_max_us")
+        groups["COUNT"][name] = value - first.get(name, 0) if counted else value
+    groups["MEM"] = dict(run["mem"] or {})
+    if run["heap"]:
+        groups["MEM"]["heap_used_peak"] = run["heap"]["total"] - run["heap"]["min_ever_free"]
+    if "total" in run["stacks"]:
+        groups["MEM"]["task_stacks_used"] = run["stacks"]["total"]["used"]
+    for row in event_table(run["events"]):
+        groups["EVT"][f"{row['name']} count"] = row["count"]
+        if row["value_max"] is not None:
+            groups["EVT"][f"{row['name']} value_max"] = row["value_max"]
+    return groups
+
+
+def compare(base, new):
+    """Markdown tables of two parsed runs; a metric one of them lacks shows as a dash."""
+    out = []
+    a, b = metrics_of(base), metrics_of(new)
+    for key in ("scenario", "git", "date"):
+        out.append(f"- {key}: `{base['header'].get(key, '?')}` → `{new['header'].get(key, '?')}`")
+    out.append("")
+    for group in a:
+        names = list(dict.fromkeys(list(a[group]) + list(b[group])))
+        if not names:
+            continue
+        rows = []
+        for name in names:
+            x, y = a[group].get(name), b[group].get(name)
+            delta = None if x is None or y is None else f"{y - x:+d}"
+            rows.append({"metric": name, "base": x, "new": y, "delta": delta})
+        out += [f"### {group}", ""] + md_table(COMPARE_FIELDS, rows) + [""]
+    return out
+
+
 def write_csv(path, fields, rows):
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fields)
@@ -281,9 +335,20 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("logs", nargs="+")
     ap.add_argument("--csv", metavar="DIR", help="also write the tables as CSV here")
+    ap.add_argument("--compare", action="store_true",
+                    help="compare exactly two logs: base first")
     args = ap.parse_args(argv)
+    if args.compare and len(args.logs) != 2:
+        ap.error("--compare needs two logs")
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # the Windows console is not UTF-8
+    if args.compare:
+        runs = []
+        for path in args.logs:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                runs.append(parse(f))
+        print("\n".join(compare(*runs)))
+        return 0
     for path in args.logs:
         with open(path, encoding="utf-8", errors="replace") as f:
             run = parse(f)

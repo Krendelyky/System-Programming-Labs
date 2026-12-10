@@ -69,6 +69,25 @@ STACK name=total size=1536 used=736 free=800
 """
 
 
+class CompareTest(unittest.TestCase):
+    def test_numbers_side_by_side_with_their_difference(self):
+        base = run_of()
+        new = run_of(LOG.replace("max_us=1450", "max_us=950").replace("MEM static=61234",
+                                                                      "MEM static=70000"))
+        text = "\n".join(parse_log.compare(base, new))
+        self.assertIn("| accel max_us | 1450 | 950 | -500 |", text)
+        self.assertIn("| static | 61234 | 70000 | +8766 |", text)
+
+    def test_a_metric_of_one_run_only_shows_as_a_dash(self):
+        text = "\n".join(parse_log.compare(run_of(), run_of(OS_LOG)))
+        self.assertIn("| heap_used_peak | – | 24768 | – |", text)
+        self.assertIn("| task_stacks_used | – | 736 | – |", text)
+
+    def test_cli_needs_two_logs(self):
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            parse_log.main(["--compare", "one.log"])
+
+
 class OsLinesTest(unittest.TestCase):
     def test_cpu_share_is_taken_between_the_first_and_last_tasks_output(self):
         rows, between = parse_log.cpu_table(run_of(OS_LOG)["snapshots"])
