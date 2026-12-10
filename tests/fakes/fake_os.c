@@ -47,6 +47,22 @@ os_task_t os_task_create(void (*fn)(void *arg), const char *name, uint32_t stack
     return t;
 }
 
+size_t os_tasks_info(os_task_info_t *out, size_t max)
+{
+    if (fake_os_task_count > max) {
+        return 0;
+    }
+    for (size_t i = 0; i < fake_os_task_count; i++) {
+        const struct os_task *t = &fake_os_tasks[i];
+        out[i] = (os_task_info_t){
+            .name = t->name, .number = (uint32_t)i + 1U, .priority = t->priority,
+            .state = 'B', .cpu_us = t->cpu_us, .stack_words = t->stack_words,
+            .stack_free_words = t->stack_free_words,
+        };
+    }
+    return fake_os_task_count;
+}
+
 /* The board clock may not have been reset by a test that does not need it. */
 static fake_clock_t *fake_time(void)
 {

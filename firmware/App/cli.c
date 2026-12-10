@@ -9,6 +9,7 @@
 #include "bmp180.h"
 #include "crc32.h"
 #include "marker.h"
+#include "metrics.h"
 #include "os.h"
 #include "ov7670.h"
 #include "selftest.h"
@@ -138,7 +139,7 @@ static void cmd_help(void)
     out("          uart");
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
-    out("          log, dump <n>, stats, stats_reset, mem");
+    out("          log, dump <n>, stats, stats_reset, mem, tasks");
 }
 
 /* IDs of the GY-89 sensors, then a multi-byte read: the 22 BMP180 calibration bytes. */
@@ -567,6 +568,8 @@ void cli_exec(const char *s)
         out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
     } else if (strcmp(s, "mem") == 0) {
         cmd_mem();
+    } else if (strcmp(s, "tasks") == 0) {
+        metrics_tasks(print_line, NULL);
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
         out("unknown command: %s (try help)", s);
     }

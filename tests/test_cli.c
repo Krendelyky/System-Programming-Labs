@@ -4,6 +4,7 @@
 #include "cli.h"
 #include "fake_flash.h"
 #include "fake_board.h"
+#include "fake_os.h"
 #include "sensor_fixtures.h"
 #include "unity.h"
 
@@ -71,7 +72,22 @@ static void test_help(void)
         "          uart\r\n"
         "          config, mode cargo|site, set <name> <value>, arm, disarm,\r\n"
         "          seal <password>, unseal <password>\r\n"
-        "          log, dump <n>, stats, stats_reset, mem\r\n",
+        "          log, dump <n>, stats, stats_reset, mem, tasks\r\n",
+        out());
+}
+
+static void test_tasks_lists_every_task(void)
+{
+    os_task_t imu = os_task_create(NULL, "imu", 384, 6, NULL);
+    os_task_t console = os_task_create(NULL, "console", 768, 2, NULL);
+    imu->cpu_us = 1500000;
+    console->cpu_us = 20;
+    fake_board_clock.now_ms = 10000;
+    cli_exec("tasks");
+    TEST_ASSERT_EQUAL_STRING(
+        "TASKS n=2 t_us=10000000\r\n"
+        "TASK name=imu num=1 prio=6 state=B cpu_us=1500000 cpu_pct=15.0\r\n"
+        "TASK name=console num=2 prio=2 state=B cpu_us=20 cpu_pct=0.0\r\n",
         out());
 }
 
@@ -561,6 +577,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_help);
+    RUN_TEST(test_tasks_lists_every_task);
     RUN_TEST(test_marker_frames_every_command);
     RUN_TEST(test_i2c_ids_and_calibration);
     RUN_TEST(test_i2c_calibration_read_failure);

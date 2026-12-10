@@ -79,6 +79,27 @@ uint64_t os_task_cpu_us(void);
 /** Microseconds of CPU the idle task has had since the start: LOAD is the rest. */
 uint64_t os_idle_us(void);
 
+/* ------------------------------------------------------------ diagnostics */
+/* Most tasks os_tasks_info() can describe. */
+#define OS_MAX_TASKS 16U
+
+typedef struct {
+    const char *name;
+    uint32_t number;           /* kernel number: the order of creation */
+    unsigned priority;         /* now: may be inherited from a mutex waiter */
+    char state;                /* R running, Y ready, B blocked, S suspended, D deleted */
+    uint64_t cpu_us;           /* CPU time since the task was created */
+    uint32_t stack_words;      /* size of its stack */
+    uint32_t stack_free_words; /* smallest ever left unused (high water mark) */
+} os_task_info_t;
+
+/**
+ * All tasks of the kernel, sorted by number (LR4 metrics). Returns how many were
+ * written; 0 if max is too small for all of them or the scheduler is not running.
+ * One caller at a time (the console task).
+ */
+size_t os_tasks_info(os_task_info_t *out, size_t max);
+
 /* ---------------------------------------------------------------- mutexes */
 /** Mutex with priority inheritance (not recursive). */
 os_mutex_t os_mutex_create(void);

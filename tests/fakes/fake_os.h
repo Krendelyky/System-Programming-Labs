@@ -21,6 +21,8 @@ struct os_task {
     unsigned priority;
     void *arg;
     unsigned notified; /* pending notifications (os_notify) */
+    uint64_t cpu_us;   /* reported by os_tasks_info(), set by the test */
+    uint32_t stack_free_words; /* likewise */
 };
 
 struct os_mutex {

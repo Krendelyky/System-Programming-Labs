@@ -117,6 +117,52 @@ uint64_t os_idle_us(void)
     return running() ? ulTaskGetIdleRunTimeCounter() : 0U;
 }
 
+/* ------------------------------------------------------------ diagnostics */
+static char state_letter(eTaskState state)
+{
+    switch (state) {
+    case eRunning:   return 'R';
+    case eReady:     return 'Y';
+    case eBlocked:   return 'B';
+    case eSuspended: return 'S';
+    default:         return 'D';
+    }
+}
+
+size_t os_tasks_info(os_task_info_t *out, size_t max)
+{
+    /* Static: 600 bytes would be a lot for the stack of the caller. */
+    static TaskStatus_t status[OS_MAX_TASKS];
+    if (!running()) {
+        return 0;
+    }
+    const size_t n = uxTaskGetSystemState(status, OS_MAX_TASKS, NULL);
+    if (n > max) {
+        return 0;
+    }
+    for (size_t i = 0; i < n; i++) {
+        const TaskStatus_t *s = &status[i];
+        const os_task_info_t info = {
+            .name = s->pcTaskName,
+            .number = (uint32_t)s->xTaskNumber,
+            .priority = (unsigned)s->uxCurrentPriority,
+            .state = state_letter(s->eCurrentState),
+            .cpu_us = s->ulRunTimeCounter,
+            /* The kernel aligns the top of the stack down to 8 bytes, so the
+             * recorded end is the last but one word of an even sized stack. */
+            .stack_words = (uint32_t)(s->pxEndOfStack - s->pxStackBase) + 2U,
+            .stack_free_words = (uint32_t)s->usStackHighWaterMark,
+        };
+        size_t at = i; /* insertion sort by number */
+        while (at > 0U && out[at - 1U].number > info.number) {
+            out[at] = out[at - 1U];
+            at--;
+        }
+        out[at] = info;
+    }
+    return n;
+}
+
 /* ---------------------------------------------------------------- mutexes */
 os_mutex_t os_mutex_create(void)
 {
