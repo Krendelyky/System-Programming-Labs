@@ -10,11 +10,11 @@ firmware does not print its own yet, docs/contracts.md section 6), port and
 the command line. Every console line follows unchanged, so the regular
 expressions of docs/contracts.md apply to it as they are.
 
-The run: stats_reset and stats (the COUNT counters are not reset, so
+The run: tasks, stats_reset and stats (the COUNT counters are not reset, so
 parse_log.py takes the difference to this first output), the --send commands
 one by one, --flood N copies of "config" without pauses (console flood
-scenario), then --duration seconds of listening, then stats and mem at the
-end. Before the final commands an empty line and a pause let the console
+scenario), then --duration seconds of listening, then stats, mem and tasks
+at the end. Before the final commands an empty line and a pause let the console
 finish what the flood left in its receive buffer, so stats is not glued to a
 half command. Needs pyserial.
 """
@@ -26,8 +26,10 @@ import subprocess
 import sys
 import time
 
-START = ["stats_reset", "stats"]
-FINISH = ["stats", "mem"]
+# "tasks" exists since LR4; older firmware answers "unknown command". It stops
+# the scheduler to scan the stacks, so it comes before stats_reset.
+START = ["tasks", "stats_reset", "stats"]
+FINISH = ["stats", "mem", "tasks"]
 FLOOD_COMMAND = "config"
 SETTLE_S = 2.0
 

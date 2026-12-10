@@ -44,6 +44,72 @@ def run_of(text=LOG):
     return parse_log.parse(io.StringIO(text))
 
 
+# The lines of the FreeRTOS firmware (tests/test_cli.c, App/experiments.c).
+OS_LOG = """\
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=32768
+TASKS n=2 t_us=10000000
+TASK name=imu num=1 prio=6 state=B cpu_us=1500000 cpu_pct=15.0
+TASK name=Tmr Svc num=2 prio=7 state=B cpu_us=100 cpu_pct=0.0
+MEM static=61234 heap=0 stack_reserved=1024 stack_used=180 stack_free=63000
+HEAP total=32768 free=9000 min_ever_free=8000
+TRACE n=3 span_us=1000 switches=77
+TRACE t_us=0 task=imu
+TRACE t_us=800 task=IDLE
+TRACE t_us=1000 task=imu
+SWITCH n=100 min_cycles=100 avg_cycles=101 max_cycles=200 min_ns=1190 avg_ns=1202 max_ns=2380
+TICK n=1000 min_cycles=100 avg_cycles=180 max_cycles=400 avg_ns=2142 max_ns=4761 cpu_ppm=2142
+EXP,inversion_mutex,build
+EXP,inversion_mutex,lock=mutex,high_wait_us=18000,mid_prev_us=118000
+EXP,inversion_mutex,lock=mutex,high_wait_us=20000,mid_prev_us=118000
+TASKS n=2 t_us=20000000
+TASK name=imu num=1 prio=6 state=B cpu_us=3300000 cpu_pct=16.5
+TASK name=Tmr Svc num=2 prio=7 state=B cpu_us=100 cpu_pct=0.0
+STACK name=imu size=1536 used=736 free=800
+STACK name=total size=1536 used=736 free=800
+"""
+
+
+class OsLinesTest(unittest.TestCase):
+    def test_cpu_share_is_taken_between_the_first_and_last_tasks_output(self):
+        rows, between = parse_log.cpu_table(run_of(OS_LOG)["snapshots"])
+        self.assertTrue(between)
+        self.assertEqual(rows[0], {"name": "imu", "prio": 6, "cpu_us": 1800000,
+                                   "cpu_pct": 18.0})
+        self.assertEqual(rows[1]["name"], "Tmr Svc")
+
+    def test_one_tasks_output_is_since_the_start(self):
+        rows, between = parse_log.cpu_table(run_of(OS_LOG)["snapshots"][:1])
+        self.assertFalse(between)
+        self.assertEqual(rows[0]["cpu_pct"], 15.0)
+
+    def test_kernel_heap_switch_and_stacks(self):
+        run = run_of(OS_LOG)
+        self.assertEqual(run["rtos"]["tick_hz"], 1000)
+        self.assertEqual(run["heap"]["min_ever_free"], 8000)
+        self.assertEqual(run["switch"]["avg_ns"], 1202)
+        self.assertEqual(run["tick"]["cpu_ppm"], 2142)
+        self.assertEqual(run["stacks"]["total"]["used"], 736)
+        self.assertEqual(run["other"], 0)
+
+    def test_trace_time_goes_to_the_task_until_the_next_switch(self):
+        rows = parse_log.trace_table(run_of(OS_LOG)["trace"])
+        self.assertEqual(rows[0], {"name": "imu", "runs": 2, "time_us": 800,
+                                   "share_pct": 80.0})
+        self.assertEqual(rows[1]["time_us"], 200)
+
+    def test_experiment_numbers(self):
+        rows = parse_log.exp_table(run_of(OS_LOG)["exp"])
+        wait = next(r for r in rows if r["key"] == "high_wait_us")
+        self.assertEqual((wait["count"], wait["min"], wait["avg"], wait["max"]),
+                         (2, 18000, 19000, 20000))
+        self.assertFalse(any(r["key"] == "lock" for r in rows))
+
+    def test_markdown_has_the_os_sections(self):
+        text = "\n".join(parse_log.markdown("S1", run_of(OS_LOG)))
+        for title in ("TASK", "STACK", "HEAP", "SWITCH", "TICK", "TRACE", "EXP"):
+            self.assertIn(f"({title})", text)
+
+
 class ParseTest(unittest.TestCase):
     def test_header(self):
         self.assertEqual(run_of()["header"]["git"], "4e2e669")

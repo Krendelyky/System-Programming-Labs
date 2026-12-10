@@ -6,7 +6,10 @@ usage: parse_log.py LOG... [--csv DIR]
 For every log prints a Markdown section: header of the run, task times
 (STAT), CPU load (LOAD), counters (COUNT), RAM use (MEM) and events (EVT) with
 min / avg / max / p99 of their value and the shortest interval between two
-events of the same name. With --csv the same tables also go to
+events of the same name. For the FreeRTOS firmware (LR4) also the CPU share
+and stack of every OS task (TASK, STACK), the kernel heap (HEAP), the context
+switch cost (SWITCH), tick cost (TICK), a summary of the last switch trace (TRACE) and the
+experiment lines (EXP). With --csv the same tables also go to
 DIR/<log name>_tasks.csv and DIR/<log name>_events.csv.
 
 Line formats and regular expressions: docs/contracts.md, section 6. If a log
@@ -30,10 +33,26 @@ LOAD = re.compile(r"^LOAD pct=(\d+) max_pct=(\d+)$")
 COUNT = re.compile(r"^COUNT((?: [a-z0-9_]+=\d+)+)$")
 MEM = re.compile(r"^MEM((?: [a-z0-9_]+=\d+)+)$")
 HEADER = re.compile(r"^# ([a-z_]+)=(.*)$")
+# LR4 (docs/contracts.md, section 6). Names of kernel tasks hold a space.
+RTOS = re.compile(r"^RTOS,OK,kernel=(\S+),tick_hz=(\d+),heap=(\d+)$")
+HEAP = re.compile(r"^HEAP((?: [a-z0-9_]+=\d+)+)$")
+TASKS = re.compile(r"^TASKS n=(\d+) t_us=(\d+)$")
+OS_TASK = re.compile(r"^TASK name=(.+?) num=(\d+) prio=(\d+) state=([RYBSD]) cpu_us=(\d+) "
+                     r"cpu_pct=(\d+\.\d)$")
+STACK = re.compile(r"^STACK name=(.+?) size=(\d+) used=(\d+) free=(\d+)$")
+TRACE = re.compile(r"^TRACE n=(\d+) span_us=(\d+) switches=(\d+)$")
+SWITCH_TO = re.compile(r"^TRACE t_us=(\d+) task=(.+)$")
+SWITCH = re.compile(r"^SWITCH((?: [a-z0-9_]+=\d+)+)$")
+TICK = re.compile(r"^TICK((?: [a-z0-9_]+=\d+)+)$")
+EXP = re.compile(r"^EXP,([a-z0-9_]+),(.+)$")
 
 TASK_FIELDS = ["name", "n", "min_us", "avg_us", "max_us", "period_ms", "jit_max_us", "missed"]
 EVENT_FIELDS = ["name", "count", "value_min", "value_avg", "value_max", "value_p99",
                 "gap_min_ms"]
+CPU_FIELDS = ["name", "prio", "cpu_us", "cpu_pct"]
+STACK_FIELDS = ["name", "size", "used", "free"]
+TRACE_FIELDS = ["name", "runs", "time_us", "share_pct"]
+EXP_FIELDS = ["experiment", "key", "count", "min", "avg", "max", "last"]
 
 
 def pairs(text):
@@ -43,7 +62,9 @@ def pairs(text):
 def parse(lines):
     """One run: header, last STAT per task, last LOAD, COUNT and MEM, all events."""
     run = {"header": {}, "tasks": {}, "load": None, "count": {}, "count_first": None,
-           "mem": None, "events": [], "other": 0}
+           "mem": None, "events": [], "other": 0,
+           "rtos": None, "heap": None, "snapshots": [], "stacks": {}, "trace": None,
+           "switch": None, "tick": None, "exp": []}
     in_count = False
     for raw in lines:
         line = raw.rstrip("\r\n")
@@ -70,6 +91,28 @@ def parse(lines):
             run["events"].append({"t_us": int(m[1]), "name": m[2],
                                   "boot": int(m[3]) if m[3] is not None else None,
                                   "value": int(m[4]) if m[4] is not None else None})
+        elif m := RTOS.match(line):
+            run["rtos"] = {"kernel": m[1], "tick_hz": int(m[2]), "heap": int(m[3])}
+        elif m := HEAP.match(line):
+            run["heap"] = pairs(m[1])
+        elif m := TASKS.match(line):
+            run["snapshots"].append({"t_us": int(m[2]), "tasks": {}})
+        elif (m := OS_TASK.match(line)) and run["snapshots"]:
+            run["snapshots"][-1]["tasks"][m[1]] = {"prio": int(m[3]), "cpu_us": int(m[5])}
+        elif m := STACK.match(line):
+            run["stacks"][m[1]] = {"name": m[1], "size": int(m[2]), "used": int(m[3]),
+                                   "free": int(m[4])}
+        elif m := TRACE.match(line):
+            run["trace"] = {"span_us": int(m[2]), "switches": int(m[3]), "records": []}
+        elif (m := SWITCH_TO.match(line)) and run["trace"]:
+            run["trace"]["records"].append((int(m[1]), m[2]))
+        elif m := SWITCH.match(line):
+            run["switch"] = pairs(m[1])
+        elif m := TICK.match(line):
+            run["tick"] = pairs(m[1])
+        elif m := EXP.match(line):
+            values = dict(p.split("=", 1) for p in m[2].split(",") if "=" in p)
+            run["exp"].append((m[1], values))
         elif line and not line.startswith("#"):
             run["other"] += 1
     return run
@@ -97,6 +140,83 @@ def event_table(events):
                        value_max=max(values), value_p99=p99(values))
         rows.append(row)
     return rows
+
+
+def cpu_table(snapshots):
+    """CPU time per OS task between the first and the last tasks output, or since
+    the start of the board if there is only one."""
+    if not snapshots:
+        return [], False
+    last = snapshots[-1]
+    first = snapshots[0] if len(snapshots) > 1 else {"t_us": 0, "tasks": {}}
+    window = last["t_us"] - first["t_us"]
+    rows = []
+    for name, task in last["tasks"].items():
+        used = task["cpu_us"] - first["tasks"].get(name, {}).get("cpu_us", 0)
+        rows.append({"name": name, "prio": task["prio"], "cpu_us": used,
+                     "cpu_pct": round(used * 100 / window, 1) if window > 0 else None})
+    return rows, len(snapshots) > 1
+
+
+def trace_table(trace):
+    """How often each task got the CPU in the trace and for how long: a task has
+    it until the next switch, so the last record only counts as a run."""
+    records = trace["records"]
+    rows = {}
+    for i, (t, name) in enumerate(records):
+        row = rows.setdefault(name, {"name": name, "runs": 0, "time_us": 0})
+        row["runs"] += 1
+        if i + 1 < len(records):
+            row["time_us"] += records[i + 1][0] - t
+    total = sum(r["time_us"] for r in rows.values())
+    for r in rows.values():
+        r["share_pct"] = round(r["time_us"] * 100 / total, 1) if total else None
+    return sorted(rows.values(), key=lambda r: -r["time_us"])
+
+
+def exp_table(lines):
+    """Every numeric key of every experiment: min, avg, max over its lines."""
+    values = {}
+    for name, keys in lines:
+        for key, text in keys.items():
+            if re.fullmatch(r"-?\d+", text):
+                values.setdefault((name, key), []).append(int(text))
+    return [{"experiment": name, "key": key, "count": len(v), "min": min(v),
+             "avg": round(sum(v) / len(v)), "max": max(v), "last": v[-1]}
+            for (name, key), v in values.items()]
+
+
+def os_markdown(run):
+    out = []
+    if run["rtos"]:
+        out += ["Ядро: FreeRTOS {kernel}, тік {tick_hz} Гц, heap {heap} байт".format(**run["rtos"]),
+                ""]
+    rows, between = cpu_table(run["snapshots"])
+    if rows:
+        title = "за прогін" if between else "від старту плати"
+        out += [f"### Процесорний час задач ОС (TASK), {title}", ""]
+        out += md_table(CPU_FIELDS, rows) + [""]
+    if run["stacks"]:
+        out += ["### Стеки задач (STACK), байти", ""]
+        out += md_table(STACK_FIELDS, list(run["stacks"].values())) + [""]
+    if run["heap"]:
+        out += ["### Heap ядра (HEAP), байти", ""]
+        out += md_table(list(run["heap"]), [run["heap"]]) + [""]
+    if run["switch"]:
+        out += ["### Перемикання задач (SWITCH)", ""]
+        out += md_table(list(run["switch"]), [run["switch"]]) + [""]
+    if run["tick"]:
+        out += ["### Обробник тіку (TICK)", ""]
+        out += md_table(list(run["tick"]), [run["tick"]]) + [""]
+    if run["trace"] and run["trace"]["records"]:
+        trace = run["trace"]
+        out += [f"### Трасування (TRACE): {len(trace['records'])} перемикань за "
+                f"{trace['span_us']} мкс", ""]
+        out += md_table(TRACE_FIELDS, trace_table(trace)) + [""]
+    if run["exp"]:
+        out += ["### Експерименти (EXP)", ""]
+        out += md_table(EXP_FIELDS, exp_table(run["exp"])) + [""]
+    return out
 
 
 def cell(v):
@@ -143,7 +263,9 @@ def markdown(title, run):
         out += ["### Події (EVT)", ""]
         out += md_table(EVENT_FIELDS, event_table(run["events"]))
         out.append("")
-    if not (run["tasks"] or run["count"] or run["events"] or run["mem"]):
+    os_part = os_markdown(run)
+    out += os_part
+    if not (run["tasks"] or run["count"] or run["events"] or run["mem"] or os_part):
         out += ["Рядків вимірювань у лозі немає.", ""]
     return out
 
