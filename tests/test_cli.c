@@ -4,6 +4,8 @@
 #include "cli.h"
 #include "fake_flash.h"
 #include "fake_board.h"
+#include "marker.h"
+#include "metrics.h"
 #include "fake_os.h"
 #include "sensor_fixtures.h"
 #include "unity.h"
@@ -72,7 +74,7 @@ static void test_help(void)
         "          uart\r\n"
         "          config, mode cargo|site, set <name> <value>, arm, disarm,\r\n"
         "          seal <password>, unseal <password>\r\n"
-        "          log, dump <n>, stats, stats_reset, mem, tasks\r\n",
+        "          log, dump <n>, stats, stats_reset, mem, tasks, trace, swcost, tickcost\r\n",
         out());
 }
 
@@ -94,6 +96,75 @@ static void test_tasks_lists_every_task(void)
         "STACK name=console size=3072 used=1072 free=2000\r\n"
         "STACK name=total size=4608 used=1808 free=2800\r\n",
         out());
+}
+
+static void test_trace_prints_the_switches_by_name(void)
+{
+    (void)os_task_create(NULL, "imu", 384, 6, NULL);
+    (void)os_task_create(NULL, "console", 768, 2, NULL);
+    fake_os_trace[0] = (os_switch_t){ .t_us = 5000, .number = 2 };
+    fake_os_trace[1] = (os_switch_t){ .t_us = 5100, .number = 1 };
+    fake_os_trace[2] = (os_switch_t){ .t_us = 6000, .number = 9 };
+    fake_os_trace_len = 3;
+    fake_os_switches = 77;
+    cli_exec("trace");
+    TEST_ASSERT_EQUAL_STRING("TRACE n=3 span_us=1000 switches=77\r\n"
+                             "TRACE t_us=0 task=console\r\n"
+                             "TRACE t_us=100 task=imu\r\n"
+                             "TRACE t_us=1000 task=gone\r\n",
+                             out());
+}
+
+static void test_tickcost_reports_the_tick_interrupt(void)
+{
+    fake_os_tick_cost = (os_tick_cost_t){ .count = 1000, .min_cycles = 100, .max_cycles = 400,
+                                          .sum_cycles = 180000 };
+    cli_exec("tickcost");
+    TEST_ASSERT_EQUAL_STRING("TICK n=1000 min_cycles=100 avg_cycles=180 max_cycles=400 "
+                             "avg_ns=2142 max_ns=4761 cpu_ppm=2142\r\n",
+                             out());
+}
+
+static unsigned wakes;
+
+/* The probe runs inside os_notify(), 100 cycles later, 200 for the last one. */
+static void wake_probe(os_task_t t)
+{
+    (void)t;
+    fake_board_cycles += ++wakes == 100U ? 200U : 100U;
+    metrics_probe_woken();
+}
+
+static void test_swcost_times_the_wake_up(void)
+{
+    metrics_start();
+    wakes = 0;
+    fake_os_on_notify = wake_probe;
+    cli_exec("swcost");
+    TEST_ASSERT_EQUAL_STRING("SWITCH n=100 min_cycles=100 avg_cycles=101 max_cycles=200 "
+                             "min_ns=1190 avg_ns=1202 max_ns=2380\r\n",
+                             out());
+    /* The console's own pulse, 100 samples, the tail of the console's hold. */
+    TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level);
+    unsigned rises = 0;
+    for (unsigned k = 0; k < fake_board_marker.writes; k++) {
+        rises += fake_board_marker.log[k] == 1 && (k == 0 || fake_board_marker.log[k - 1] == 0);
+    }
+    TEST_ASSERT_EQUAL_UINT(102, rises);
+}
+
+static void test_swcost_keeps_the_pulse_of_another_hold(void)
+{
+    metrics_start();
+    wakes = 0;
+    fake_os_on_notify = wake_probe;
+    marker_hold(); /* an incident waiting for its picture */
+    cli_exec("swcost");
+    TEST_ASSERT_EQUAL_INT(1, fake_board_marker.level);
+    for (unsigned k = 0; k < fake_board_marker.writes; k++) {
+        TEST_ASSERT_EQUAL_INT(1, fake_board_marker.log[k]);
+    }
+    marker_release();
 }
 
 /* Marker high for exactly the duration of the command (analyzer trigger). */
@@ -586,6 +657,10 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_help);
     RUN_TEST(test_tasks_lists_every_task);
+    RUN_TEST(test_trace_prints_the_switches_by_name);
+    RUN_TEST(test_tickcost_reports_the_tick_interrupt);
+    RUN_TEST(test_swcost_times_the_wake_up);
+    RUN_TEST(test_swcost_keeps_the_pulse_of_another_hold);
     RUN_TEST(test_marker_frames_every_command);
     RUN_TEST(test_i2c_ids_and_calibration);
     RUN_TEST(test_i2c_calibration_read_failure);

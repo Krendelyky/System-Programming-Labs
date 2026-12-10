@@ -17,6 +17,7 @@
 #include "sensors.h"
 #include "settings.h"
 #include "marker.h"
+#include "metrics.h"
 #include "snapshot.h"
 
 /* One write per line: lines of different tasks never mix (LR4). */
@@ -555,6 +556,7 @@ void app_start(void)
     cli_start();
     assign("console", GROUP_CONSOLE);
     spawn(console_task, "console", CONSOLE_TASK_STACK_WORDS, CONSOLE_TASK_PRIORITY);
+    metrics_start(); /* the task the swcost command measures against */
     button_init(&button);
     assign("button", GROUP_BUTTON);
     button_waker = spawn(button_task, "button", BUTTON_TASK_STACK_WORDS, BUTTON_TASK_PRIORITY);

@@ -69,6 +69,10 @@ void rtos_assert_failed(const char *file, int line);
 #define configRUN_TIME_COUNTER_TYPE             uint64_t
 #define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS() /* DWT is started in board_init() */
 #define portGET_RUN_TIME_COUNTER_VALUE()        board_micros()
+/* LR4: every switch goes to the trace and the switch counter. The macro is
+ * expanded inside tasks.c, where pxCurrentTCB is known. */
+void os_trace_switched_in(uint32_t task_number);
+#define traceTASK_SWITCHED_IN() os_trace_switched_in((uint32_t)pxCurrentTCB->uxTCBNumber)
 
 #define configASSERT(x)                                                                            \
     do {                                                                                           \
@@ -91,7 +95,7 @@ void rtos_assert_failed(const char *file, int line);
 /* The port's handlers take the CMSIS names: stm32f4xx_it.c no longer has them. */
 #define vPortSVCHandler    SVC_Handler
 #define xPortPendSVHandler PendSV_Handler
-#define xPortSysTickHandler SysTick_Handler
+/* SysTick_Handler is in Platform/os_freertos.c: it times xPortSysTickHandler. */
 
 /* ------------------------------------------------------ API included */
 #define INCLUDE_vTaskPrioritySet             1

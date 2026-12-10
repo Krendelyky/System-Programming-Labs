@@ -139,7 +139,7 @@ static void cmd_help(void)
     out("          uart");
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
-    out("          log, dump <n>, stats, stats_reset, mem, tasks");
+    out("          log, dump <n>, stats, stats_reset, mem, tasks, trace, swcost, tickcost");
 }
 
 /* IDs of the GY-89 sensors, then a multi-byte read: the 22 BMP180 calibration bytes. */
@@ -571,6 +571,12 @@ void cli_exec(const char *s)
         metrics_heap(print_line, NULL);
     } else if (strcmp(s, "tasks") == 0) {
         metrics_tasks(print_line, NULL);
+    } else if (strcmp(s, "trace") == 0) {
+        metrics_trace(print_line, NULL);
+    } else if (strcmp(s, "swcost") == 0) {
+        metrics_switch_cost(print_line, NULL);
+    } else if (strcmp(s, "tickcost") == 0) {
+        metrics_tick_cost(print_line, NULL);
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
         out("unknown command: %s (try help)", s);
     }

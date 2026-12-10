@@ -22,6 +22,14 @@ void marker_hold(void);
 /* Closes a hold; the last one lowers the pin. Extra calls are ignored. */
 void marker_release(void);
 
+/*
+ * For a measurement that draws pulses inside its own hold (swcost): drop takes
+ * the pin low only while that hold is the only one, so a pulse of another user
+ * (FR-09) is never cut; raise puts it back while any hold is open.
+ */
+void marker_drop(void);
+void marker_raise(void);
+
 /* Open holds, for the tests. */
 uint32_t marker_holds(void);
 
