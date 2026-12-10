@@ -98,7 +98,7 @@ extern volatile uint64_t os_switched_in_us;
 /* ------------------------------------------------------ API included */
 #define INCLUDE_vTaskPrioritySet             1
 #define INCLUDE_uxTaskPriorityGet            1
-#define INCLUDE_vTaskDelete                  0
+#define INCLUDE_vTaskDelete                  1 /* the start task ends (3.15) */
 #define INCLUDE_vTaskSuspend                 1
 #define INCLUDE_xTaskDelayUntil              1
 #define INCLUDE_vTaskDelay                   1

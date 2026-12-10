@@ -16,9 +16,8 @@
  * LR4: creates the OS tasks and lets them run once everything is set up. */
 void app_start(void);
 
-/* Host tests: every due task of the table in app.c runs once, the ones of the OS
- * tasks first, then a pass of the super loop. On the board the OS tasks run
- * their groups themselves. */
+/* Host tests: every due task of the table in app.c runs once, in table order.
+ * On the board the OS tasks run their groups themselves. */
 void app_tick(void);
 
 /* The event queue of the running application (valid after app_start()). */
@@ -30,7 +29,8 @@ const button_t *app_button(void);
 /* The task table: a test runs one OS task's group with sched_run_group(). */
 sched_t *app_sched(void);
 
-/* app_start(), then the super loop (group 0) forever. Never returns. */
+/* The body of the start task (board_start_os): app_start(), then it returns and
+ * the start task ends; the OS tasks run the product from then on (LR4, 3.15). */
 void app_run(void);
 
 #endif /* APP_APP_H */

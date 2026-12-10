@@ -141,8 +141,9 @@ void board_mem_read(board_mem_t *m);
 
 /**
  * LR4: run body (app_run) as a FreeRTOS task and start the scheduler. Prints
- * "RTOS,OK,kernel=..,tick_hz=..,heap=.." first. Never returns. Only main.c
- * calls it; App/ does not see the kernel.
+ * "RTOS,OK,kernel=..,tick_hz=..,heap=.." first. When body returns the task is
+ * deleted (3.15). Never returns itself. Only main.c calls it; App/ does not see
+ * the kernel.
  */
 void board_start_os(void (*body)(void));
 

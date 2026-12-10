@@ -1,10 +1,8 @@
 /*
- * Super loop scheduler (LR3): a table of tasks, each either periodic or polled on
- * every pass. Cooperative: a task runs to completion, nothing preempts it.
- *
- * LR4: an entry may belong to a group other than 0. Such entries are run by an
- * OS task (sched_run_group) instead of the loop pass, with the same timing
- * statistics, so the STAT lines keep their meaning while the loop shrinks.
+ * Task table with timing statistics. LR3 ran it as a super loop; LR4 (3.15)
+ * runs each group of entries from its own OS task (sched_run_group), so the
+ * STAT lines keep their meaning. An entry is either periodic or runs every time
+ * its group runs. Within a group the entries run to completion, in table order.
  */
 #ifndef APP_SCHED_H
 #define APP_SCHED_H
@@ -26,7 +24,7 @@ typedef struct {
     uint32_t period_ms; /* 0: run on every pass */
     sched_fn_t run;
     void *ctx;
-    uint8_t group; /* 0: the super loop; else the OS task that runs it (LR4) */
+    uint8_t group; /* the OS task that runs it (app.c); 0 on the board: nobody */
     /* state, owned by the scheduler */
     uint32_t next_ms;
     uint32_t runs;
@@ -44,7 +42,6 @@ typedef struct {
     /* LR4 (3.14), see sched_use_kernel_time(); by default micros and NULL. */
     uint64_t (*cpu_us)(void);  /* CPU time of the calling task */
     uint64_t (*idle_us)(void); /* CPU time of the idle task; NULL: LOAD = busy_us */
-    perf_stat_t pass;          /* duration of a whole pass of the loop */
     uint64_t window_start_us, busy_us, window_idle_us;
     uint32_t load_pct, load_max_pct; /* last full window and the worst one */
 } sched_t;
@@ -53,15 +50,14 @@ typedef struct {
 void sched_init(sched_t *s, sched_task_t *tasks, size_t count, const sys_clock_t *clk,
                 uint64_t (*micros)(void));
 
-/* One pass of the main loop: runs every due task of group 0 once, in table order. */
-void sched_pass(sched_t *s);
-
-/* LR4: runs every due task of one group once, in table order (called by the OS
- * task of that group). True if any of them did work. */
+/* Runs every due task of one group once, in table order (called by the OS task
+ * of that group), and closes the LOAD window when it is over. True if any of
+ * them did work. */
 bool sched_run_group(sched_t *s, uint8_t group);
 
-/* Host tests: sched_run_group() for every group but 0, in table order. */
-void sched_run_groups(sched_t *s);
+/* Host tests: every due task of the table once, in table order, whatever its
+ * group (on the board the OS tasks do that between them). */
+void sched_run_all(sched_t *s);
 
 /*
  * LR4 (3.14): under preemption the wall time of a run includes the tasks that
@@ -79,7 +75,7 @@ bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_
 /* Starts the measurements anew (the schedule is not touched). */
 void sched_reset_stats(sched_t *s);
 
-/* One STAT line per task, one for the loop pass and a LOAD line. */
+/* One STAT line per task and a LOAD line. */
 void sched_report(const sched_t *s, void (*print)(void *ctx, const char *line), void *ctx);
 
 #endif /* APP_SCHED_H */

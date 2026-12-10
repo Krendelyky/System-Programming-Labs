@@ -229,8 +229,8 @@ static bool task_button(void *ctx)
     return true;
 }
 
-/* The main loop, in the order the tasks run within one pass. LR4: entries of a
- * group other than 0 are run by an OS task instead (docs/rtos-design.md). */
+/* The task table (LR3: the super loop). LR4: every entry is run by the OS task
+ * of its group, assigned in app_start() (docs/rtos-design.md). */
 static sched_task_t tasks[] = {
     { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
     { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
@@ -568,8 +568,7 @@ void app_start(void)
 
 void app_tick(void)
 {
-    sched_run_groups(&sched);
-    sched_pass(&sched);
+    sched_run_all(&sched);
 }
 
 const sensors_t *app_sensors(void)
@@ -602,13 +601,8 @@ const button_t *app_button(void)
     return &button;
 }
 
-/* Never returns, so the host tests cannot call it: excluded from coverage. */
-/* LCOV_EXCL_START */
+/* LR4 (3.15): nothing is left of the super loop; the OS tasks run the table. */
 void app_run(void)
 {
     app_start();
-    for (;;) {
-        sched_pass(&sched); /* what is left of the super loop */
-    }
 }
-/* LCOV_EXCL_STOP */

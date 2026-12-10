@@ -251,7 +251,7 @@ static void test_button_press_is_logged_with_latency(void)
  * end of the start (one notification each). */
 static void test_start_creates_the_tasks(void)
 {
-    app_start();
+    app_run(); /* LR4: only the start, then the OS tasks run the product */
     static const struct {
         const char *name;
         unsigned priority;
@@ -264,6 +264,17 @@ static void test_start_creates_the_tasks(void)
         TEST_ASSERT_NOT_NULL_MESSAGE(t, want[i].name);
         TEST_ASSERT_EQUAL_MESSAGE(want[i].priority, t->priority, want[i].name);
         TEST_ASSERT_EQUAL_MESSAGE(1, t->notified, want[i].name);
+    }
+}
+
+/* LR4 (3.15): no super loop is left, so an entry outside every OS task (group 0)
+ * would never run on the board. */
+static void test_every_entry_has_an_os_task(void)
+{
+    app_start();
+    const sched_t *s = app_sched();
+    for (size_t i = 0; i < s->count; i++) {
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(0, s->tasks[i].group, s->tasks[i].name);
     }
 }
 
@@ -299,6 +310,7 @@ int main(void)
     RUN_TEST(test_unreadable_settings_lock_the_device);
     RUN_TEST(test_button_press_is_logged_with_latency);
     RUN_TEST(test_start_creates_the_tasks);
+    RUN_TEST(test_every_entry_has_an_os_task);
     RUN_TEST(test_event_wakes_the_logger);
     return UNITY_END();
 }

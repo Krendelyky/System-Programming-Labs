@@ -18,7 +18,6 @@ void sched_reset_stats(sched_t *s)
         t->last_start_us = 0;
         memset(&t->time, 0, sizeof t->time);
     }
-    memset(&s->pass, 0, sizeof s->pass);
     s->window_start_us = s->micros();
     s->window_idle_us = s->idle_us != NULL ? s->idle_us() : 0U;
     s->busy_us = 0;
@@ -134,17 +133,16 @@ bool sched_run_group(sched_t *s, uint8_t group)
             worked = true;
         }
     }
-    close_load_window(s, s->micros()); /* LR4: the loop pass is not the only one */
+    close_load_window(s, s->micros());
     return worked;
 }
 
-void sched_run_groups(sched_t *s)
+void sched_run_all(sched_t *s)
 {
     for (size_t i = 0; i < s->count; i++) {
-        if (s->tasks[i].group != 0U) {
-            (void)run_if_due(s, &s->tasks[i]);
-        }
+        (void)run_if_due(s, &s->tasks[i]);
     }
+    close_load_window(s, s->micros());
 }
 
 bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_t group)
@@ -156,15 +154,6 @@ bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_
         }
     }
     return false;
-}
-
-void sched_pass(sched_t *s)
-{
-    const uint64_t pass_start = s->micros();
-    (void)sched_run_group(s, 0U);
-    const uint64_t end = s->micros();
-    perf_add(&s->pass, (uint32_t)(end - pass_start));
-    close_load_window(s, end);
 }
 
 void sched_report(const sched_t *s, void (*print)(void *ctx, const char *line), void *ctx)
@@ -179,8 +168,6 @@ void sched_report(const sched_t *s, void (*print)(void *ctx, const char *line), 
                        (unsigned long)t->missed);
         print(ctx, line);
     }
-    perf_format(line, sizeof line, "loop", &s->pass);
-    print(ctx, line);
     (void)snprintf(line, sizeof line, "LOAD pct=%lu max_pct=%lu", (unsigned long)s->load_pct,
                    (unsigned long)s->load_max_pct);
     print(ctx, line);
