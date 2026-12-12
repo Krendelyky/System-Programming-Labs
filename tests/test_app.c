@@ -267,7 +267,7 @@ static void test_start_creates_the_tasks(void)
     }
 }
 
-/* LR4 (3.15): no super loop is left, so an entry outside every OS task (group 0)
+/* LR4: no super loop is left, so an entry outside every OS task (group 0)
  * would never run on the board. */
 static void test_every_entry_has_an_os_task(void)
 {

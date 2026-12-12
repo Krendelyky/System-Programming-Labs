@@ -1,6 +1,6 @@
 IMAGE ?= stm32-build
-# LR4: EXP=<name> builds an experiment into firmware/build-<name>/ (5.2);
-# TICK_HZ=<n> changes the kernel tick, firmware/build[-<name>]-tick<n>/ (5.7).
+# LR4: EXP=<name> builds an experiment into firmware/build-<name>/;
+# TICK_HZ=<n> changes the kernel tick, firmware/build[-<name>]-tick<n>/.
 EXP ?=
 TICK_HZ ?=
 FW_BUILD = firmware/build$(if $(EXP),-$(EXP))$(if $(TICK_HZ),-tick$(TICK_HZ))

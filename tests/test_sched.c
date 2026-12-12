@@ -167,7 +167,7 @@ static void test_group_runs_apart(void)
     TEST_ASSERT_EQUAL_UINT32(0, tasks[0].missed);
 }
 
-/* LR4 (3.14): with kernel time LOAD is what the idle task did not get, and a
+/* LR4: with kernel time LOAD is what the idle task did not get, and a
  * run costs the CPU time of its task, not the wall time with preemptions. */
 static uint64_t idle_total_us, cpu_total_us;
 

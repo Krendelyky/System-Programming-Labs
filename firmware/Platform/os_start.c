@@ -1,8 +1,7 @@
 /*
- * Start of FreeRTOS. Stage 1 of LR4 ran the whole LR3 super loop in this task;
- * since 3.15 it only runs the start of the product (app_run: self-test, setup,
- * creation of the OS tasks) and then deletes itself, which gives its stack back
- * to the heap.
+ * Start of FreeRTOS. This task only runs the start of the product (app_run:
+ * self-test, setup, creation of the OS tasks) and then deletes itself, which
+ * gives its stack back to the heap.
  */
 #include <stdio.h>
 #include <string.h>

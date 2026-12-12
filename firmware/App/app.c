@@ -605,7 +605,7 @@ const button_t *app_button(void)
     return &button;
 }
 
-/* LR4 (3.15): nothing is left of the super loop; the OS tasks run the table. */
+/* LR4: nothing is left of the super loop; the OS tasks run the table. */
 void app_run(void)
 {
     app_start();

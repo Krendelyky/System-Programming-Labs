@@ -18,7 +18,7 @@ EXP_DEFS  = -DEXPERIMENT=\"$(EXP)\" -DEXP_$(shell echo '$(EXP)' | tr 'a-z-' 'A-Z
 BUILD_DIR := $(BUILD_DIR)-$(EXP)
 endif
 
-# LR4 (5.7): TICK_HZ=<n> sets configTICK_RATE_HZ (default 1000 in
+# LR4: TICK_HZ=<n> sets configTICK_RATE_HZ (default 1000 in
 # FreeRTOSConfig.h) and builds into build[-<exp>]-tick<n>/.
 TICK_HZ ?=
 ifneq ($(TICK_HZ),)

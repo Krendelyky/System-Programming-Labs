@@ -1,5 +1,5 @@
 /*
- * OS scenarios of LR4 (stage 5). Built only with `make build EXP=<name>`
+ * OS scenarios of LR4. Built only with `make build EXP=<name>`
  * (firmware/Makefile defines EXPERIMENT and EXP_<NAME>); the product build and
  * the host tests see an empty experiments_start().
  */
@@ -57,7 +57,7 @@ static void start(void)
 /* ---------------------------------------------------- priority inversion */
 #elif defined(EXP_INVERSION_MUTEX) || defined(EXP_INVERSION_SEM)
 /*
- * Priority inversion (5.3). Three tasks and one shared resource, every 2 s:
+ * Priority inversion. Three tasks and one shared resource, every 2 s:
  *   low  (2): takes the lock and works 20 ms with it;
  *   high (5): 2 ms later wants the same lock;
  *   mid  (3): 4 ms later works 100 ms without any lock.
@@ -152,7 +152,7 @@ static void start(void)
 /* ------------------------------------------------------------ starvation */
 #elif defined(EXP_STARVATION)
 /*
- * Starvation (5.4). Every 10 s a busy task of priority 5 works 3 s without
+ * Starvation. Every 10 s a busy task of priority 5 works 3 s without
  * blocking. A probe of priority 2 (as console, logger, recovery) wants to run
  * every 10 ms and reports its worst lateness per round: about 3000 ms, while
  * imu (6) keeps its 10 ms (STAT accel) and the console does not answer.
@@ -207,7 +207,7 @@ static void start(void)
 /* ----------------------------------------------------------------- flood */
 #elif defined(EXP_FLOOD)
 /*
- * Event flood (5.5). Every 5 s a task of priority 4 (above events, 3) pushes 64
+ * Event flood. Every 5 s a task of priority 4 (above events, 3) pushes 64
  * events at once into the queue of 16 (EVENTS_CAPACITY). The events task cannot
  * drain it in between, so about 48 are dropped and counted (events.dropped, the
  * EVENTS line of stats); the 16 kept are logged normally. Marker: EVENT_LIGHT
@@ -250,7 +250,7 @@ static void start(void)
 /* ---------------------------------------------------------- stack, heap */
 #elif defined(EXP_STACK_OVERFLOW)
 /*
- * Stack overflow (5.6). A task of 256 words (1 KB, room for the EXP line
+ * Stack overflow. A task of 256 words (1 KB, room for the EXP line
  * itself) goes one 64 byte frame deeper every 500 ms and prints the depth.
  * Within a few steps the kernel check (configCHECK_FOR_STACK_OVERFLOW 2) stops
  * the firmware: "FATAL stack overflow in exp_stack".
@@ -294,7 +294,7 @@ static void start(void)
 
 #elif defined(EXP_HEAP_EXHAUST)
 /*
- * Heap exhaustion (5.6). After the start, 1 KB more of the kernel heap every
+ * Heap exhaustion. After the start, 1 KB more of the kernel heap every
  * 500 ms, with the free bytes printed each time. When it runs out the malloc
  * failed hook stops the firmware: "FATAL heap exhausted, free=...". The first
  * line shows what the product left free of configTOTAL_HEAP_SIZE (32 KB).
