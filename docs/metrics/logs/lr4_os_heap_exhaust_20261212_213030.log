@@ -1,0 +1,43 @@
+# scenario=lr4_os_heap_exhaust
+# git=bedc511
+# date=2026-12-12T21:30:30
+# port=/dev/ttyACM0
+# cmd=run_log.py lr4_os_heap_exhaust --out /home/tokariuk/w4/runs/docs/metrics/logs --duration 40
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+SELFTEST,lsm303d_acc,OK,x_mg=-16,y_mg=-57,z_mg=-915,acc_mg=916
+SELFTEST,lsm303d_mag,OK,x_mgauss=948,y_mgauss=-205,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1575,y_mdps=-700,z_mdps=-1015
+SELFTEST,bmp180_data,OK,t_c=27.2,p_pa=96908
+SELFTEST,summary,OK,pass=10,fail=0
+JOURNAL,OK,boot=91,records=23
+EXP,heap_exhaust,build
+========================================
+
+console ready, type help
+> EXP,heap_exhaust,taken=0,free=12432
+EXP,heap_exhaust,taken=1024,free=11400
+EXP,heap_exhaust,taken=2048,free=10368
+EXP,heap_exhaust,taken=3072,free=9336
+EXP,heap_exhaust,taken=4096,free=8304
+EXP,heap_exhaust,taken=5120,free=7272
+EXP,heap_exhaust,taken=6144,free=6240
+EXP,heap_exhaust,taken=7168,free=5208
+EXP,heap_exhaust,taken=8192,free=4176
+EXP,heap_exhaust,taken=9216,free=3144
+EXP,heap_exhaust,taken=10240,free=2112
+EXP,heap_exhaust,taken=11264,free=1080
+FATAL heap exhausted, free=1080

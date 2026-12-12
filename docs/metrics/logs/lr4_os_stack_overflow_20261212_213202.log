@@ -1,0 +1,43 @@
+# scenario=lr4_os_stack_overflow
+# git=bedc511
+# date=2026-12-12T21:32:02
+# port=/dev/ttyACM0
+# cmd=run_log.py lr4_os_stack_overflow --out /home/tokariuk/w4/runs/docs/metrics/logs --duration 30
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=-55,z_mg=-914,acc_mg=915
+SELFTEST,lsm303d_mag,OK,x_mgauss=947,y_mgauss=-205,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1593,y_mdps=-578,z_mdps=-718
+SELFTEST,bmp180_data,OK,t_c=27.1,p_pa=96920
+SELFTEST,summary,OK,pass=10,fail=0
+JOURNAL,OK,boot=93,records=23
+EXP,stack_overflow,build
+========================================
+
+console ready, type help
+> EXP,stack_overflow,depth=1,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=2,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=3,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=4,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=5,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=6,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=7,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=8,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=9,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=10,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=11,frame_bytes=64,stack_bytes=1024
+EXP,stack_overflow,depth=12,frame_bytes=64,stack_bytes=1024
+FATAL stack overflow in exp_stack

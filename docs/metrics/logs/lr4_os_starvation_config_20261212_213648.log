@@ -1,0 +1,23 @@
+# scenario=lr4_os_starvation_config
+# git=bedc511
+# date=2026-12-12T21:36:48
+# port=/dev/ttyACM0
+# cmd=config sent 0.5 s after the second hog=start; host_ms = host time since start
+[host_ms=906] EXP,starvation,hog=start,probe_late_max_ms=3000
+[host_ms=3876] EXP,starvation,hog=stop
+[host_ms=10823] EXP,starvation,hog=start,probe_late_max_ms=3000
+[host_ms=11323] >>> config
+[host_ms=13790] EXP,starvation,hog=stop
+[host_ms=13790] config
+[host_ms=13790] CFG,OK,mode=cargo,armed=1,sealed=0
+[host_ms=13790] CFG,shock_mg=3000
+[host_ms=13790] CFG,tilt_deg=60
+[host_ms=13790] CFG,tilt_ms=1000
+[host_ms=13790] CFG,rotation_dps=300
+[host_ms=13790] CFG,altitude_dm=50
+[host_ms=13790] CFG,temp_min_dc=20
+[host_ms=13790] CFG,temp_max_dc=80
+[host_ms=13790] CFG,temp_ms=60000
+[host_ms=13790] CFG,vibration_mg=100
+[host_ms=13790] CFG,door_mgauss=150
+[host_ms=13790] CFG,light_pct=200

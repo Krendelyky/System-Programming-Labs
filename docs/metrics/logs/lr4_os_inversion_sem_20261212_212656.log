@@ -1,0 +1,180 @@
+# scenario=lr4_os_inversion_sem
+# git=bedc511
+# date=2026-12-12T21:26:56
+# port=/dev/ttyACM0
+# cmd=run_log.py lr4_os_inversion_sem --out /home/tokariuk/w4/runs/docs/metrics/logs --duration 60
+SELFTEST,lsm303d_acc,OK,x_mg=-13,y_mg=-56,z_mg=-918,acc_mg=919
+SELFTEST,lsm303d_mag,OK,x_mgauss=949,y_mgauss=-205,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1645,y_mdps=-630,z_mdps=-980
+SELFTEST,bmp180_data,OK,t_c=27.1,p_pa=96935
+SELFTEST,summary,OK,pass=10,fail=0
+JOURNAL,OK,boot=86,records=23
+EXP,inversion_sem,build
+========================================
+
+console ready, type help
+> tasks
+TASKS n=15 t_us=572904
+TASK name=app num=1 prio=1 state=Y cpu_us=569593 cpu_pct=99.4
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=0 cpu_pct=0.0
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=238 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=22 cpu_pct=0.0
+TASK name=recovery num=5 prio=2 state=B cpu_us=21 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=177 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=28 cpu_pct=0.0
+TASK name=exp_low num=8 prio=2 state=B cpu_us=10 cpu_pct=0.0
+TASK name=exp_mid num=9 prio=3 state=B cpu_us=11 cpu_pct=0.0
+TASK name=exp_high num=10 prio=5 state=B cpu_us=10 cpu_pct=0.0
+TASK name=camera num=11 prio=1 state=Y cpu_us=128 cpu_pct=0.0
+TASK name=imu num=12 prio=6 state=B cpu_us=23 cpu_pct=0.0
+TASK name=console num=13 prio=2 state=R cpu_us=708 cpu_pct=0.1
+TASK name=swprobe num=14 prio=7 state=B cpu_us=10 cpu_pct=0.0
+TASK name=button num=15 prio=5 state=B cpu_us=9 cpu_pct=0.0
+STACK name=app size=6144 used=1184 free=4960
+STACK name=IDLE size=512 used=44 free=468
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=132 free=892
+STACK name=recovery size=1536 used=132 free=1404
+STACK name=logger size=1536 used=476 free=1060
+STACK name=events size=2048 used=164 free=1884
+STACK name=exp_low size=1024 used=116 free=908
+STACK name=exp_mid size=1024 used=116 free=908
+STACK name=exp_high size=1024 used=116 free=908
+STACK name=camera size=2048 used=388 free=1660
+STACK name=imu size=1536 used=132 free=1404
+STACK name=console size=3072 used=680 free=2392
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=124 free=900
+STACK name=total size=25088 used=4036 free=21052
+> stats_reset
+STAT,reset
+> stats
+STAT name=accel n=41 min_us=942 avg_us=942 max_us=942 period_ms=10 jit_max_us=0 missed=0
+STAT name=gyro n=42 min_us=851 avg_us=851 max_us=852 period_ms=10 jit_max_us=0 missed=0
+STAT name=mag n=2 min_us=852 avg_us=852 max_us=852 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=1 min_us=2017 avg_us=2017 max_us=2017 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=47 min_us=17 avg_us=17 max_us=18 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=6 avg_us=422 max_us=2505 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+SELFTEST,lsm303d_acc,OK,x_mg=-16,y_mg=-57,z_mg=-915,acc_mg=916
+SELFTEST,lsm303d_mag,OK,x_mgauss=947,y_mgauss=-204,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1540,y_mdps=-718,z_mdps=-823
+SELFTEST,bmp180_data,OK,t_c=27.1,p_pa=96915
+SELFTEST,summary,OK,pass=10,fail=0
+JOURNAL,OK,boot=87,records=23
+EXP,inversion_sem,build
+========================================
+
+console ready, type help
+> EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100001
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100002
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100002
+EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100002
+
+> EXP,inversion_sem,lock=semaphore,high_wait_us=102047,mid_prev_us=100002
+stats
+STAT name=accel n=5806 min_us=941 avg_us=941 max_us=943 period_ms=10 jit_max_us=4 missed=1
+STAT name=gyro n=6183 min_us=851 avg_us=851 max_us=852 period_ms=10 jit_max_us=9 missed=1
+STAT name=mag n=387 min_us=852 avg_us=852 max_us=852 period_ms=160 jit_max_us=10005 missed=0
+STAT name=baro n=61 min_us=292 avg_us=292 max_us=293 period_ms=1000 jit_max_us=871 missed=1
+STAT name=baro_poll n=122 min_us=588 avg_us=685 max_us=783 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=62 min_us=1963 avg_us=2019 max_us=2023 period_ms=1000 jit_max_us=102979 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=94835 missed=1
+STAT name=monitor n=6189 min_us=9 avg_us=16 max_us=41 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=157 min_us=33 avg_us=36 max_us=117 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=2 min_us=6 avg_us=203 max_us=400 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=25 max_pct=27
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> EVT t_us=62611050 name=temperature boot=87 value=272
+EVT t_us=63341670 name=capture_done
+mem
+MEM static=90372 heap=0 stack_reserved=2048 stack_used=180 stack_free=40516
+HEAP total=45056 free=7928 min_ever_free=600
+> EXP,inversion_sem,lock=semaphore,high_wait_us=102185,mid_prev_us=100002
+tasks
+TASKS n=14 t_us=64506594
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=48025716 cpu_pct=74.4
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=235 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=109956 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=1478 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=61728 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=4833 cpu_pct=0.0
+TASK name=exp_low num=8 prio=2 state=B cpu_us=119930 cpu_pct=0.1
+TASK name=exp_mid num=9 prio=3 state=B cpu_us=2379616 cpu_pct=3.6
+TASK name=exp_high num=10 prio=5 state=B cpu_us=188641 cpu_pct=0.2
+TASK name=camera num=11 prio=1 state=B cpu_us=794941 cpu_pct=1.2
+TASK name=imu num=12 prio=6 state=B cpu_us=12108389 cpu_pct=18.7
+TASK name=console num=13 prio=2 state=R cpu_us=140238 cpu_pct=0.2
+TASK name=swprobe num=14 prio=7 state=B cpu_us=10 cpu_pct=0.0
+TASK name=button num=15 prio=5 state=B cpu_us=19 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=376 free=648
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=484 free=1052
+STACK name=events size=2048 used=680 free=1368
+STACK name=exp_low size=1024 used=156 free=868
+STACK name=exp_mid size=1024 used=124 free=900
+STACK name=exp_high size=1024 used=592 free=432
+STACK name=camera size=2048 used=708 free=1340
+STACK name=imu size=1536 used=472 free=1064
+STACK name=console size=3072 used=936 free=2136
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=124 free=900
+STACK name=total size=18944 used=5072 free=13872

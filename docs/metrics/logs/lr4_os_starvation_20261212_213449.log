@@ -1,0 +1,190 @@
+# scenario=lr4_os_starvation
+# git=bedc511
+# date=2026-12-12T21:34:49
+# port=/dev/ttyACM0
+# cmd=run_log.py lr4_os_starvation --out /home/tokariuk/w4/runs/docs/metrics/logs --send config --duration 60
+tasks
+TASKS n=13 t_us=13823149
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=8208396 cpu_pct=59.3
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=235 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=17856 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=307 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=8621 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=28 cpu_pct=0.0
+TASK name=exp_hog num=8 prio=5 state=B cpu_us=2431775 cpu_pct=17.5
+TASK name=exp_probe num=9 prio=2 state=B cpu_us=6814 cpu_pct=0.0
+TASK name=camera num=10 prio=1 state=B cpu_us=24738 cpu_pct=0.1
+TASK name=imu num=11 prio=6 state=B cpu_us=2524332 cpu_pct=18.2
+TASK name=console num=12 prio=2 state=R cpu_us=782 cpu_pct=0.0
+TASK name=swprobe num=13 prio=7 state=B cpu_us=9 cpu_pct=0.0
+TASK name=button num=14 prio=5 state=B cpu_us=28739 cpu_pct=0.2
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=400 free=624
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=476 free=1060
+STACK name=events size=2048 used=164 free=1884
+STACK name=exp_hog size=1024 used=592 free=432
+STACK name=exp_probe size=1024 used=100 free=924
+STACK name=camera size=2048 used=404 free=1644
+STACK name=imu size=1536 used=472 free=1064
+STACK name=console size=3072 used=680 free=2392
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=652 free=372
+STACK name=total size=17920 used=4360 free=13560
+> stats_reset
+STAT,reset
+> EVT t_us=14529867 name=button boot=96 value=1224
+stats
+STAT name=accel n=55 min_us=942 avg_us=942 max_us=942 period_ms=10 jit_max_us=4 missed=0
+STAT name=gyro n=56 min_us=851 avg_us=851 max_us=852 period_ms=10 jit_max_us=4 missed=0
+STAT name=mag n=3 min_us=852 avg_us=852 max_us=852 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=1 min_us=293 avg_us=293 max_us=293 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=2 min_us=588 avg_us=685 max_us=782 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=1 min_us=2021 avg_us=2021 max_us=2021 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=62 min_us=17 avg_us=17 max_us=29 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=1 min_us=4410 avg_us=4410 max_us=4410 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=6 avg_us=412 max_us=2446 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=8 button_handled=8 button_lost=0 button_bounces=0 button_latency_max_us=2287
+> config
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+> EXP,starvation,hog=start,probe_late_max_ms=5
+EVT t_us=17058052 name=button boot=96 value=186
+EXP,starvation,hog=stop
+EVT t_us=19506603 name=button boot=96 value=18
+EVT t_us=22287189 name=button boot=96 value=17
+EVT t_us=24661269 name=button boot=96 value=17
+EXP,starvation,hog=start,probe_late_max_ms=3002
+EVT t_us=26840144 name=button boot=96 value=947
+EXP,starvation,hog=stop
+EVT t_us=29638362 name=button boot=96 value=17
+EVT t_us=32710773 name=button boot=96 value=317
+EVT t_us=34893188 name=button boot=96 value=17
+EXP,starvation,hog=start,probe_late_max_ms=3002
+EVT t_us=36626234 name=button boot=96 value=1004
+EVT t_us=37443697 name=button boot=96 value=541
+EVT t_us=38288336 name=button boot=96 value=2754
+EXP,starvation,hog=stop
+EVT t_us=39168678 name=button boot=96 value=17
+EVT t_us=40184555 name=button boot=96 value=17
+EVT t_us=41167149 name=button boot=96 value=17
+EVT t_us=42141651 name=button boot=96 value=18
+EVT t_us=43036114 name=button boot=96 value=17
+EVT t_us=43923318 name=button boot=96 value=18
+EVT t_us=44778958 name=button boot=96 value=17
+EXP,starvation,hog=start,probe_late_max_ms=3000
+EVT t_us=45737462 name=button boot=96 value=776
+EVT t_us=46746936 name=button boot=96 value=302
+EVT t_us=47699777 name=button boot=96 value=1300
+EXP,starvation,hog=stop
+EVT t_us=48580471 name=button boot=96 value=621
+EVT t_us=49711016 name=button boot=96 value=74
+EVT t_us=50778316 name=button boot=96 value=17
+EVT t_us=52021984 name=button boot=96 value=17
+EVT t_us=53127469 name=button boot=96 value=17
+EVT t_us=54184041 name=button boot=96 value=17
+EVT t_us=55465906 name=button boot=96 value=17
+EXP,starvation,hog=start,probe_late_max_ms=3000
+EVT t_us=56528310 name=button boot=96 value=2781
+EVT t_us=57461622 name=button boot=96 value=616
+EVT t_us=58418918 name=button boot=96 value=2172
+EXP,starvation,hog=stop
+EVT t_us=59283632 name=button boot=96 value=17
+EVT t_us=60269798 name=button boot=96 value=1293
+EVT t_us=61312017 name=button boot=96 value=17
+EVT t_us=62290485 name=button boot=96 value=606
+EVT t_us=62611050 name=temperature boot=96 value=273
+EVT t_us=63288881 name=button boot=96 value=52792
+EVT t_us=63347922 name=capture_done
+EVT t_us=64218049 name=button boot=96 value=17
+EVT t_us=65275288 name=button boot=96 value=17
+EXP,starvation,hog=start,probe_late_max_ms=3006
+EVT t_us=66303290 name=button boot=96 value=801
+EVT t_us=67257748 name=button boot=96 value=490
+EVT t_us=68146408 name=button boot=96 value=830
+EXP,starvation,hog=stop
+EVT t_us=69197009 name=button boot=96 value=17
+EVT t_us=70220516 name=button boot=96 value=17
+EVT t_us=71240877 name=button boot=96 value=17
+EVT t_us=72277729 name=button boot=96 value=17
+EVT t_us=73322576 name=button boot=96 value=1515
+EVT t_us=74263596 name=button boot=96 value=494
+EVT t_us=75263080 name=button boot=96 value=1012
+EXP,starvation,hog=start,probe_late_max_ms=3001
+EVT t_us=76293391 name=button boot=96 value=700
+EVT t_us=77405428 name=button boot=96 value=810
+EXP,starvation,hog=stop
+
+> EVT t_us=78585661 name=button boot=96 value=17
+stats
+STAT name=accel n=6017 min_us=941 avg_us=942 max_us=961 period_ms=10 jit_max_us=388665 missed=37
+STAT name=gyro n=6398 min_us=851 avg_us=851 max_us=854 period_ms=10 jit_max_us=388665 missed=37
+STAT name=mag n=400 min_us=851 avg_us=851 max_us=853 period_ms=160 jit_max_us=368666 missed=2
+STAT name=baro n=51 min_us=292 avg_us=295 max_us=312 period_ms=1000 jit_max_us=2996664 missed=14
+STAT name=baro_poll n=88 min_us=588 avg_us=685 max_us=783 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=51 min_us=1975 avg_us=2014 max_us=2031 period_ms=1000 jit_max_us=2997124 missed=14
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=2996675 missed=14
+STAT name=monitor n=6404 min_us=9 avg_us=16 max_us=47 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=4773 avg_us=4773 max_us=4773 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=1 min_us=661990 avg_us=661990 max_us=661990 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=52 min_us=3842 avg_us=4130 max_us=4412 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=228 min_us=33 avg_us=213 max_us=19450 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=15 min_us=6 avg_us=10107 max_us=125733 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=100 max_pct=100
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=59 button_handled=59 button_lost=0 button_bounces=0 button_latency_max_us=52792
+> mem
+MEM static=90364 heap=0 stack_reserved=2048 stack_used=200 stack_free=40504
+HEAP total=45056 free=10224 min_ever_free=2896
+> EVT t_us=79763901 name=button boot=96 value=189
+tasks
+TASKS n=13 t_us=80740857
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=43840547 cpu_pct=54.2
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=235 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=100928 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=1759 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=61898 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=4829 cpu_pct=0.0
+TASK name=exp_hog num=8 prio=5 state=B cpu_us=19415338 cpu_pct=24.0
+TASK name=exp_probe num=9 prio=2 state=B cpu_us=65774 cpu_pct=0.0
+TASK name=camera num=10 prio=1 state=B cpu_us=796167 cpu_pct=0.9
+TASK name=imu num=11 prio=6 state=B cpu_us=15199379 cpu_pct=18.8
+TASK name=console num=12 prio=2 state=R cpu_us=434625 cpu_pct=0.5
+TASK name=swprobe num=13 prio=7 state=B cpu_us=9 cpu_pct=0.0
+TASK name=button num=14 prio=5 state=B cpu_us=248939 cpu_pct=0.3
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=400 free=624
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=484 free=1052
+STACK name=events size=2048 used=680 free=1368
+STACK name=exp_hog size=1024 used=592 free=432
+STACK name=exp_probe size=1024 used=104 free=920
+STACK name=camera size=2048 used=704 free=1344
+STACK name=imu size=1536 used=480 free=1056
+STACK name=console size=3072 used=1120 free=1952
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=652 free=372
+STACK name=total size=17920 used=5636 free=12284
+> EVT t_us=80992690 name=button boot=96 value=1401
