@@ -1,0 +1,119 @@
+# scenario=lr3_S2_cargo
+# git=cf51c42
+# date=2026-12-12T20:00:39
+# port=/dev/ttyACM0
+# cmd=run_log.py lr3_S2_cargo --out /home/tokariuk/w4/runs/docs/metrics/logs --send 'mode cargo' --send arm --duration 180
+stats_reset
+STAT,reset
+> stats
+STAT name=accel n=42 min_us=932 avg_us=932 max_us=933 period_ms=10 jit_max_us=867 missed=0
+STAT name=gyro n=51 min_us=842 avg_us=845 max_us=848 period_ms=10 jit_max_us=956 missed=0
+STAT name=mag n=3 min_us=846 avg_us=846 max_us=846 period_ms=160 jit_max_us=9 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=53 min_us=4 avg_us=8 max_us=13 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=3 avg_us=408 max_us=2435 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=17331 min_us=21 avg_us=27 max_us=4243
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=4 journal_dropped=0 journal_errors=0
+COUNT snap_taken=3 snap_limited=1 snap_busy=0 snap_failed=0
+COUNT button_presses=62 button_handled=62 button_lost=0 button_bounces=1 button_latency_max_us=2559
+> mode cargo
+CFG,OK,mode=cargo,armed=1,sealed=0
+> arm
+CFG,OK,mode=cargo,armed=1,sealed=0
+> EVT t_us=1045287694 name=capture_done
+EVT t_us=1044575583 name=tilt boot=65 value=90
+EVT t_us=1052071973 name=capture_done
+EVT t_us=1051484793 name=tilt boot=65 value=106
+EVT t_us=1059655933 name=capture_done
+EVT t_us=1058965643 name=tilt boot=65 value=93
+EVT t_us=1065640533 name=capture_done
+EVT t_us=1065205642 name=tilt boot=65 value=94
+EVT t_us=1071225293 name=capture_done
+EVT t_us=1070598589 name=temperature boot=65 value=269
+EVT t_us=1094403012 name=capture_done
+EVT t_us=1093974798 name=shock boot=65 value=3740
+EVT t_us=1093974798 name=rotation boot=65 value=404
+EVT t_us=1095674797 name=shock boot=65 value=3002
+EVT t_us=1108384412 name=capture_done
+EVT t_us=1107614793 name=rotation boot=65 value=515
+EVT t_us=1109114795 name=rotation boot=65 value=461
+EVT t_us=1109624810 name=shock boot=65 value=3423
+EVT t_us=1111969971 name=capture_done
+EVT t_us=1111254803 name=shock boot=65 value=3440
+EVT t_us=1112004808 name=rotation boot=65 value=305
+EVT t_us=1112364822 name=shock boot=65 value=3723
+EVT t_us=1122751651 name=capture_done
+EVT t_us=1122194792 name=rotation boot=65 value=425
+EVT t_us=1123204800 name=tilt boot=65 value=89
+EVT t_us=1124854795 name=rotation boot=65 value=471
+EVT t_us=1128336411 name=capture_done
+EVT t_us=1127844810 name=rotation boot=65 value=583
+EVT t_us=1129374791 name=tilt boot=65 value=76
+EVT t_us=1130554791 name=rotation boot=65 value=538
+EVT t_us=1132321810 name=capture_done
+EVT t_us=1131714808 name=tilt boot=65 value=78
+EVT t_us=1133205638 name=rotation boot=65 value=579
+EVT t_us=1141782471 name=button boot=65 value=24
+EVT t_us=1142049877 name=button boot=65 value=17
+EVT t_us=1142270887 name=button boot=65 value=2
+EVT t_us=1142520385 name=button boot=65 value=23
+EVT t_us=1142799020 name=button boot=65 value=16
+EVT t_us=1143084242 name=button boot=65 value=585
+EVT t_us=1143348964 name=button boot=65 value=17
+EVT t_us=1143610964 name=button boot=65 value=23
+EVT t_us=1143872321 name=button boot=65 value=15
+EVT t_us=1144149330 name=button boot=65 value=0
+EVT t_us=1144421398 name=button boot=65 value=25
+EVT t_us=1144700052 name=button boot=65 value=14
+EVT t_us=1144962412 name=button boot=65 value=5
+EVT t_us=1145222861 name=button boot=65 value=7
+EVT t_us=1145494480 name=button boot=65 value=337
+EVT t_us=1145763459 name=button boot=65 value=1354
+EVT t_us=1146057968 name=button boot=65 value=14
+EVT t_us=1146346670 name=button boot=65 value=22
+EVT t_us=1146623313 name=button boot=65 value=1505
+EVT t_us=1146933126 name=button boot=65 value=1707
+EVT t_us=1147199701 name=button boot=65 value=5
+EVT t_us=1147487351 name=button boot=65 value=11
+EVT t_us=1147778223 name=button boot=65 value=4
+EVT t_us=1148063133 name=button boot=65 value=1695
+EVT t_us=1148328872 name=button boot=65 value=18
+EVT t_us=1148620964 name=button boot=65 value=21
+EVT t_us=1148912435 name=button boot=65 value=12
+EVT t_us=1149168875 name=button boot=65 value=9
+EVT t_us=1149438521 name=button boot=65 value=18
+EVT t_us=1149731949 name=button boot=65 value=7
+EVT t_us=1150019519 name=button boot=65 value=21
+EVT t_us=1150329257 name=button boot=65 value=7
+EVT t_us=1150611092 name=button boot=65 value=24
+EVT t_us=1151131167 name=button boot=65 value=3
+
+> stats
+STAT name=accel n=16809 min_us=932 avg_us=932 max_us=933 period_ms=10 jit_max_us=788805 missed=693
+STAT name=gyro n=17941 min_us=841 avg_us=845 max_us=849 period_ms=10 jit_max_us=788805 missed=696
+STAT name=mag n=1134 min_us=842 avg_us=846 max_us=847 period_ms=160 jit_max_us=714179 missed=30
+STAT name=baro n=186 min_us=283 avg_us=286 max_us=288 period_ms=1000 jit_max_us=536855 missed=0
+STAT name=baro_poll n=372 min_us=578 avg_us=675 max_us=776 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=186 min_us=2010 avg_us=2013 max_us=2014 period_ms=1000 jit_max_us=536856 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=536855 missed=0
+STAT name=monitor n=18716 min_us=4 avg_us=15 max_us=41 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=22 min_us=4247 avg_us=307119 max_us=777717 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=34 min_us=4318 avg_us=4409 max_us=4584 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=86534 min_us=16 avg_us=21 max_us=19269 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=23 min_us=3 avg_us=8441 max_us=122925 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=5934609 min_us=21 avg_us=28 max_us=798803
+LOAD pct=18 max_pct=83
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=26 journal_dropped=0 journal_errors=0
+COUNT snap_taken=14 snap_limited=12 snap_busy=0 snap_failed=0
+COUNT button_presses=96 button_handled=96 button_lost=0 button_bounces=1 button_latency_max_us=2559
+> mem
+MEM static=42576 heap=0 stack_reserved=2048 stack_used=1064 stack_free=87432
