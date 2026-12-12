@@ -36,7 +36,14 @@ void rtos_assert_failed(const char *file, int line);
  * newlib state and the start task (freed after the start) the rest: the peak
  * measured on the board is 36 048 B, and 32 KB stopped the start with "heap
  * exhausted". Cut to the measured need after stage 6. */
+#ifdef EXPERIMENT
+/* The experiment tasks (App/experiments.c) are created during the start, while
+ * the start task still holds its 6 KB: the three inversion tasks found only
+ * 408 B left with 40 KB and stopped the start. The product keeps 40 KB. */
+#define configTOTAL_HEAP_SIZE                   (44U * 1024U)
+#else
 #define configTOTAL_HEAP_SIZE                   (40U * 1024U)
+#endif
 #define configAPPLICATION_ALLOCATED_HEAP        0
 /* snprintf runs in several tasks: each gets its own newlib state (errno etc.). */
 #define configUSE_NEWLIB_REENTRANT              1
