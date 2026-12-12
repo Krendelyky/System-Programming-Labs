@@ -18,8 +18,8 @@ void sched_reset_stats(sched_t *s)
         t->last_start_us = 0;
         memset(&t->time, 0, sizeof t->time);
     }
-    memset(&s->pass, 0, sizeof s->pass);
     s->window_start_us = s->micros();
+    s->window_idle_us = s->idle_us != NULL ? s->idle_us() : 0U;
     s->busy_us = 0;
     s->load_pct = 0;
     s->load_max_pct = 0;
@@ -33,6 +33,8 @@ void sched_init(sched_t *s, sched_task_t *tasks, size_t count, const sys_clock_t
     s->count = count;
     s->clk = clk;
     s->micros = micros;
+    s->cpu_us = micros;
+    s->idle_us = NULL;
     const uint32_t now = clk->now_ms(clk->ctx);
     for (size_t i = 0; i < count; i++) {
         tasks[i].next_ms = now;
@@ -59,20 +61,38 @@ static void note_start(sched_task_t *t, uint64_t start_us)
     t->last_start_us = start_us;
 }
 
+void sched_use_kernel_time(sched_t *s, uint64_t (*cpu_us)(void), uint64_t (*idle_us)(void))
+{
+    s->cpu_us = cpu_us;
+    s->idle_us = idle_us;
+    sched_reset_stats(s);
+}
+
+/* LR4: any task may close the window, so the whole step is one critical section
+ * (the window start is checked again inside). */
 static void close_load_window(sched_t *s, uint64_t now_us)
 {
-    const uint64_t window = now_us - s->window_start_us;
-    if (window < SCHED_LOAD_WINDOW_US) {
+    if (now_us - s->window_start_us < SCHED_LOAD_WINDOW_US) {
         return;
     }
     os_critical_enter();
-    s->load_pct = (uint32_t)(s->busy_us * 100U / window);
-    s->busy_us = 0;
-    os_critical_exit();
-    if (s->load_pct > s->load_max_pct) {
-        s->load_max_pct = s->load_pct;
+    const uint64_t window = now_us - s->window_start_us;
+    if (window >= SCHED_LOAD_WINDOW_US) {
+        uint64_t busy = s->busy_us;
+        if (s->idle_us != NULL) {
+            const uint64_t idle_now = s->idle_us();
+            const uint64_t idle = idle_now - s->window_idle_us;
+            busy = idle < window ? window - idle : 0U;
+            s->window_idle_us = idle_now;
+        }
+        s->load_pct = (uint32_t)(busy * 100U / window);
+        s->busy_us = 0;
+        if (s->load_pct > s->load_max_pct) {
+            s->load_max_pct = s->load_pct;
+        }
+        s->window_start_us = now_us;
     }
-    s->window_start_us = now_us;
+    os_critical_exit();
 }
 
 /* Runs t if it is due; true if it did work. */
@@ -89,14 +109,14 @@ static bool run_if_due(sched_t *s, sched_task_t *t)
         t->missed += late;
         t->next_ms += (late + 1U) * t->period_ms;
     }
-    const uint64_t start = s->micros();
-    note_start(t, start);
+    note_start(t, s->micros());
     t->runs++;
+    const uint64_t cpu_start = s->cpu_us();
     /* A task that only looked around is not load. */
     if (!t->run(t->ctx)) {
         return false;
     }
-    const uint32_t spent = (uint32_t)(s->micros() - start);
+    const uint32_t spent = (uint32_t)(s->cpu_us() - cpu_start);
     perf_add(&t->time, spent);
     /* Several tasks add to the same sum (LR4). */
     os_critical_enter();
@@ -113,16 +133,16 @@ bool sched_run_group(sched_t *s, uint8_t group)
             worked = true;
         }
     }
+    close_load_window(s, s->micros());
     return worked;
 }
 
-void sched_run_groups(sched_t *s)
+void sched_run_all(sched_t *s)
 {
     for (size_t i = 0; i < s->count; i++) {
-        if (s->tasks[i].group != 0U) {
-            (void)run_if_due(s, &s->tasks[i]);
-        }
+        (void)run_if_due(s, &s->tasks[i]);
     }
+    close_load_window(s, s->micros());
 }
 
 bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_t group)
@@ -134,15 +154,6 @@ bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_
         }
     }
     return false;
-}
-
-void sched_pass(sched_t *s)
-{
-    const uint64_t pass_start = s->micros();
-    (void)sched_run_group(s, 0U);
-    const uint64_t end = s->micros();
-    perf_add(&s->pass, (uint32_t)(end - pass_start));
-    close_load_window(s, end);
 }
 
 void sched_report(const sched_t *s, void (*print)(void *ctx, const char *line), void *ctx)
@@ -157,8 +168,6 @@ void sched_report(const sched_t *s, void (*print)(void *ctx, const char *line), 
                        (unsigned long)t->missed);
         print(ctx, line);
     }
-    perf_format(line, sizeof line, "loop", &s->pass);
-    print(ctx, line);
     (void)snprintf(line, sizeof line, "LOAD pct=%lu max_pct=%lu", (unsigned long)s->load_pct,
                    (unsigned long)s->load_max_pct);
     print(ctx, line);

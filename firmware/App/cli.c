@@ -8,6 +8,8 @@
 #include "board.h"
 #include "bmp180.h"
 #include "crc32.h"
+#include "marker.h"
+#include "metrics.h"
 #include "os.h"
 #include "ov7670.h"
 #include "selftest.h"
@@ -137,7 +139,7 @@ static void cmd_help(void)
     out("          uart");
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
-    out("          log, dump <n>, stats, stats_reset, mem");
+    out("          log, dump <n>, stats, stats_reset, mem, tasks, trace, swcost, tickcost");
 }
 
 /* IDs of the GY-89 sensors, then a multi-byte read: the 22 BMP180 calibration bytes. */
@@ -536,8 +538,7 @@ static void cmd_selftest(void)
 
 void cli_exec(const char *s)
 {
-    const gpio_line_t *marker = board_debug_marker();
-    marker->write(marker->ctx, 1);
+    marker_hold();
 
     if (strcmp(s, "help") == 0) {
         cmd_help();
@@ -567,12 +568,21 @@ void cli_exec(const char *s)
         out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
     } else if (strcmp(s, "mem") == 0) {
         cmd_mem();
+        metrics_heap(print_line, NULL);
+    } else if (strcmp(s, "tasks") == 0) {
+        metrics_tasks(print_line, NULL);
+    } else if (strcmp(s, "trace") == 0) {
+        metrics_trace(print_line, NULL);
+    } else if (strcmp(s, "swcost") == 0) {
+        metrics_switch_cost(print_line, NULL);
+    } else if (strcmp(s, "tickcost") == 0) {
+        metrics_tick_cost(print_line, NULL);
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
         out("unknown command: %s (try help)", s);
     }
     flash_end();
 
-    marker->write(marker->ctx, 0);
+    marker_release();
 }
 
 void cli_start(void)

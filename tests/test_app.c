@@ -117,6 +117,49 @@ static void test_marker_spans_incident_to_snapshot(void)
     TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level);
 }
 
+/* LR4: two incidents in the camera queue keep one pulse until the second
+ * picture is settled (here refused by the 3 s rate limit). */
+static void test_marker_covers_every_queued_incident(void)
+{
+    app_start();
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SHOCK, 1, 3500));
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_TILT, 2, 70));
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 3U));
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 3U));
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 8U));
+    TEST_ASSERT_EQUAL_INT(1, fake_board_marker.level);
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 8U));
+    TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level);
+}
+
+/* LR4: the EVT line does not wait for the picture; the camera task takes it. */
+static void test_incident_line_comes_before_the_picture(void)
+{
+    app_start();
+    const size_t captures = fake_board_captures;
+    TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SHOCK, 2, 3500));
+    memset(fake_board_console, 0, sizeof fake_board_console);
+    fake_board_console_len = 0;
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 3U)); /* the events task alone */
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "name=shock"));
+    TEST_ASSERT_EQUAL(captures, fake_board_captures);
+    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 8U)); /* the camera task */
+    TEST_ASSERT_EQUAL(captures + 1U, fake_board_captures);
+}
+
+/* LR4: more incidents than the camera queue holds are recorded without a
+ * picture and counted as limited. */
+static void test_full_incident_queue_counts_as_limited(void)
+{
+    app_start();
+    const uint32_t limited = app_snapshot()->limited;
+    for (int i = 0; i < 5; i++) {
+        TEST_ASSERT_TRUE(events_push(app_events(), EVENT_SHOCK, (uint64_t)i, 3500));
+        TEST_ASSERT_TRUE(sched_run_group(app_sched(), 3U));
+    }
+    TEST_ASSERT_EQUAL(limited + 1U, app_snapshot()->limited);
+}
+
 /* Losing a sensor is logged without taking a picture. */
 static void test_no_snapshot_for_a_lost_sensor(void)
 {
@@ -196,6 +239,8 @@ static void test_button_press_is_logged_with_latency(void)
     TEST_ASSERT_NOT_NULL(evt);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT32(12346, strtoul(evt + strlen(prefix), NULL, 10));
     TEST_ASSERT_EQUAL_UINT32(1, app_button()->handled);
+    /* LR4: the interrupt woke the button task (after the start notification). */
+    TEST_ASSERT_EQUAL(2, fake_os_task("button")->notified);
     /* Nothing pressed since: no more lines from the button. */
     clear_console();
     app_tick();
@@ -206,18 +251,30 @@ static void test_button_press_is_logged_with_latency(void)
  * end of the start (one notification each). */
 static void test_start_creates_the_tasks(void)
 {
-    app_start();
+    app_run(); /* LR4: only the start, then the OS tasks run the product */
     static const struct {
         const char *name;
         unsigned priority;
     } want[] = {
-        { "imu", 6 }, { "baro", 4 }, { "events", 3 }, { "logger", 2 }, { "recovery", 2 },
+        { "imu", 6 },      { "baro", 4 },    { "events", 3 }, { "logger", 2 },
+        { "recovery", 2 }, { "console", 2 }, { "button", 5 }, { "camera", 1 },
     };
     for (size_t i = 0; i < sizeof want / sizeof want[0]; i++) {
         const os_task_t t = fake_os_task(want[i].name);
         TEST_ASSERT_NOT_NULL_MESSAGE(t, want[i].name);
         TEST_ASSERT_EQUAL_MESSAGE(want[i].priority, t->priority, want[i].name);
         TEST_ASSERT_EQUAL_MESSAGE(1, t->notified, want[i].name);
+    }
+}
+
+/* LR4 (3.15): no super loop is left, so an entry outside every OS task (group 0)
+ * would never run on the board. */
+static void test_every_entry_has_an_os_task(void)
+{
+    app_start();
+    const sched_t *s = app_sched();
+    for (size_t i = 0; i < s->count; i++) {
+        TEST_ASSERT_NOT_EQUAL_MESSAGE(0, s->tasks[i].group, s->tasks[i].name);
     }
 }
 
@@ -244,12 +301,16 @@ int main(void)
     RUN_TEST(test_tick_logs_queued_events);
     RUN_TEST(test_events_reach_the_journal);
     RUN_TEST(test_marker_spans_incident_to_snapshot);
+    RUN_TEST(test_marker_covers_every_queued_incident);
+    RUN_TEST(test_incident_line_comes_before_the_picture);
+    RUN_TEST(test_full_incident_queue_counts_as_limited);
     RUN_TEST(test_no_snapshot_for_a_lost_sensor);
     RUN_TEST(test_flash_commands_wait_for_the_journal);
     RUN_TEST(test_selftest_restarts_the_barometer);
     RUN_TEST(test_unreadable_settings_lock_the_device);
     RUN_TEST(test_button_press_is_logged_with_latency);
     RUN_TEST(test_start_creates_the_tasks);
+    RUN_TEST(test_every_entry_has_an_os_task);
     RUN_TEST(test_event_wakes_the_logger);
     return UNITY_END();
 }

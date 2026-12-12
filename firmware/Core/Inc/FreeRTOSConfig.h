@@ -32,9 +32,11 @@ void rtos_assert_failed(const char *file, int line);
 /* ---------------------------------------------------------------- memory */
 #define configSUPPORT_DYNAMIC_ALLOCATION        1
 #define configSUPPORT_STATIC_ALLOCATION         0
-/* The stacks of docs/rtos-design.md (task table) take 21 KB: 32 KB until stage 6
- * measures the high water marks, then cut to their sum plus 25 %. */
-#define configTOTAL_HEAP_SIZE                   (32U * 1024U)
+/* The stacks of docs/rtos-design.md (task table) take 21 KB, the TCBs with their
+ * newlib state and the start task (freed after the start) the rest: the peak
+ * measured on the board is 36 048 B, and 32 KB stopped the start with "heap
+ * exhausted". Cut to the measured need after stage 6. */
+#define configTOTAL_HEAP_SIZE                   (40U * 1024U)
 #define configAPPLICATION_ALLOCATED_HEAP        0
 /* snprintf runs in several tasks: each gets its own newlib state (errno etc.). */
 #define configUSE_NEWLIB_REENTRANT              1
@@ -67,6 +69,10 @@ void rtos_assert_failed(const char *file, int line);
 #define configRUN_TIME_COUNTER_TYPE             uint64_t
 #define portCONFIGURE_TIMER_FOR_RUN_TIME_STATS() /* DWT is started in board_init() */
 #define portGET_RUN_TIME_COUNTER_VALUE()        board_micros()
+/* LR4: every switch goes to the trace and the switch counter. The macro is
+ * expanded inside tasks.c, where pxCurrentTCB is known. */
+void os_trace_switched_in(uint32_t task_number);
+#define traceTASK_SWITCHED_IN() os_trace_switched_in((uint32_t)pxCurrentTCB->uxTCBNumber)
 
 #define configASSERT(x)                                                                            \
     do {                                                                                           \
@@ -89,12 +95,12 @@ void rtos_assert_failed(const char *file, int line);
 /* The port's handlers take the CMSIS names: stm32f4xx_it.c no longer has them. */
 #define vPortSVCHandler    SVC_Handler
 #define xPortPendSVHandler PendSV_Handler
-#define xPortSysTickHandler SysTick_Handler
+/* SysTick_Handler is in Platform/os_freertos.c: it times xPortSysTickHandler. */
 
 /* ------------------------------------------------------ API included */
 #define INCLUDE_vTaskPrioritySet             1
 #define INCLUDE_uxTaskPriorityGet            1
-#define INCLUDE_vTaskDelete                  0
+#define INCLUDE_vTaskDelete                  1 /* the start task ends (3.15) */
 #define INCLUDE_vTaskSuspend                 1
 #define INCLUDE_xTaskDelayUntil              1
 #define INCLUDE_vTaskDelay                   1

@@ -51,6 +51,11 @@ const sys_clock_t *board_clock(void);
  *  Safe in interrupts; must be called at least once every 51 s (CYCCNT wrap). */
 uint64_t board_micros(void);
 
+/** Core clock cycles (DWT CYCCNT, wraps every 51 s) and cycles per microsecond:
+ * for the intervals too short for board_micros(), such as a context switch. */
+uint32_t board_cycles(void);
+uint32_t board_cycles_per_us(void);
+
 /** OV7670 control lines. RESET: 0 = in reset. PWDN: 1 = powered down. */
 const gpio_line_t *board_cam_reset(void);
 const gpio_line_t *board_cam_pwdn(void);
@@ -97,8 +102,13 @@ const gpio_line_t *board_debug_marker(void);
 void board_console_write(const char *buf, size_t len);
 
 /** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1.
- * Bytes are received by interrupt into a 255 byte buffer. */
+ * Bytes are received by interrupt into a 256 byte kernel stream buffer; the
+ * calling task sleeps while it waits (UINT32_MAX: no limit). One reading task only. */
 int board_console_getc(uint32_t timeout_ms);
+
+/** LR4: sleeps until a console byte has arrived, without taking it (the next
+ * board_console_getc() returns it). False on timeout. Same reader as getc. */
+bool board_console_wait(uint32_t timeout_ms);
 
 /** Console bytes lost since boot: receive buffer full or UART overrun. */
 uint32_t board_console_overflows(void);
@@ -136,8 +146,9 @@ void board_mem_read(board_mem_t *m);
 
 /**
  * LR4: run body (app_run) as a FreeRTOS task and start the scheduler. Prints
- * "RTOS,OK,kernel=..,tick_hz=..,heap=.." first. Never returns. Only main.c
- * calls it; App/ does not see the kernel.
+ * "RTOS,OK,kernel=..,tick_hz=..,heap=.." first. When body returns the task is
+ * deleted (3.15). Never returns itself. Only main.c calls it; App/ does not see
+ * the kernel.
  */
 void board_start_os(void (*body)(void));
 

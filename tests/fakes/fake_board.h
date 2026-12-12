@@ -12,7 +12,7 @@
 #include "fake_spi.h"
 
 #define FAKE_BOARD_CONSOLE 65536 /* a snap dump is ~39 KiB */
-#define FAKE_GPIO_LOG      16
+#define FAKE_GPIO_LOG      256 /* swcost pulses the marker 100 times */
 
 typedef struct {
     gpio_line_t line;
@@ -34,6 +34,7 @@ extern uint16_t fake_board_spi_div;          /* last accepted divider, 4 after r
 extern bus_status_t fake_board_camera_status; /* BUS_OK after reset        */
 extern uint8_t fake_board_camera_fill;        /* every pixel of a capture  */
 extern unsigned fake_board_captures;
+extern uint32_t fake_board_cycles; /* what board_cycles() returns */
 extern unsigned fake_board_i2c_resets;
 extern uint32_t fake_board_overflows;         /* board_console_overflows()  */
 extern const spi_dev_t *fake_board_flash;     /* NULL: fake_board_spi        */

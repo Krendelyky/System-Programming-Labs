@@ -30,6 +30,8 @@ DEBUG  = 1
 OPT    = -Og
 # WERROR=1 turns warnings in our own code into errors (used by CI).
 WERROR ?= 0
+# CAM_FRAME_LOCK=0 lets tasks preempt a camera frame between lines (LR4 comparison).
+CAM_FRAME_LOCK ?= 1
 
 #######################################
 # sources
@@ -86,7 +88,7 @@ BIN = $(CP) -O binary -S
 #######################################
 MCU = -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 
-C_DEFS = -DUSE_HAL_DRIVER -DSTM32F411xE $(EXP_DEFS)
+C_DEFS = -DUSE_HAL_DRIVER -DSTM32F411xE -DCAM_FRAME_LOCK=$(CAM_FRAME_LOCK) $(EXP_DEFS)
 
 # Vendor headers are -isystem so that they stay quiet inside our code as well.
 VENDOR_INCLUDES = \

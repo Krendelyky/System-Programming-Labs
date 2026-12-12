@@ -1,7 +1,8 @@
 /*
- * Start of FreeRTOS (LR4, first step): the whole LR3 super loop runs as one
- * task, so the product behaves as before while the kernel ticks underneath.
- * Later steps move parts of the loop into tasks of their own.
+ * Start of FreeRTOS. Stage 1 of LR4 ran the whole LR3 super loop in this task;
+ * since 3.15 it only runs the start of the product (app_run: self-test, setup,
+ * creation of the OS tasks) and then deletes itself, which gives its stack back
+ * to the heap.
  */
 #include <stdio.h>
 #include <string.h>
@@ -12,9 +13,10 @@
 #include "board.h"
 
 /* Words, not bytes. LR3 measured 1064 bytes of stack for the whole loop
- * (MEM command); 6 KB leaves room until uxTaskGetStackHighWaterMark says more. */
+ * (MEM command); 6 KB leaves room until uxTaskGetStackHighWaterMark says more.
+ * Freed once the start is over. */
 #define APP_TASK_STACK_WORDS 1536U
-#define APP_TASK_PRIORITY    1U /* above idle only: the loop never blocks */
+#define APP_TASK_PRIORITY    1U /* the OS tasks it creates wait for its signal */
 
 static void (*app_body)(void);
 
@@ -26,7 +28,8 @@ static void app_task(void *arg)
                    tskKERNEL_VERSION_NUMBER, (unsigned)configTICK_RATE_HZ,
                    (unsigned)configTOTAL_HEAP_SIZE);
     board_console_write(line, strlen(line));
-    app_body(); /* never returns */
+    app_body();
+    vTaskDelete(NULL); /* the idle task frees the stack */
 }
 
 void board_start_os(void (*body)(void))

@@ -2,6 +2,8 @@
  * User button B1 as a test source of events (LR3, scenario "button 30-50 times
  * during a long operation"). The interrupt only stamps the press; the main loop
  * picks it up later, and the difference is the reaction time of the loop.
+ * LR4: the interrupt also wakes the button task, so the difference is the time
+ * from the press to that task running.
  *
  * One press can wait at a time. A press that comes while the previous one is
  * still waiting is counted in lost: that is exactly what a busy super loop does.

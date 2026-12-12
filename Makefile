@@ -9,6 +9,8 @@ SERIAL_PORT ?= /dev/ttyACM0
 BAUD ?= 115200
 # WERROR=1 fails the firmware build on warnings in our own code.
 WERROR ?= 0
+# CAM_FRAME_LOCK=0 lets tasks preempt a camera frame (LR4 comparison).
+CAM_FRAME_LOCK ?= 1
 
 USER_ID := $(shell id -u)
 GROUP_ID := $(shell id -g)
@@ -25,7 +27,7 @@ image:
 	docker build -t $(IMAGE) Docker/
 
 build:
-	$(DOCKER_RUN) make -C firmware all WERROR=$(WERROR) EXP=$(EXP) TICK_HZ=$(TICK_HZ)
+	$(DOCKER_RUN) make -C firmware all WERROR=$(WERROR) CAM_FRAME_LOCK=$(CAM_FRAME_LOCK) EXP=$(EXP) TICK_HZ=$(TICK_HZ)
 
 memory: build
 	$(DOCKER_RUN) sh tools/mem_report.sh $(FW_BUILD)

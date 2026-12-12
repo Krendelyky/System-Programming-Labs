@@ -99,6 +99,182 @@ void os_critical_exit(void)
     taskEXIT_CRITICAL();
 }
 
+/* ------------------------------------------------------------ CPU time */
+/* For the running task the V11 kernel already adds the time since it was last
+ * switched in (tasks.c, ulTaskGetRunTimeCounter): adding it here as well counted
+ * that part twice, and every STAT duration came out doubled on the board. */
+uint64_t os_task_cpu_us(void)
+{
+    if (!running()) {
+        return board_micros();
+    }
+    return ulTaskGetRunTimeCounter(NULL);
+}
+
+uint64_t os_idle_us(void)
+{
+    /* Up to date: the caller is a task, so the idle task is not running now. */
+    return running() ? ulTaskGetIdleRunTimeCounter() : 0U;
+}
+
+/* ------------------------------------------------------------ diagnostics */
+static char state_letter(eTaskState state)
+{
+    switch (state) {
+    case eRunning:   return 'R';
+    case eReady:     return 'Y';
+    case eBlocked:   return 'B';
+    case eSuspended: return 'S';
+    default:         return 'D';
+    }
+}
+
+size_t os_tasks_info(os_task_info_t *out, size_t max)
+{
+    /* Static: 600 bytes would be a lot for the stack of the caller. */
+    static TaskStatus_t status[OS_MAX_TASKS];
+    if (!running()) {
+        return 0;
+    }
+    const size_t n = uxTaskGetSystemState(status, OS_MAX_TASKS, NULL);
+    if (n > max) {
+        return 0;
+    }
+    for (size_t i = 0; i < n; i++) {
+        const TaskStatus_t *s = &status[i];
+        const os_task_info_t info = {
+            .name = s->pcTaskName,
+            .number = (uint32_t)s->xTaskNumber,
+            .priority = (unsigned)s->uxCurrentPriority,
+            .state = state_letter(s->eCurrentState),
+            .cpu_us = s->ulRunTimeCounter,
+            /* The kernel aligns the top of the stack down to 8 bytes, so the
+             * recorded end is the last but one word of an even sized stack. */
+            .stack_words = (uint32_t)(s->pxEndOfStack - s->pxStackBase) + 2U,
+            .stack_free_words = (uint32_t)s->usStackHighWaterMark,
+        };
+        size_t at = i; /* insertion sort by number */
+        while (at > 0U && out[at - 1U].number > info.number) {
+            out[at] = out[at - 1U];
+            at--;
+        }
+        out[at] = info;
+    }
+    return n;
+}
+
+/* ------------------------------------------------------------------- heap */
+size_t os_heap_total(void)
+{
+    return configTOTAL_HEAP_SIZE;
+}
+
+size_t os_heap_free(void)
+{
+    return xPortGetFreeHeapSize();
+}
+
+size_t os_heap_min_free(void)
+{
+    return xPortGetMinimumEverFreeHeapSize();
+}
+
+/* ------------------------------------------------------------------ trace */
+/* Two arrays: 1.3 KB, where an array of structures would take 2 KB. */
+static uint32_t trace_t_us[OS_TRACE_LENGTH];
+static uint8_t trace_task[OS_TRACE_LENGTH];
+static volatile size_t trace_len;
+static volatile bool tracing;
+static volatile uint32_t switches;
+static uint32_t current_number;
+
+/* From the kernel, inside the context switch: short, no calls into the kernel.
+ * It also runs when the same task is chosen again; that is not a switch. */
+void os_trace_switched_in(uint32_t task_number)
+{
+    if (task_number == current_number) {
+        return;
+    }
+    current_number = task_number;
+    switches++;
+    if (tracing && trace_len < OS_TRACE_LENGTH) {
+        trace_t_us[trace_len] = (uint32_t)board_micros();
+        trace_task[trace_len] = (uint8_t)task_number;
+        trace_len++;
+    }
+}
+
+void os_trace_start(void)
+{
+    taskENTER_CRITICAL();
+    trace_len = 0;
+    tracing = true;
+    taskEXIT_CRITICAL();
+}
+
+void os_trace_stop(void)
+{
+    tracing = false;
+}
+
+size_t os_trace_count(void)
+{
+    return trace_len;
+}
+
+os_switch_t os_trace_get(size_t index)
+{
+    return (os_switch_t){ .t_us = trace_t_us[index], .number = trace_task[index] };
+}
+
+uint32_t os_switch_count(void)
+{
+    return switches;
+}
+
+/* ------------------------------------------------------------------- tick */
+static os_tick_cost_t tick_cost;
+static volatile bool tick_measured;
+
+void xPortSysTickHandler(void); /* port.c */
+
+/* The vector, around the handler of the port (so FreeRTOSConfig.h does not give
+ * that one the CMSIS name). Lowest priority: a longer max is another interrupt. */
+void SysTick_Handler(void)
+{
+    const uint32_t before = board_cycles();
+    xPortSysTickHandler();
+    const uint32_t cycles = board_cycles() - before;
+    if (tick_measured) {
+        if (tick_cost.count == 0U || cycles < tick_cost.min_cycles) {
+            tick_cost.min_cycles = cycles;
+        }
+        if (cycles > tick_cost.max_cycles) {
+            tick_cost.max_cycles = cycles;
+        }
+        tick_cost.sum_cycles += cycles;
+        tick_cost.count++;
+    }
+}
+
+void os_tick_cost_start(void)
+{
+    taskENTER_CRITICAL();
+    tick_cost = (os_tick_cost_t){ 0 };
+    tick_measured = true;
+    taskEXIT_CRITICAL();
+}
+
+void os_tick_cost_stop(void)
+{
+    tick_measured = false;
+}
+
+os_tick_cost_t os_tick_cost(void)
+{
+    return tick_cost;
+}
+
 /* ---------------------------------------------------------------- mutexes */
 os_mutex_t os_mutex_create(void)
 {

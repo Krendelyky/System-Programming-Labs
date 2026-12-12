@@ -17,6 +17,7 @@ uint64_t fake_board_extra_us;
 const spi_dev_t *fake_board_flash;
 uint32_t fake_board_overflows;
 unsigned fake_board_i2c_resets;
+uint32_t fake_board_cycles;
 bus_status_t fake_board_camera_status;
 uint8_t fake_board_camera_fill;
 unsigned fake_board_captures;
@@ -68,6 +69,7 @@ void fake_board_reset(void)
     fake_board_flash = NULL;
     fake_board_overflows = 0;
     fake_board_i2c_resets = 0;
+    fake_board_cycles = 0;
     fake_board_camera_status = BUS_OK;
     fake_board_camera_fill = 0x80;
     fake_board_captures = 0;
@@ -94,6 +96,15 @@ int board_console_getc(uint32_t timeout_ms)
     }
     fake_board_clock.now_ms += timeout_ms; /* nothing arrived: the wait elapsed */
     return -1;
+}
+
+bool board_console_wait(uint32_t timeout_ms)
+{
+    if (typed_pos < typed_len) {
+        return true;
+    }
+    fake_board_clock.now_ms += timeout_ms == UINT32_MAX ? 0U : timeout_ms;
+    return false;
 }
 
 void board_button_on_edge(board_button_fn_t fn, void *ctx)
@@ -157,6 +168,16 @@ const spi_dev_t *board_spi_flash(void)
 const sys_clock_t *board_clock(void)
 {
     return &fake_board_clock.clock;
+}
+
+uint32_t board_cycles(void)
+{
+    return fake_board_cycles;
+}
+
+uint32_t board_cycles_per_us(void)
+{
+    return 84U;
 }
 
 uint64_t board_micros(void)
