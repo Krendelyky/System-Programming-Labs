@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "fake_os.h"
 #include "unity.h"
 
 fake_i2c_t fake_board_i2c;
@@ -73,6 +74,7 @@ void fake_board_reset(void)
     memset(&fake_board_mem, 0, sizeof fake_board_mem);
     button_fn = NULL;
     button_ctx = NULL;
+    fake_os_reset();
     typed_len = 0;
     typed_pos = 0;
 }
@@ -92,6 +94,15 @@ int board_console_getc(uint32_t timeout_ms)
     }
     fake_board_clock.now_ms += timeout_ms; /* nothing arrived: the wait elapsed */
     return -1;
+}
+
+bool board_console_wait(uint32_t timeout_ms)
+{
+    if (typed_pos < typed_len) {
+        return true;
+    }
+    fake_board_clock.now_ms += timeout_ms == UINT32_MAX ? 0U : timeout_ms;
+    return false;
 }
 
 void board_button_on_edge(board_button_fn_t fn, void *ctx)

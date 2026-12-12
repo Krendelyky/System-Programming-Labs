@@ -3,8 +3,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "os.h"
+
+/* LR4: the counters are written by several tasks; the reset comes from the
+ * console task. A reset is a few microseconds of memset, so it is done whole. */
 void sched_reset_stats(sched_t *s)
 {
+    os_critical_enter();
     for (size_t i = 0; i < s->count; i++) {
         sched_task_t *t = &s->tasks[i];
         t->runs = 0;
@@ -13,11 +18,12 @@ void sched_reset_stats(sched_t *s)
         t->last_start_us = 0;
         memset(&t->time, 0, sizeof t->time);
     }
-    memset(&s->pass, 0, sizeof s->pass);
     s->window_start_us = s->micros();
+    s->window_idle_us = s->idle_us != NULL ? s->idle_us() : 0U;
     s->busy_us = 0;
     s->load_pct = 0;
     s->load_max_pct = 0;
+    os_critical_exit();
 }
 
 void sched_init(sched_t *s, sched_task_t *tasks, size_t count, const sys_clock_t *clk,
@@ -27,6 +33,8 @@ void sched_init(sched_t *s, sched_task_t *tasks, size_t count, const sys_clock_t
     s->count = count;
     s->clk = clk;
     s->micros = micros;
+    s->cpu_us = micros;
+    s->idle_us = NULL;
     const uint32_t now = clk->now_ms(clk->ctx);
     for (size_t i = 0; i < count; i++) {
         tasks[i].next_ms = now;
@@ -53,49 +61,99 @@ static void note_start(sched_task_t *t, uint64_t start_us)
     t->last_start_us = start_us;
 }
 
-static void close_load_window(sched_t *s, uint64_t now_us)
+void sched_use_kernel_time(sched_t *s, uint64_t (*cpu_us)(void), uint64_t (*idle_us)(void))
 {
-    const uint64_t window = now_us - s->window_start_us;
-    if (window < SCHED_LOAD_WINDOW_US) {
-        return;
-    }
-    s->load_pct = (uint32_t)(s->busy_us * 100U / window);
-    if (s->load_pct > s->load_max_pct) {
-        s->load_max_pct = s->load_pct;
-    }
-    s->busy_us = 0;
-    s->window_start_us = now_us;
+    s->cpu_us = cpu_us;
+    s->idle_us = idle_us;
+    sched_reset_stats(s);
 }
 
-void sched_pass(sched_t *s)
+/* LR4: any task may close the window, so the whole step is one critical section
+ * (the window start is checked again inside). */
+static void close_load_window(sched_t *s, uint64_t now_us)
 {
-    const uint64_t pass_start = s->micros();
-    for (size_t i = 0; i < s->count; i++) {
-        sched_task_t *t = &s->tasks[i];
-        if (t->period_ms != 0U) {
-            const uint32_t now = s->clk->now_ms(s->clk->ctx);
-            if (!reached(now, t->next_ms)) {
-                continue;
-            }
-            /* Keep the phase: the next run is a whole number of periods later.
-             * Periods already gone are counted, not run in a burst. */
-            const uint32_t late = (now - t->next_ms) / t->period_ms;
-            t->missed += late;
-            t->next_ms += (late + 1U) * t->period_ms;
+    if (now_us - s->window_start_us < SCHED_LOAD_WINDOW_US) {
+        return;
+    }
+    os_critical_enter();
+    const uint64_t window = now_us - s->window_start_us;
+    if (window >= SCHED_LOAD_WINDOW_US) {
+        uint64_t busy = s->busy_us;
+        if (s->idle_us != NULL) {
+            const uint64_t idle_now = s->idle_us();
+            const uint64_t idle = idle_now - s->window_idle_us;
+            busy = idle < window ? window - idle : 0U;
+            s->window_idle_us = idle_now;
         }
-        const uint64_t start = s->micros();
-        note_start(t, start);
-        t->runs++;
-        /* A task that only looked around is not load. */
-        if (t->run(t->ctx)) {
-            const uint32_t spent = (uint32_t)(s->micros() - start);
-            perf_add(&t->time, spent);
-            s->busy_us += spent;
+        s->load_pct = (uint32_t)(busy * 100U / window);
+        s->busy_us = 0;
+        if (s->load_pct > s->load_max_pct) {
+            s->load_max_pct = s->load_pct;
+        }
+        s->window_start_us = now_us;
+    }
+    os_critical_exit();
+}
+
+/* Runs t if it is due; true if it did work. */
+static bool run_if_due(sched_t *s, sched_task_t *t)
+{
+    if (t->period_ms != 0U) {
+        const uint32_t now = s->clk->now_ms(s->clk->ctx);
+        if (!reached(now, t->next_ms)) {
+            return false;
+        }
+        /* Keep the phase: the next run is a whole number of periods later.
+         * Periods already gone are counted, not run in a burst. */
+        const uint32_t late = (now - t->next_ms) / t->period_ms;
+        t->missed += late;
+        t->next_ms += (late + 1U) * t->period_ms;
+    }
+    note_start(t, s->micros());
+    t->runs++;
+    const uint64_t cpu_start = s->cpu_us();
+    /* A task that only looked around is not load. */
+    if (!t->run(t->ctx)) {
+        return false;
+    }
+    const uint32_t spent = (uint32_t)(s->cpu_us() - cpu_start);
+    perf_add(&t->time, spent);
+    /* Several tasks add to the same sum (LR4). */
+    os_critical_enter();
+    s->busy_us += spent;
+    os_critical_exit();
+    return true;
+}
+
+bool sched_run_group(sched_t *s, uint8_t group)
+{
+    bool worked = false;
+    for (size_t i = 0; i < s->count; i++) {
+        if (s->tasks[i].group == group && run_if_due(s, &s->tasks[i])) {
+            worked = true;
         }
     }
-    const uint64_t end = s->micros();
-    perf_add(&s->pass, (uint32_t)(end - pass_start));
-    close_load_window(s, end);
+    close_load_window(s, s->micros());
+    return worked;
+}
+
+void sched_run_all(sched_t *s)
+{
+    for (size_t i = 0; i < s->count; i++) {
+        (void)run_if_due(s, &s->tasks[i]);
+    }
+    close_load_window(s, s->micros());
+}
+
+bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_t group)
+{
+    for (size_t i = 0; i < count; i++) {
+        if (strcmp(tasks[i].name, name) == 0) {
+            tasks[i].group = group;
+            return true;
+        }
+    }
+    return false;
 }
 
 void sched_report(const sched_t *s, void (*print)(void *ctx, const char *line), void *ctx)
@@ -110,8 +168,6 @@ void sched_report(const sched_t *s, void (*print)(void *ctx, const char *line), 
                        (unsigned long)t->missed);
         print(ctx, line);
     }
-    perf_format(line, sizeof line, "loop", &s->pass);
-    print(ctx, line);
     (void)snprintf(line, sizeof line, "LOAD pct=%lu max_pct=%lu", (unsigned long)s->load_pct,
                    (unsigned long)s->load_max_pct);
     print(ctx, line);

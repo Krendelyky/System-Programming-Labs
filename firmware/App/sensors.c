@@ -1,5 +1,6 @@
 #include "sensors.h"
 
+#include <stdatomic.h>
 #include <string.h>
 
 #include "board.h"
@@ -139,6 +140,16 @@ bool sensors_read_gyro(sensors_t *s)
     return true;
 }
 
+bool sensors_baro_busy(const sensors_t *s)
+{
+    return s->baro_ok && s->baro.phase != BMP180_IDLE;
+}
+
+uint32_t sensors_baro_wait_ms(const sensors_t *s)
+{
+    return sensors_baro_busy(s) ? bmp180_remaining_ms(&s->baro) : 0U;
+}
+
 void sensors_restart_baro(sensors_t *s)
 {
     s->baro.phase = BMP180_IDLE;
@@ -175,6 +186,10 @@ bool sensors_poll_baro(sensors_t *s)
     if (done) {
         (void)check_baro(s, st);
         s->air = data;
+        /* LR4: the detectors read air in a task of higher priority, which can
+         * preempt us but not the other way round: the data first, then the count
+         * that tells them it is new. */
+        atomic_signal_fence(memory_order_release);
         s->air_count++;
     }
     return s->baro.phase != before;

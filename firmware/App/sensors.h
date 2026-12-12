@@ -61,4 +61,9 @@ bool sensors_read_mag(sensors_t *s);
 bool sensors_start_baro(sensors_t *s);
 bool sensors_poll_baro(sensors_t *s);
 
+/* LR4: a barometer measurement is in flight, and how long until its next step
+ * can be collected (0: now). The barometer task sleeps that long. */
+bool sensors_baro_busy(const sensors_t *s);
+uint32_t sensors_baro_wait_ms(const sensors_t *s);
+
 #endif /* APP_SENSORS_H */

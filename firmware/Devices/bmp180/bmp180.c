@@ -153,6 +153,18 @@ bus_status_t bmp180_start(bmp180_t *dev)
     return st;
 }
 
+uint32_t bmp180_remaining_ms(const bmp180_t *dev)
+{
+    if (!valid(dev) || dev->phase == BMP180_IDLE) {
+        return 0U;
+    }
+    const uint32_t wait = dev->phase == BMP180_TEMPERATURE ? TEMPERATURE_DELAY_MS
+                                                           : pressure_delay_ms[dev->oss];
+    const uint32_t elapsed = dev->clk->now_ms(dev->clk->ctx) - dev->started_ms;
+    /* bmp180_poll() wants strictly more than wait. */
+    return elapsed > wait ? 0U : wait - elapsed + 1U;
+}
+
 bus_status_t bmp180_poll(bmp180_t *dev, bmp180_data_t *out, bool *done)
 {
     if (!valid(dev) || out == NULL || done == NULL || dev->phase == BMP180_IDLE) {

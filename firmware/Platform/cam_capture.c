@@ -15,12 +15,28 @@
  * byte and shifts the rest of the line; pending interrupts run in the
  * horizontal blanking gap between lines. The polling loop keeps up with PCLK
  * only up to 2 MHz, so the camera must run with CLKRC >= BOARD_CAM_CLKRC.
+ *
+ * LR4: masking interrupts per line is not enough under FreeRTOS. A task woken
+ * in the gap after a line (imu runs 0.94 ms, longer than the gap) returns to the
+ * capture in the middle of a later line, and every frame comes out short
+ * (bytes_min about 830 of 1280 on the stand). With CAM_FRAME_LOCK=1 (default)
+ * the scheduler is suspended from the start of the frame to its end: interrupts
+ * still run between lines, but no task switch happens for 0.39 s. The wait for
+ * VSYNC (up to 0.4 s) stays preemptible. CAM_FRAME_LOCK=0 keeps the frame
+ * preemptible, for the comparison in docs/rtos-design.md.
  */
 #pragma GCC optimize("O2") /* the PCLK polling loop: -Og loses bytes above 1.33 MHz */
 #include <string.h>
 
+#include "FreeRTOS.h"
+#include "task.h"
+
 #include "board.h"
 #include "board_config.h"
+
+#ifndef CAM_FRAME_LOCK
+#define CAM_FRAME_LOCK 1
+#endif
 
 #define CAM_W      640u
 #define CAM_LINES  480u
@@ -62,6 +78,24 @@ static uint32_t cycles_per_ms(void)
         }                                                                                          \
         ok_;                                                                                       \
     })
+
+/* Stops task switching for the frame, if the scheduler runs at all (the
+ * self-test at boot captures before it starts). */
+static bool frame_lock(void)
+{
+    if (CAM_FRAME_LOCK == 0 || xTaskGetSchedulerState() != taskSCHEDULER_RUNNING) {
+        return false;
+    }
+    vTaskSuspendAll();
+    return true;
+}
+
+static void frame_unlock(bool locked)
+{
+    if (locked) {
+        (void)xTaskResumeAll();
+    }
+}
 
 static int vsync_pulse(uint16_t *glitches)
 {
@@ -117,6 +151,7 @@ bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
         info->bytes_min = 0;
         return BUS_ERR_TIMEOUT;
     }
+    const bool locked = frame_lock();
     const uint32_t t_start = DWT->CYCCNT;
     info->wait_us = (t_start - t_wait) / (SystemCoreClock / 1000000u);
     unsigned row = 0;
@@ -172,6 +207,7 @@ bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
         }
     }
     info->frame_us = (DWT->CYCCNT - t_start) / (SystemCoreClock / 1000000u);
+    frame_unlock(locked);
     if (info->lines == 0u) {
         info->bytes_min = 0;
         return BUS_ERR_TIMEOUT;

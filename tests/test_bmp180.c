@@ -188,6 +188,25 @@ static void test_start_and_poll_without_waiting(void)
     TEST_ASSERT_EQUAL(BUS_ERR_PARAM, bmp180_poll(&dev, &data, &done)); /* idle again */
 }
 
+/* A task can sleep until the poll has something to read (LR4). */
+static void test_remaining_time_of_a_conversion(void)
+{
+    TEST_ASSERT_EQUAL(BUS_OK, bmp180_init(&dev, &i2c.bus, BOARD_ADDR_BMP180, &clk.clock));
+    TEST_ASSERT_EQUAL_UINT32(0, bmp180_remaining_ms(&dev)); /* idle */
+    TEST_ASSERT_EQUAL_UINT32(0, bmp180_remaining_ms(NULL));
+    TEST_ASSERT_EQUAL(BUS_OK, bmp180_start(&dev));
+    TEST_ASSERT_EQUAL_UINT32(6, bmp180_remaining_ms(&dev));
+    clk.now_ms += 5;
+    TEST_ASSERT_EQUAL_UINT32(1, bmp180_remaining_ms(&dev));
+    clk.now_ms += 1;
+    TEST_ASSERT_EQUAL_UINT32(0, bmp180_remaining_ms(&dev));
+    bmp180_data_t data;
+    bool done = true;
+    TEST_ASSERT_EQUAL(BUS_OK, bmp180_poll(&dev, &data, &done));
+    TEST_ASSERT_EQUAL(BMP180_PRESSURE, dev.phase);
+    TEST_ASSERT_EQUAL_UINT32(6, bmp180_remaining_ms(&dev));
+}
+
 static void test_bus_error_aborts_a_started_measurement(void)
 {
     TEST_ASSERT_EQUAL(BUS_OK, bmp180_init(&dev, &i2c.bus, BOARD_ADDR_BMP180, &clk.clock));
@@ -222,6 +241,7 @@ int main(void)
     RUN_TEST(test_measure_converts_raw_bytes_to_physical_units);
     RUN_TEST(test_oversampling_changes_command_delay_and_shift);
     RUN_TEST(test_start_and_poll_without_waiting);
+    RUN_TEST(test_remaining_time_of_a_conversion);
     RUN_TEST(test_bus_error_aborts_a_started_measurement);
     RUN_TEST(test_unexpected_id);
     RUN_TEST(test_missing_device_is_nack);

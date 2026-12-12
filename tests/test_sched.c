@@ -39,10 +39,11 @@ void setUp(void)
 
 void tearDown(void) {}
 
+/* The setUp entries are in group 0, as one OS task would run them. */
 static void pass_at(uint32_t ms)
 {
     clk.now_ms = ms;
-    sched_pass(&sched);
+    (void)sched_run_group(&sched, 0U);
 }
 
 static void test_periodic_task_runs_once_per_period(void)
@@ -85,7 +86,7 @@ static void test_clock_wraparound(void)
 {
     clk.now_ms = UINT32_MAX - 4U;
     sched_init(&sched, tasks, 2, &clk.clock, micros);
-    sched_pass(&sched);
+    (void)sched_run_group(&sched, 0U);
     pass_at(4); /* 9 ms later, across the wrap */
     TEST_ASSERT_EQUAL(1, ran_a);
     pass_at(5);
@@ -106,7 +107,6 @@ static void test_task_time_and_jitter(void)
     /* interval = 13000 - 200 us of the first run left in the fake time + 200 */
     TEST_ASSERT_EQUAL_UINT32(3200, tasks[0].jitter_max_us);
     TEST_ASSERT_EQUAL_UINT32(0, tasks[1].time.count); /* did no work */
-    TEST_ASSERT_EQUAL_UINT32(2, sched.pass.count);
 }
 
 /* 2 ms of work every 10 ms is 20 % load; idle polling does not count. */
@@ -139,11 +139,70 @@ static void test_report_and_reset(void)
     TEST_ASSERT_NOT_NULL(strstr(report, "STAT name=a n=1 min_us=150 avg_us=150 max_us=150 "
                                         "period_ms=10 jit_max_us=0 missed=0\n"));
     TEST_ASSERT_NOT_NULL(strstr(report, "STAT name=poll n=0 min_us=0 avg_us=0 max_us=0"));
-    TEST_ASSERT_NOT_NULL(strstr(report, "STAT name=loop n=1 "));
+    TEST_ASSERT_NULL(strstr(report, "name=loop")); /* LR4: no loop any more */
     TEST_ASSERT_NOT_NULL(strstr(report, "LOAD pct=0 max_pct=0\n"));
     sched_reset_stats(&sched);
     TEST_ASSERT_EQUAL_UINT32(0, tasks[0].time.count);
-    TEST_ASSERT_EQUAL_UINT32(0, sched.pass.count);
+}
+
+/* LR4: an entry of another group is left to its OS task, with the same statistics. */
+static void test_group_runs_apart(void)
+{
+    TEST_ASSERT_TRUE(sched_set_group(tasks, 2, "a", 1));
+    TEST_ASSERT_FALSE(sched_set_group(tasks, 2, "none", 1));
+    pass_at(0);
+    TEST_ASSERT_EQUAL(0, ran_a);
+    TEST_ASSERT_EQUAL(1, ran_poll);
+    cost_us = 300;
+    TEST_ASSERT_TRUE(sched_run_group(&sched, 1));
+    TEST_ASSERT_EQUAL(1, ran_a);
+    TEST_ASSERT_EQUAL(1, ran_poll);
+    TEST_ASSERT_FALSE(sched_run_group(&sched, 1)); /* not due again before 10 ms */
+    clk.now_ms = 10;
+    sched_run_all(&sched); /* the host tests: every group */
+    TEST_ASSERT_EQUAL(2, ran_a);
+    TEST_ASSERT_EQUAL(2, ran_poll);
+    TEST_ASSERT_EQUAL_UINT32(2, tasks[0].time.count);
+    TEST_ASSERT_EQUAL_UINT32(300, tasks[0].time.max_us);
+    TEST_ASSERT_EQUAL_UINT32(0, tasks[0].missed);
+}
+
+/* LR4 (3.14): with kernel time LOAD is what the idle task did not get, and a
+ * run costs the CPU time of its task, not the wall time with preemptions. */
+static uint64_t idle_total_us, cpu_total_us;
+
+static uint64_t idle_us(void)
+{
+    return idle_total_us;
+}
+
+static uint64_t cpu_us(void)
+{
+    return cpu_total_us;
+}
+
+static bool preempted(void *ctx)
+{
+    (void)ctx;
+    extra_us += 5000;     /* 5 ms of wall time... */
+    cpu_total_us += 1000; /* ...of which 1 ms was this task */
+    return true;
+}
+
+static void test_kernel_time_for_load_and_runs(void)
+{
+    idle_total_us = cpu_total_us = 0;
+    tasks[0].run = preempted;
+    tasks[0].group = 1;
+    sched_use_kernel_time(&sched, cpu_us, idle_us);
+    clk.now_ms = 0;
+    TEST_ASSERT_TRUE(sched_run_group(&sched, 1));
+    TEST_ASSERT_EQUAL_UINT32(1000, tasks[0].time.max_us);
+    idle_total_us = 250000; /* a quarter of the window idle */
+    clk.now_ms = 1000;
+    extra_us = 0;
+    (void)sched_run_group(&sched, 1);
+    TEST_ASSERT_EQUAL_UINT32(75, sched.load_pct);
 }
 
 int main(void)
@@ -156,5 +215,7 @@ int main(void)
     RUN_TEST(test_task_time_and_jitter);
     RUN_TEST(test_load_of_one_window);
     RUN_TEST(test_report_and_reset);
+    RUN_TEST(test_group_runs_apart);
+    RUN_TEST(test_kernel_time_for_load_and_runs);
     return UNITY_END();
 }

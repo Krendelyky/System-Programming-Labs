@@ -21,6 +21,7 @@
 #include "button.h"
 #include "journal.h"
 #include "monitor.h"
+#include "os.h"
 #include "sched.h"
 #include "settings.h"
 #include "snapshot.h"
@@ -36,6 +37,9 @@ typedef struct {
     sensors_t *sensors;
     const events_t *events;
     const button_t *button; /* NULL: no button counters in stats */
+    /* LR4: held while a command uses the flash, so the journal writer (another
+     * task) starts nothing in between. NULL: nobody else uses the flash. */
+    os_mutex_t flash_lock;
 } cli_product_t;
 
 /* Connects the product commands; without it they answer err=UNAVAILABLE. */

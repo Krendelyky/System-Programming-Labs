@@ -16,7 +16,7 @@
 firmware/
 ├── Core/        ← CubeMX: main.c, MX_*_Init, IRQ. Свій код лише в USER CODE.
 ├── Drivers/     ← CMSIS + HAL від ST. Не редагуються.
-├── Platform/    ← bus.h, board.h, board_config.h, реалізації шин над HAL
+├── Platform/    ← bus.h, board.h, os.h, board_config.h, реалізації шин над HAL, обгортка FreeRTOS
 ├── Devices/     ← драйвери: lsm303d, l3gd20, bmp180, w25q, ov7670
 └── App/         ← самоперевірка, логіка продукту
 tests/           ← хостові тести (gcc + Unity), fake/mock шин
@@ -24,11 +24,16 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 
 | Шар | Може включати | Не може включати |
 |---|---|---|
-| `App/` | `Devices/*.h`, `Platform/board.h`, `Platform/bus.h`, libc | `stm32f4xx_hal*.h`, `main.h`, `board_config.h` |
-| `Devices/` | `Platform/bus.h`, `Devices/common/*.h` (байтовий порядок, масштабування — без доступу до шини), libc | усе з HAL/CMSIS, `board.h`, `board_config.h`, `main.h`, інші драйвери |
-| `Platform/` | HAL, `main.h`, `bus.h`, `board_config.h` | `Devices/`, `App/` |
+| `App/` | `Devices/*.h`, `Platform/board.h`, `Platform/bus.h`, `Platform/os.h`, libc | `stm32f4xx_hal*.h`, `main.h`, `board_config.h`, заголовки FreeRTOS (`FreeRTOS.h`, `task.h`, `queue.h`, `semphr.h`, …) |
+| `Devices/` | `Platform/bus.h`, `Devices/common/*.h` (байтовий порядок, масштабування — без доступу до шини), libc | усе з HAL/CMSIS, `board.h`, `os.h`, заголовки FreeRTOS, `board_config.h`, `main.h`, інші драйвери |
+| `Platform/` | HAL, `main.h`, `bus.h`, `board_config.h`, FreeRTOS | `Devices/`, `App/` |
 | `Core/` | усе (тут лише ініціалізація і виклик `App`) | — |
-| `tests/` | `Devices/`, `App/`, `Platform/bus.h`, `Platform/board.h` (з fake-реалізацією `board_*()`), fake-реалізації шин | HAL, `board_config.h` |
+| `tests/` | `Devices/`, `App/`, `Platform/bus.h`, `Platform/board.h`, `Platform/os.h` (з fake-реалізаціями `board_*()` і `os_*()`), fake-реалізації шин | HAL, `board_config.h`, FreeRTOS |
+
+**ОС (ЛР4).** `App/` створює задачі, черги, м'ютекси і чекає на них лише через `Platform/os.h` —
+тонку обгортку без жодного типу FreeRTOS. Ядро бачать тільки `Platform/` (`os_freertos.c`, хуки, старт)
+і `Core/`. На хості ту саму `os.h` реалізує фейк `tests/fakes/fake_os.c`, тож логіка задач
+тестується без ядра. `Devices/` не бачить навіть `os.h`: драйвер не знає, з якої задачі його викликають.
 
 Правило перевіряється автоматично (`make check-deps`, також у CI): текстова перевірка `#include` у `App/`, `Devices/`, `Platform/` і перевірка транзитивних залежностей компілятором (`gcc -MM`), див. `docs/architecture.md`.
 Будь-який збіг із забороненим заголовком ламає збірку.
@@ -155,13 +160,16 @@ EVT t_us=<мкс> name=<мітка>
 
 ```text
 STAT name=<задача> n=<запусків> min_us=.. avg_us=.. max_us=.. period_ms=<0: кожен прохід> jit_max_us=.. missed=..
-STAT name=loop n=<проходів> min_us=.. avg_us=.. max_us=..
 LOAD pct=<останнє вікно 1 с> max_pct=<найгірше вікно>
 COUNT <лічильник>=<значення> ...
 ```
 
 - `n`, `min_us`, `avg_us`, `max_us` — лише запуски, у яких задача справді працювала (функція задачі
   повернула `true`); перевірка «ще рано» не рахується ні в час, ні в `LOAD`.
+- ЛР4: час запуску — процесорний час задачі ОС, що його виконала (лічильники часу FreeRTOS на DWT),
+  без часу, коли її витісняли інші задачі. `LOAD` — частка вікна 1 с, яку не отримала задача IDLE,
+  тому він не перевищує 100 % (`sched_use_kernel_time`). Рядок `STAT name=loop` був лише в ЛР3:
+  суперцикл прибрано в 3.15, тож у логах ЛР4 його немає.
 - `jit_max_us` — найбільше `|інтервал між запусками − період|`; `missed` — періоди, що минули без
   запуску (вони не надолужуються).
 - Лічильники `COUNT`: `sensor_errors`, `events_dropped`, `rx_lost`, `journal_written`,

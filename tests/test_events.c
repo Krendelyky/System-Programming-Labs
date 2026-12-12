@@ -38,6 +38,20 @@ static void test_full_queue_keeps_old_events_and_counts_lost(void)
     TEST_ASSERT_TRUE(events_push(&q, EVENT_SHOCK, 99, 99)); /* wraps around */
 }
 
+/* LR4: the events task sleeps on the queue; waking does not take the event. */
+static void test_wait_leaves_the_event_in_the_queue(void)
+{
+    TEST_ASSERT_FALSE(events_wait(&q, 0));
+    TEST_ASSERT_EQUAL(0, events_pending(&q));
+    TEST_ASSERT_TRUE(events_push(&q, EVENT_LIGHT, 1, 300));
+    TEST_ASSERT_TRUE(events_wait(&q, OS_WAIT_FOREVER));
+    TEST_ASSERT_EQUAL(1, events_pending(&q));
+    event_t e;
+    TEST_ASSERT_TRUE(events_pop(&q, &e));
+    TEST_ASSERT_EQUAL(EVENT_LIGHT, e.type);
+    TEST_ASSERT_EQUAL(0, events_pending(&q));
+}
+
 static void test_log_line(void)
 {
     char line[96];
@@ -58,6 +72,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_fifo_with_boot_number);
     RUN_TEST(test_full_queue_keeps_old_events_and_counts_lost);
+    RUN_TEST(test_wait_leaves_the_event_in_the_queue);
     RUN_TEST(test_log_line);
     return UNITY_END();
 }

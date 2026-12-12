@@ -10,18 +10,28 @@
 #include "journal.h"
 #include "light.h"
 #include "monitor.h"
+#include "os.h"
 #include "ov7670.h"
 #include "sched.h"
 #include "selftest.h"
 #include "sensors.h"
 #include "settings.h"
+#include "marker.h"
 #include "snapshot.h"
 
+/* One write per line: lines of different tasks never mix (LR4). */
 static void console_line(void *ctx, const char *line)
 {
     (void)ctx;
-    board_console_write(line, strlen(line));
-    board_console_write("\r\n", 2);
+    char buf[256];
+    size_t len = strlen(line);
+    if (len > sizeof buf - 2U) {
+        len = sizeof buf - 2U;
+    }
+    memcpy(buf, line, len);
+    buf[len] = '\r';
+    buf[len + 1U] = '\n';
+    board_console_write(buf, len + 2U);
 }
 
 static sensors_t sensors;
@@ -34,6 +44,25 @@ static snapshot_t snapshot;
 static w25q_t settings_flash;
 static light_sensor_t light;
 static button_t button;
+
+/*
+ * LR4: the journal (its queue of records and the flash operations it starts) is
+ * shared by the events task and the journal writer. Waited for without a limit:
+ * the holders never block on anything but the console and the SPI bus.
+ */
+static os_mutex_t journal_lock;
+static os_task_t logger; /* woken when a record is queued */
+static os_queue_t incidents; /* events -> camera: incidents waiting for a picture */
+
+static void journal_lock_take(void)
+{
+    (void)os_mutex_take(journal_lock, OS_WAIT_FOREVER);
+}
+
+static void journal_lock_give(void)
+{
+    os_mutex_give(journal_lock);
+}
 
 static bool task_console(void *ctx)
 {
@@ -83,7 +112,10 @@ static bool task_recover(void *ctx)
 
 static bool task_journal(void *ctx)
 {
-    return journal_task(ctx);
+    journal_lock_take();
+    const bool worked = journal_task(ctx);
+    journal_lock_give();
+    return worked;
 }
 
 static void log_mark(const char *name)
@@ -101,30 +133,35 @@ static bool is_incident(event_type_t type)
 }
 
 /*
- * DBG_MARKER (PB0) for FR-09 on the logic analyzer: high when an incident gets
- * into the queue, low once its snapshot is done (or refused by the rate limit).
- * snapshot_take() keeps it high over the frame itself, so the pulse now covers
- * the wait in the queue too; the first VSYNC edge inside it starts the frame.
- * With several incidents queued the pulse belongs to the first one. cli_exec()
- * uses the same pin around a command.
+ * DBG_MARKER (PB0) for FR-09 on the logic analyzer: every incident holds the
+ * marker from the moment it gets into the event queue until its snapshot is
+ * done (or refused: rate limit, busy buffer, full camera queue). The first VSYNC
+ * edge inside the pulse starts the frame. LR4: the console holds the same pin
+ * around a command (marker.h); an overlap makes the pulse longer, never shorter,
+ * so FR-09 is measured with the console quiet.
  */
-static void marker(int level)
-{
-    const gpio_line_t *m = board_debug_marker();
-    m->write(m->ctx, level);
-}
-
 static void on_event_pushed(void *ctx, const event_t *e)
 {
     (void)ctx;
     if (is_incident(e->type)) {
-        marker(1);
+        marker_hold();
+    }
+}
+
+/* A record for the journal writer, frame or not; wakes the writer. */
+static void record(const event_t *e, const uint8_t *frame)
+{
+    const bool queued = journal_add(&journal, e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U);
+    if (queued && logger != NULL) {
+        os_notify(logger);
     }
 }
 
 /*
- * One event per pass. The picture comes first (FR-09 counts from the incident),
- * then the log lines, which cost milliseconds of UART time.
+ * One event per pass: the EVT line at once (FR-13), then the record. LR4: an
+ * incident goes to the camera task instead, which adds the record with its
+ * picture (FR-09). With the incident queue full the incident is recorded
+ * without a picture and counted like a rate-limited one.
  */
 static bool task_events(void *ctx)
 {
@@ -132,19 +169,47 @@ static bool task_events(void *ctx)
     if (!events_pop(ctx, &e)) {
         return false;
     }
-    const uint8_t *frame = NULL;
-    if (is_incident(e.type)) {
-        const uint32_t taken = snapshot.taken;
-        frame = snapshot_take(&snapshot, &journal, board_clock()->now_ms(board_clock()->ctx));
-        marker(0);
-        if (snapshot.taken != taken) {
-            log_mark("capture_done");
-        }
-    }
     char line[96];
     event_format(line, sizeof line, &e);
     console_line(NULL, line);
-    (void)journal_add(&journal, &e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U);
+    if (is_incident(e.type) && os_queue_send(incidents, &e, 0U)) {
+        return true;
+    }
+    journal_lock_take();
+    if (is_incident(e.type)) {
+        snapshot.limited++;
+        marker_release();
+    }
+    record(&e, NULL);
+    journal_lock_give();
+    return true;
+}
+
+/*
+ * LR4 camera task: one incident from the queue -> picture -> record.
+ *
+ * The journal lock is held over the capture: the frame buffer may still be in a
+ * record the writer has not finished, and only the lock makes "is it still in
+ * use" and "take a new frame" one step. The writer waits for the frame
+ * (0.4-0.8 s), as it did in the super loop; priority inheritance lifts this task
+ * to the writer's level meanwhile.
+ */
+static bool task_snapshot(void *ctx)
+{
+    event_t e;
+    if (!os_queue_receive(*(os_queue_t *)ctx, &e, 0U)) {
+        return false;
+    }
+    journal_lock_take();
+    const uint32_t taken = snapshot.taken;
+    const uint8_t *frame =
+        snapshot_take(&snapshot, &journal, board_clock()->now_ms(board_clock()->ctx));
+    marker_release();
+    if (snapshot.taken != taken) {
+        log_mark("capture_done");
+    }
+    record(&e, frame);
+    journal_lock_give();
     return true;
 }
 
@@ -164,7 +229,8 @@ static bool task_button(void *ctx)
     return true;
 }
 
-/* The main loop, in the order the tasks run within one pass. */
+/* The task table (LR3: the super loop). LR4: every entry is run by the OS task
+ * of its group, assigned in app_start() (docs/rtos-design.md). */
 static sched_task_t tasks[] = {
     { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
     { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
@@ -177,13 +243,244 @@ static sched_task_t tasks[] = {
       .ctx = &sensors },
     { .name = "monitor", .run = task_monitor, .ctx = &monitor },
     { .name = "events", .run = task_events, .ctx = &events },
+    { .name = "snapshot", .run = task_snapshot, .ctx = &incidents },
     { .name = "button", .run = task_button, .ctx = &button },
     { .name = "journal", .run = task_journal, .ctx = &journal },
     { .name = "console", .run = task_console },
 };
 
+#define TASK_COUNT (sizeof tasks / sizeof tasks[0])
+
+static void assign(const char *name, uint8_t group)
+{
+    (void)sched_set_group(tasks, TASK_COUNT, name, group);
+}
+
+/*
+ * LR4: OS tasks are created where their part of the product is set up, but each
+ * first waits for one notification, sent once app_start() has set up everything
+ * (start_tasks). Until then they cannot see half-initialised data.
+ */
+#define APP_MAX_TASKS 12U
+
+static os_task_t spawned[APP_MAX_TASKS];
+static size_t spawned_count;
+
+static os_task_t spawn(void (*fn)(void *), const char *name, uint32_t stack_words,
+                       unsigned priority)
+{
+    os_task_t t = os_task_create(fn, name, stack_words, priority, NULL);
+    if (spawned_count < APP_MAX_TASKS) {
+        spawned[spawned_count++] = t;
+    }
+    return t;
+}
+
+static void start_tasks(void)
+{
+    for (size_t i = 0; i < spawned_count; i++) {
+        os_notify(spawned[i]);
+    }
+}
+
+/* The task bodies never return, so the host tests cannot call them. */
+/* LCOV_EXCL_START */
+static void wait_for_start(void)
+{
+    while (!os_notify_wait(OS_WAIT_FOREVER)) {
+    }
+}
+
+/* Accelerometer, gyro, magnetometer and the detectors, every 10 ms (FR-01..07). */
+#define GROUP_IMU            1U
+#define IMU_TASK_PRIORITY    6U
+#define IMU_TASK_STACK_WORDS 384U
+
+static void imu_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    os_period_t period;
+    os_period_start(&period);
+    for (;;) {
+        os_period_wait(&period, SENSORS_ACCEL_PERIOD_MS);
+        (void)sched_run_group(&sched, GROUP_IMU);
+    }
+}
+/* Barometer, once a second (FR-04, FR-05): starts a conversion, then sleeps
+ * until each of its two steps can be collected instead of polling. */
+#define GROUP_BARO            2U
+#define BARO_TASK_PRIORITY    4U
+#define BARO_TASK_STACK_WORDS 256U
+
+static void baro_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    os_period_t period;
+    os_period_start(&period);
+    for (;;) {
+        os_period_wait(&period, SENSORS_BARO_PERIOD_MS);
+        (void)sched_run_group(&sched, GROUP_BARO);
+        while (sensors_baro_busy(&sensors)) {
+            os_delay_ms(sensors_baro_wait_ms(&sensors));
+            (void)sched_run_group(&sched, GROUP_BARO);
+        }
+    }
+}
+/* Events from the queue: EVT line, snapshot of an incident, record for the
+ * journal (FR-09, FR-10, FR-13). Sleeps while the queue is empty. */
+#define GROUP_EVENTS            3U
+#define EVENTS_TASK_PRIORITY    3U
+#define EVENTS_TASK_STACK_WORDS 512U
+
+static void events_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    for (;;) {
+        (void)events_wait(&events, OS_WAIT_FOREVER);
+        (void)sched_run_group(&sched, GROUP_EVENTS);
+    }
+}
+
+/* Journal writer (FR-10): one flash step per run. Polls a running erase or
+ * program every millisecond, waits 10 ms after a flash error (the journal backs
+ * off on its own), sleeps until notified when there is nothing to write. */
+#define GROUP_LOGGER            4U
+#define LOGGER_TASK_PRIORITY    2U
+#define LOGGER_TASK_STACK_WORDS 384U
+#define LOGGER_POLL_MS          1U
+#define LOGGER_RETRY_MS         10U
+
+static void logger_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    for (;;) {
+        if (sched_run_group(&sched, GROUP_LOGGER)) {
+            os_delay_ms(LOGGER_POLL_MS);
+            continue;
+        }
+        journal_lock_take();
+        const bool idle = journal_idle(&journal);
+        journal_lock_give();
+        if (idle) {
+            (void)os_notify_wait(OS_WAIT_FOREVER);
+        } else {
+            os_delay_ms(LOGGER_RETRY_MS);
+        }
+    }
+}
+
+/* Lost sensors, once a second (FR-12): bus reset and a new init. Apart from the
+ * IMU task, so a dead bus costs the sensor tasks only the I2C mutex wait (O-4). */
+#define GROUP_RECOVERY            5U
+#define RECOVERY_TASK_PRIORITY    2U
+#define RECOVERY_TASK_STACK_WORDS 384U
+
+static void recovery_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    os_period_t period;
+    os_period_start(&period);
+    for (;;) {
+        os_period_wait(&period, SENSORS_RECOVERY_PERIOD_MS);
+        (void)sched_run_group(&sched, GROUP_RECOVERY);
+    }
+}
+
+/* Console (FR-11): sleeps until a byte arrives, then edits and runs commands. A
+ * long command (snap, dump, log, selftest) now only holds up this task (O-1). */
+#define GROUP_CONSOLE            6U
+#define CONSOLE_TASK_PRIORITY    2U
+#define CONSOLE_TASK_STACK_WORDS 768U
+
+static void console_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    for (;;) {
+        (void)board_console_wait(OS_WAIT_FOREVER);
+        (void)sched_run_group(&sched, GROUP_CONSOLE);
+    }
+}
+
+/* B1 (the reaction metric of LR3): woken by the EXTI interrupt, prints the EVT
+ * line with the time the press waited for it. */
+#define GROUP_BUTTON            7U
+#define BUTTON_TASK_PRIORITY    5U
+#define BUTTON_TASK_STACK_WORDS 256U
+
+static void button_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    for (;;) {
+        (void)os_notify_wait(OS_WAIT_FOREVER);
+        (void)sched_run_group(&sched, GROUP_BUTTON);
+    }
+}
+
+/* Camera, at the lowest priority (FR-08, FR-09): the picture of an incident and
+ * the light sample once a second. A frame holds the CPU for 0.4-0.8 s, so every
+ * other task must be able to run while this one waits for VSYNC (O-2). */
+#define GROUP_CAMERA            8U
+#define CAMERA_TASK_PRIORITY    1U
+#define CAMERA_TASK_STACK_WORDS 512U
+#define INCIDENT_QUEUE_LEN      4U
+
+/* Time to the next periodic run of the camera group (the light sample). */
+static uint32_t camera_idle_ms(void)
+{
+    const uint32_t now = os_now_ms();
+    uint32_t wait = LIGHT_PERIOD_MS;
+    for (size_t i = 0; i < sizeof tasks / sizeof tasks[0]; i++) {
+        const sched_task_t *t = &tasks[i];
+        if (t->group == GROUP_CAMERA && t->period_ms != 0U) {
+            const int32_t left = (int32_t)(t->next_ms - now);
+            if (left <= 0) {
+                return 0U;
+            }
+            if ((uint32_t)left < wait) {
+                wait = (uint32_t)left;
+            }
+        }
+    }
+    return wait;
+}
+
+static void camera_task(void *arg)
+{
+    (void)arg;
+    wait_for_start();
+    for (;;) {
+        event_t e;
+        (void)os_queue_peek(incidents, &e, camera_idle_ms());
+        (void)sched_run_group(&sched, GROUP_CAMERA);
+    }
+}
+/* LCOV_EXCL_STOP */
+
+static os_task_t button_waker;
+
+/* Interrupt context (board_button_fn_t): the debounce as in LR3, then a wake-up
+ * for the button task if a press waits. */
+static void on_button_edge(void *ctx, uint64_t t_us, bool pressed)
+{
+    button_t *b = ctx;
+    button_edge(b, t_us, pressed);
+    if (b->pending && button_waker != NULL) {
+        os_notify_from_isr(button_waker);
+    }
+}
+
 void app_start(void)
 {
+    spawned_count = 0;
+    marker_init();
+    journal_lock = os_mutex_create();
     const selftest_env_t env = {
         .i2c = board_i2c_sensors(),
         .flash = board_spi_flash(),
@@ -203,13 +500,22 @@ void app_start(void)
     const ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
     (void)ov7670_write_reg(&cam, OV7670_REG_CLKRC, BOARD_CAM_CLKRC);
     sensors_init(&sensors, board_i2c_sensors(), board_clock());
+    assign("baro", GROUP_BARO);
+    assign("baro_poll", GROUP_BARO);
+    spawn(baro_task, "baro", BARO_TASK_STACK_WORDS, BARO_TASK_PRIORITY);
+    assign("recover", GROUP_RECOVERY);
+    spawn(recovery_task, "recovery", RECOVERY_TASK_STACK_WORDS, RECOVERY_TASK_PRIORITY);
     const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
+    assign("journal", GROUP_LOGGER);
+    logger = spawn(logger_task, "logger", LOGGER_TASK_STACK_WORDS, LOGGER_TASK_PRIORITY);
     char line[96];
     (void)snprintf(line, sizeof line, "JOURNAL,%s,boot=%lu,records=%lu", bus_status_str(st),
                    (unsigned long)journal.boot, (unsigned long)journal_count(&journal));
     console_line(NULL, line);
     events_init(&events, journal.boot);
     events_on_push(&events, on_event_pushed, NULL);
+    assign("events", GROUP_EVENTS);
+    spawn(events_task, "events", EVENTS_TASK_STACK_WORDS, EVENTS_TASK_PRIORITY);
     sensors.events = &events;
     snapshot_init(&snapshot);
     /* Independent of the journal: a seal must not depend on the boot counter. */
@@ -224,6 +530,15 @@ void app_start(void)
     monitor_init(&monitor, &settings.cfg, &events);
     light_sensor_init(&light, board_i2c_sensors(), BOARD_ADDR_OV7670);
     monitor.light = &light;
+    incidents = os_queue_create(INCIDENT_QUEUE_LEN, sizeof(event_t));
+    assign("snapshot", GROUP_CAMERA);
+    assign("light", GROUP_CAMERA);
+    spawn(camera_task, "camera", CAMERA_TASK_STACK_WORDS, CAMERA_TASK_PRIORITY);
+    assign("accel", GROUP_IMU);
+    assign("gyro", GROUP_IMU);
+    assign("mag", GROUP_IMU);
+    assign("monitor", GROUP_IMU);
+    spawn(imu_task, "imu", IMU_TASK_STACK_WORDS, IMU_TASK_PRIORITY);
     const cli_product_t product = {
         .settings = &settings,
         .monitor = &monitor,
@@ -234,17 +549,26 @@ void app_start(void)
         .sensors = &sensors,
         .events = &events,
         .button = &button,
+        .flash_lock = journal_lock,
     };
     cli_bind(&product);
     cli_start();
+    assign("console", GROUP_CONSOLE);
+    spawn(console_task, "console", CONSOLE_TASK_STACK_WORDS, CONSOLE_TASK_PRIORITY);
     button_init(&button);
-    board_button_on_edge(button_edge, &button);
-    sched_init(&sched, tasks, sizeof tasks / sizeof tasks[0], board_clock(), board_micros);
+    assign("button", GROUP_BUTTON);
+    button_waker = spawn(button_task, "button", BUTTON_TASK_STACK_WORDS, BUTTON_TASK_PRIORITY);
+    /* Periods on the kernel clock: a task woken on a tick is never "early". */
+    sched_init(&sched, tasks, TASK_COUNT, os_clock(), board_micros);
+    sched_use_kernel_time(&sched, os_task_cpu_us, os_idle_us);
+    start_tasks();
+    /* Only now: a press before the start would be taken for the start signal. */
+    board_button_on_edge(on_button_edge, &button);
 }
 
 void app_tick(void)
 {
-    sched_pass(&sched);
+    sched_run_all(&sched);
 }
 
 const sensors_t *app_sensors(void)
@@ -267,18 +591,18 @@ const snapshot_t *app_snapshot(void)
     return &snapshot;
 }
 
+sched_t *app_sched(void)
+{
+    return &sched;
+}
+
 const button_t *app_button(void)
 {
     return &button;
 }
 
-/* Never returns, so the host tests cannot call it: excluded from coverage. */
-/* LCOV_EXCL_START */
+/* LR4 (3.15): nothing is left of the super loop; the OS tasks run the table. */
 void app_run(void)
 {
     app_start();
-    for (;;) {
-        app_tick();
-    }
 }
-/* LCOV_EXCL_STOP */

@@ -25,7 +25,7 @@ LDLIBS  = -lm
 WARNINGS = -Wall -Wextra -Werror
 
 FW_SOURCES   = $(wildcard $(FW)/Devices/*/*.c) $(wildcard $(FW)/App/*.c) $(FW)/Platform/bus.c \
-               $(FW)/Platform/mem_scan.c
+               $(FW)/Platform/bus_lock.c $(FW)/Platform/mem_scan.c
 FAKE_SOURCES = $(wildcard fakes/*.c)
 TEST_SOURCES = $(wildcard test_*.c)
 

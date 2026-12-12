@@ -160,6 +160,8 @@ flowchart TB
 
 ## Суперцикл
 
+> ЛР4: суперцикл замінено задачами FreeRTOS, див. `docs/rtos-design.md`. Нижче — устрій ЛР3.
+
 RTOS немає: `app_run()` викликає `app_start()` і далі в нескінченному циклі `app_tick()` = `sched_pass()`.
 Планувальник (`App/sched.c`) проходить таблицю задач з `app.c` і запускає кожну, чий час настав. Задача виконується
 до кінця, ніхто її не витісняє. Пропущені періоди не надолужуються пачкою, а рахуються (`missed`).
@@ -327,11 +329,12 @@ COUNT <лічильник>=<значення> ...
 `make check-deps` запускає `tools/check_deps.sh`:
 
 1. текстова перевірка: у `App/` і `Devices/` немає `#include` заголовків `stm32*`, HAL, CMSIS, `main.h`,
-   `board_config.h`, `bus_hal.h`, шляхів `Core/`, `Platform/`, `../`, зокрема всередині `#if`;
-   у `Devices/` додатково заборонено `board.h`; у `Platform/` — будь-який заголовок `Devices/` чи `App/`;
+   `board_config.h`, `bus_hal.h`, заголовків FreeRTOS, шляхів `Core/`, `Platform/`, `Middlewares/`, `../`,
+   зокрема всередині `#if`; у `Devices/` додатково заборонено `board.h` і `os.h`; у `Platform/` — будь-який
+   заголовок `Devices/` чи `App/`;
 2. перевірка компілятором (`gcc -MM`): усі транзитивні залежності файлу лежать у дозволених місцях —
    для драйвера це його каталог, `Devices/common/` і `Platform/bus.h` (отже, драйвер не може включити інший драйвер);
-   для `App/` — `App/`, `Devices/`, `Platform/bus.h`, `Platform/board.h`.
+   для `App/` — `App/`, `Devices/`, `Platform/bus.h`, `Platform/board.h`, `Platform/os.h`.
 
 Перед цим `tools/test_check_deps.sh` перевіряє сам скрипт на навмисних порушеннях. Крім того,
 `firmware/Makefile` не передає шляхи HAL під час компіляції `App/` і `Devices/`: якщо хтось включить

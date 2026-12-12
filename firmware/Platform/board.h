@@ -30,13 +30,18 @@ extern "C" {
 /** Call once after the CubeMX MX_*_Init() functions. */
 void board_init(void);
 
-/** I2C1 @ 100 kHz: GY-89 (LSM303D 0x1D, L3GD20 0x6B, BMP180 0x77) + OV7670 SCCB 0x21. */
+/** I2C1 @ 100 kHz: GY-89 (LSM303D 0x1D, L3GD20 0x6B, BMP180 0x77) + OV7670 SCCB 0x21.
+ *  LR4: shared by tasks, one transaction at a time; a bus that another task holds
+ *  for more than 100 ms answers BUS_ERR_BUSY. */
 const i2c_bus_t *board_i2c_sensors(void);
 
-/** Frees a held SDA by clocking SCL by hand, sends STOP and re-initialises I2C1. */
+/** Frees a held SDA by clocking SCL by hand, sends STOP and re-initialises I2C1.
+ *  Holds the bus mutex meanwhile; BUS_ERR_BUSY if it could not get it. */
 bus_status_t board_i2c_sensors_reset(void);
 
-/** SPI2 mode 0 @ 10.5 MHz with software CS on PB12: W25Q32 flash. */
+/** SPI2 mode 0 @ 10.5 MHz with software CS on PB12: W25Q32 flash.
+ *  LR4: one transaction at a time, BUS_ERR_BUSY as for the I2C bus. A sequence of
+ *  transactions (erase, then poll) needs a lock of its own in App/. */
 const spi_dev_t *board_spi_flash(void);
 
 /** SysTick-based millisecond clock. */
@@ -86,12 +91,19 @@ bus_status_t board_camera_capture(uint8_t *frame, size_t len);
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 
-/** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1). */
+/** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1).
+ *  LR4: one call goes out whole, never mixed with the output of another task:
+ *  write a line together with its CR LF. Blocks while another task writes. */
 void board_console_write(const char *buf, size_t len);
 
 /** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1.
- * Bytes are received by interrupt into a 255 byte buffer. */
+ * Bytes are received by interrupt into a 256 byte kernel stream buffer; the
+ * calling task sleeps while it waits (UINT32_MAX: no limit). One reading task only. */
 int board_console_getc(uint32_t timeout_ms);
+
+/** LR4: sleeps until a console byte has arrived, without taking it (the next
+ * board_console_getc() returns it). False on timeout. Same reader as getc. */
+bool board_console_wait(uint32_t timeout_ms);
 
 /** Console bytes lost since boot: receive buffer full or UART overrun. */
 uint32_t board_console_overflows(void);
@@ -129,8 +141,9 @@ void board_mem_read(board_mem_t *m);
 
 /**
  * LR4: run body (app_run) as a FreeRTOS task and start the scheduler. Prints
- * "RTOS,OK,kernel=..,tick_hz=..,heap=.." first. Never returns. Only main.c
- * calls it; App/ does not see the kernel.
+ * "RTOS,OK,kernel=..,tick_hz=..,heap=.." first. When body returns the task is
+ * deleted (3.15). Never returns itself. Only main.c calls it; App/ does not see
+ * the kernel.
  */
 void board_start_os(void (*body)(void));
 

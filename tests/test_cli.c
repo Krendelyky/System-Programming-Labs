@@ -495,7 +495,7 @@ static void test_stats_and_reset(void)
     bind_product();
     fake_board_overflows = 3;
     cli_exec("stats");
-    TEST_ASSERT_NOT_NULL(strstr(out(), "STAT name=loop n=0 "));
+    TEST_ASSERT_NULL(strstr(out(), "name=loop")); /* LR4: no super loop */
     TEST_ASSERT_NOT_NULL(strstr(out(), "LOAD pct=0 max_pct=0\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out(), "COUNT sensor_errors=0 events_dropped=0 rx_lost=3\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out(), "COUNT snap_taken=0 "));

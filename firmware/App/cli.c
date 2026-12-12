@@ -8,6 +8,8 @@
 #include "board.h"
 #include "bmp180.h"
 #include "crc32.h"
+#include "marker.h"
+#include "os.h"
 #include "ov7670.h"
 #include "selftest.h"
 #include "w25q.h"
@@ -39,16 +41,24 @@ static void out_raw(const char *s)
     board_console_write(s, strlen(s));
 }
 
+/* The line and its CR LF in one write: under the OS other tasks print too, and
+ * the console mutex keeps one write together (LR4). */
 __attribute__((format(printf, 1, 2)))
 static void out(const char *fmt, ...)
 {
-    char buf[160];
+    char buf[162];
     va_list args;
     va_start(args, fmt);
-    (void)vsnprintf(buf, sizeof buf, fmt, args);
+    const int n = vsnprintf(buf, sizeof buf - 2U, fmt, args);
     va_end(args);
+    size_t len = n < 0 ? 0U : (size_t)n;
+    if (len > sizeof buf - 3U) {
+        len = sizeof buf - 3U; /* what vsnprintf kept */
+    }
+    buf[len] = '\r';
+    buf[len + 1U] = '\n';
+    buf[len + 2U] = '\0';
     out_raw(buf);
-    out_raw("\r\n");
 }
 
 static void print_line(void *ctx, const char *line)
@@ -82,9 +92,39 @@ static const char *cap_status(bus_status_t st)
     return st == BUS_OK ? "OK" : "FAIL";
 }
 
+/* LR4: the detectors run in the IMU task, which may preempt the console in the
+ * middle of the memset: the reset is done whole, in a critical section. */
+static void reset_detectors(void)
+{
+    os_critical_enter();
+    monitor_reset(product.monitor);
+    os_critical_exit();
+}
+
+/* LR4: the journal writer runs in a task of its own. A command that uses the
+ * flash holds the journal lock until it ends (cli_exec), so no erase or program
+ * starts between its transactions. */
+static bool flash_held;
+
+static void flash_begin(void)
+{
+    if (product.flash_lock != NULL && !flash_held) {
+        flash_held = os_mutex_take(product.flash_lock, OS_WAIT_FOREVER);
+    }
+}
+
+static void flash_end(void)
+{
+    if (flash_held) {
+        flash_held = false;
+        os_mutex_give(product.flash_lock);
+    }
+}
+
 /* The console shares the flash with the journal writer. */
 static void wait_for_flash(void)
 {
+    flash_begin();
     if (product.journal != NULL) {
         (void)journal_wait(product.journal);
     }
@@ -280,7 +320,7 @@ static void apply(set_status_t st, bool restart)
         return;
     }
     if (restart) {
-        monitor_reset(product.monitor);
+        reset_detectors();
     }
     const bus_status_t saved =
         product.flash != NULL ? settings_save(product.settings, product.flash) : BUS_ERR_IO;
@@ -414,6 +454,7 @@ static bool report_command(const char *s)
     if (product.journal == NULL || product.sched == NULL) {
         out("CFG,FAIL,err=UNAVAILABLE");
     } else if (strcmp(s, "log") == 0) {
+        flash_begin();
         cmd_log();
     } else if (strcmp(s, "stats") == 0) {
         cmd_stats();
@@ -421,6 +462,7 @@ static bool report_command(const char *s)
         sched_reset_stats(product.sched);
         out("STAT,reset");
     } else {
+        flash_begin();
         cmd_dump(s + 5);
     }
     return true;
@@ -435,7 +477,7 @@ static void retry_locked_settings(void)
     wait_for_flash();
     if (settings_open(product.settings, product.flash, board_spi_flash(), board_clock()) ==
         BUS_OK) {
-        monitor_reset(product.monitor);
+        reset_detectors();
     }
 }
 
@@ -453,6 +495,7 @@ static bool product_command(const char *s)
         out("CFG,FAIL,err=UNAVAILABLE");
         return true;
     }
+    flash_begin(); /* the settings live in the same chip */
     retry_locked_settings();
     if (strcmp(s, "config") == 0) {
         cmd_config();
@@ -494,8 +537,7 @@ static void cmd_selftest(void)
 
 void cli_exec(const char *s)
 {
-    const gpio_line_t *marker = board_debug_marker();
-    marker->write(marker->ctx, 1);
+    marker_hold();
 
     if (strcmp(s, "help") == 0) {
         cmd_help();
@@ -528,8 +570,9 @@ void cli_exec(const char *s)
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
         out("unknown command: %s (try help)", s);
     }
+    flash_end();
 
-    marker->write(marker->ctx, 0);
+    marker_release();
 }
 
 void cli_start(void)
