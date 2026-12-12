@@ -1,6 +1,7 @@
 #!/bin/sh
-# Memory report of a firmware build (LR3): sections, largest symbols in RAM and
-# flash, largest stack frames from the -fstack-usage files.
+# Memory report of a firmware build (LR3): sections, flash and RAM by component
+# (LR4, needs python3), largest symbols in RAM and flash, largest stack frames
+# from the -fstack-usage files.
 #
 #   sh tools/mem_report.sh [build dir] [rows]      (make memory runs it in Docker)
 #
@@ -20,6 +21,10 @@ echo "== sections, bytes"
 "${tool}size" -A "$elf" |
     awk '$1 ~ /^\.(isr_vector|text|rodata|ARM|init_array|fini_array|data|bss|_user_heap_stack)$/ {
              printf "%-18s %8d\n", $1, $2 }'
+
+echo "== by component, bytes (linker map)"
+python3 "$(dirname "$0")/mem_components.py" "$build/firmware.map" \
+    --src "$(dirname "$build")"
 
 symbols() {
     "${tool}nm" --print-size --size-sort --reverse-sort --radix=d "$elf" |
