@@ -240,6 +240,14 @@ class ParseTest(unittest.TestCase):
         self.assertIsNone(run["events"][2]["value"])
         self.assertEqual(run["other"], 2)  # "> stats" and the CFG line
 
+    def test_record_after_the_prompt_is_not_lost(self):
+        run = parse_log.parse(["> EVT t_us=5 name=door boot=1 value=161",
+                               "> STAT name=accel n=5 min_us=1 avg_us=2 max_us=3 period_ms=10 "
+                               "jit_max_us=4 missed=0", "> stats"])
+        self.assertEqual([e["name"] for e in run["events"]], ["door"])
+        self.assertEqual(run["tasks"]["accel"]["n"], 5)
+        self.assertEqual(run["other"], 1)  # the echoed command
+
     def test_event_table(self):
         rows = {r["name"]: r for r in parse_log.event_table(run_of()["events"])}
         b = rows["button"]
