@@ -249,17 +249,13 @@ void os_sem_give(os_sem_t s)
 void *os_alloc(size_t size)
 {
     size = (size + 7U) & ~(size_t)7U;
-    if (size > sizeof heap - heap_used) {
+    if (size > sizeof heap - heap_used || size > fake_os_heap_free) {
         return NULL;
     }
     void *p = &heap[heap_used];
     heap_used += size;
+    fake_os_heap_free -= size; /* os_heap_free() sees the allocation, as on the board */
     return p;
-}
-
-size_t os_heap_free(void)
-{
-    return sizeof heap - heap_used;
 }
 
 /* ----------------------------------------------------------------- queues */
