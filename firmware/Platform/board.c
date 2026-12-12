@@ -285,6 +285,16 @@ const sys_clock_t *board_clock(void)
     return &clock_ms;
 }
 
+uint32_t board_cycles(void)
+{
+    return DWT->CYCCNT;
+}
+
+uint32_t board_cycles_per_us(void)
+{
+    return SystemCoreClock / 1000000U;
+}
+
 /*
  * Microseconds from the DWT cycle counter, not from SysTick: the kernel takes
  * SysTick over in LR4. CYCCNT is 32 bits and wraps every 2^32 / 84 MHz = 51 s,

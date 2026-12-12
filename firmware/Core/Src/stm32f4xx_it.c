@@ -155,7 +155,7 @@ void DebugMon_Handler(void)
 
 /* LR4: PendSV_Handler is the FreeRTOS port handler (FreeRTOSConfig.h). */
 
-/* LR4: SysTick_Handler is the FreeRTOS port handler (FreeRTOSConfig.h). */
+/* LR4: SysTick_Handler is in Platform/os_freertos.c and calls the port handler. */
 
 /******************************************************************************/
 /* STM32F4xx Peripheral Interrupt Handlers                                    */

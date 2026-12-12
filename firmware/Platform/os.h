@@ -79,6 +79,66 @@ uint64_t os_task_cpu_us(void);
 /** Microseconds of CPU the idle task has had since the start: LOAD is the rest. */
 uint64_t os_idle_us(void);
 
+/* ------------------------------------------------------------ diagnostics */
+/* Most tasks os_tasks_info() can describe. */
+#define OS_MAX_TASKS 16U
+
+typedef struct {
+    const char *name;
+    uint32_t number;           /* kernel number: the order of creation */
+    unsigned priority;         /* now: may be inherited from a mutex waiter */
+    char state;                /* R running, Y ready, B blocked, S suspended, D deleted */
+    uint64_t cpu_us;           /* CPU time since the task was created */
+    uint32_t stack_words;      /* size of its stack */
+    uint32_t stack_free_words; /* smallest ever left unused (high water mark) */
+} os_task_info_t;
+
+/**
+ * All tasks of the kernel, sorted by number (LR4 metrics). Returns how many were
+ * written; 0 if max is too small for all of them or the scheduler is not running.
+ * One caller at a time (the console task).
+ */
+size_t os_tasks_info(os_task_info_t *out, size_t max);
+
+/* ------------------------------------------------------------------- heap */
+/** Kernel heap (heap_4) in bytes: configured size, free now, smallest ever free. */
+size_t os_heap_total(void);
+size_t os_heap_free(void);
+size_t os_heap_min_free(void);
+
+/* ------------------------------------------------------------------ trace */
+#define OS_TRACE_LENGTH 256U
+
+/* One context switch: when (low 32 bits of board_micros()) and which task got
+ * the CPU (os_task_info_t.number). */
+typedef struct {
+    uint32_t t_us;
+    uint32_t number;
+} os_switch_t;
+
+/* Forgets the old record and records the next OS_TRACE_LENGTH switches. */
+void os_trace_start(void);
+void os_trace_stop(void);
+size_t os_trace_count(void);
+os_switch_t os_trace_get(size_t index); /* index < os_trace_count() */
+
+/* Switches to another task since the start of the kernel. */
+uint32_t os_switch_count(void);
+
+/* ------------------------------------------------------------------- tick */
+/* Core cycles spent in the tick interrupt: the kernel's tick handler with the
+ * tick hook, without exception entry and the context switch it may ask for. */
+typedef struct {
+    uint32_t count; /* ticks measured */
+    uint32_t min_cycles;
+    uint32_t max_cycles;
+    uint64_t sum_cycles;
+} os_tick_cost_t;
+
+void os_tick_cost_start(void); /* forgets the old figures */
+void os_tick_cost_stop(void);
+os_tick_cost_t os_tick_cost(void);
+
 /* ---------------------------------------------------------------- mutexes */
 /** Mutex with priority inheritance (not recursive). */
 os_mutex_t os_mutex_create(void);

@@ -10,6 +10,12 @@ size_t fake_os_task_count;
 int fake_os_critical_depth;
 unsigned fake_os_criticals;
 os_task_t fake_os_current;
+os_switch_t fake_os_trace[OS_TRACE_LENGTH];
+size_t fake_os_trace_len;
+os_tick_cost_t fake_os_tick_cost;
+uint32_t fake_os_switches;
+void (*fake_os_on_notify)(os_task_t t);
+size_t fake_os_heap_total, fake_os_heap_free, fake_os_heap_min_free;
 
 static struct os_mutex mutexes[FAKE_OS_MUTEXES];
 static size_t mutex_count;
@@ -23,6 +29,11 @@ void fake_os_reset(void)
     fake_os_critical_depth = 0;
     fake_os_criticals = 0;
     fake_os_current = NULL;
+    fake_os_trace_len = 0;
+    fake_os_tick_cost = (os_tick_cost_t){ 0 };
+    fake_os_switches = 0;
+    fake_os_on_notify = NULL;
+    fake_os_heap_total = fake_os_heap_free = fake_os_heap_min_free = 32U * 1024U;
     fake_os_idle_us = 0;
 }
 
@@ -45,6 +56,73 @@ os_task_t os_task_create(void (*fn)(void *arg), const char *name, uint32_t stack
     *t = (struct os_task){ .fn = fn, .name = name, .stack_words = stack_words,
                            .priority = priority, .arg = arg };
     return t;
+}
+
+size_t os_tasks_info(os_task_info_t *out, size_t max)
+{
+    if (fake_os_task_count > max) {
+        return 0;
+    }
+    for (size_t i = 0; i < fake_os_task_count; i++) {
+        const struct os_task *t = &fake_os_tasks[i];
+        out[i] = (os_task_info_t){
+            .name = t->name, .number = (uint32_t)i + 1U, .priority = t->priority,
+            .state = 'B', .cpu_us = t->cpu_us, .stack_words = t->stack_words,
+            .stack_free_words = t->stack_free_words,
+        };
+    }
+    return fake_os_task_count;
+}
+
+size_t os_heap_total(void)
+{
+    return fake_os_heap_total;
+}
+
+size_t os_heap_free(void)
+{
+    return fake_os_heap_free;
+}
+
+size_t os_heap_min_free(void)
+{
+    return fake_os_heap_min_free;
+}
+
+void os_trace_start(void)
+{
+}
+
+void os_trace_stop(void)
+{
+}
+
+size_t os_trace_count(void)
+{
+    return fake_os_trace_len;
+}
+
+os_switch_t os_trace_get(size_t index)
+{
+    return fake_os_trace[index];
+}
+
+uint32_t os_switch_count(void)
+{
+    return fake_os_switches;
+}
+
+void os_tick_cost_start(void)
+{
+}
+
+void os_tick_cost_stop(void)
+{
+}
+
+os_tick_cost_t os_tick_cost(void)
+{
+    return fake_os_tick_cost;
 }
 
 /* The board clock may not have been reset by a test that does not need it. */
@@ -192,6 +270,9 @@ size_t os_queue_waiting(os_queue_t q)
 void os_notify(os_task_t t)
 {
     t->notified++;
+    if (fake_os_on_notify != NULL) {
+        fake_os_on_notify(t);
+    }
 }
 
 void os_notify_from_isr(os_task_t t)

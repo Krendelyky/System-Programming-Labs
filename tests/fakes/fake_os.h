@@ -21,6 +21,8 @@ struct os_task {
     unsigned priority;
     void *arg;
     unsigned notified; /* pending notifications (os_notify) */
+    uint64_t cpu_us;   /* reported by os_tasks_info(), set by the test */
+    uint32_t stack_free_words; /* likewise */
 };
 
 struct os_mutex {
@@ -40,6 +42,21 @@ extern unsigned fake_os_criticals; /* critical sections entered */
 
 /* The task whose os_notify_wait() is being asked; NULL: nobody waits. */
 extern os_task_t fake_os_current;
+
+/* What os_heap_total / free / min_free() return; reset to 32 KB, all free. */
+extern size_t fake_os_heap_total, fake_os_heap_free, fake_os_heap_min_free;
+
+/* The switches os_trace_get() returns, and how many; reset to none. */
+extern os_switch_t fake_os_trace[OS_TRACE_LENGTH];
+extern size_t fake_os_trace_len;
+extern uint32_t fake_os_switches; /* os_switch_count() */
+
+/* What os_tick_cost() returns; reset to nothing measured. */
+extern os_tick_cost_t fake_os_tick_cost;
+
+/* Called by os_notify() after counting it, as a higher priority task that the
+ * notification wakes would run at once. NULL (reset): nothing runs. */
+extern void (*fake_os_on_notify)(os_task_t t);
 
 /* The task created with this name, or NULL. */
 os_task_t fake_os_task(const char *name);

@@ -51,6 +51,11 @@ const sys_clock_t *board_clock(void);
  *  Safe in interrupts; must be called at least once every 51 s (CYCCNT wrap). */
 uint64_t board_micros(void);
 
+/** Core clock cycles (DWT CYCCNT, wraps every 51 s) and cycles per microsecond:
+ * for the intervals too short for board_micros(), such as a context switch. */
+uint32_t board_cycles(void);
+uint32_t board_cycles_per_us(void);
+
 /** OV7670 control lines. RESET: 0 = in reset. PWDN: 1 = powered down. */
 const gpio_line_t *board_cam_reset(void);
 const gpio_line_t *board_cam_pwdn(void);
