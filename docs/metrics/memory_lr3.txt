@@ -56,3 +56,17 @@
      144  static           app.c:129:13:task_events
      144  static           selftest.c:132:13:check_l3gd20
      136  static           app.c:89:13:log_mark
+
+== by component, bytes (linker map; rebuild of tag lab3, 12.12.2026)
+component                  flash     RAM
+snapshot buffers               0   38424
+App                        18968    2692
+newlib (libc, libm)         9732     113
+ST HAL, CMSIS               9299       9
+Platform                    2955    1044
+Devices                     3745       0
+main stack reserve             0    2560
+Core (CubeMX)               1742     252
+libgcc                      1648      28
+alignment                    190      10
+total                      48279   45132
