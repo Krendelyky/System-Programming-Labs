@@ -32,6 +32,7 @@ extern "C" {
 typedef struct os_task *os_task_t;
 typedef struct os_mutex *os_mutex_t;
 typedef struct os_queue *os_queue_t;
+typedef struct os_sem *os_sem_t;
 
 /* ------------------------------------------------------------------ tasks */
 /**
@@ -146,6 +147,24 @@ os_mutex_t os_mutex_create(void);
 /** True if taken within timeout_ms. */
 bool os_mutex_take(os_mutex_t m, uint32_t timeout_ms);
 void os_mutex_give(os_mutex_t m);
+
+/**
+ * Binary semaphore, created free. Unlike a mutex it has no priority inheritance:
+ * App/ locks with os_mutex_t; this one exists for the priority inversion
+ * experiment (stage 5.3), to show what the inheritance prevents.
+ */
+os_sem_t os_sem_create_binary(void);
+bool os_sem_take(os_sem_t s, uint32_t timeout_ms);
+void os_sem_give(os_sem_t s);
+
+/* ------------------------------------------------------------------- heap */
+/**
+ * Bytes from the kernel heap (heap_4), never freed by App/. NULL never returns:
+ * an empty heap stops the firmware with "FATAL heap exhausted" (malloc failed
+ * hook). For the heap experiment (stage 5.6); the product allocates only tasks,
+ * mutexes and queues. Free bytes: os_heap_free() above.
+ */
+void *os_alloc(size_t size);
 
 /* ----------------------------------------------------------------- queues */
 /** FIFO of length items of item_size bytes; items are copied in and out. */

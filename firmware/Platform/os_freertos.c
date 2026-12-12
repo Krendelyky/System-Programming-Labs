@@ -299,6 +299,35 @@ void os_mutex_give(os_mutex_t m)
     }
 }
 
+os_sem_t os_sem_create_binary(void)
+{
+    SemaphoreHandle_t s = xSemaphoreCreateBinary(); /* created taken */
+    configASSERT(s != NULL);
+    (void)xSemaphoreGive(s);
+    return (os_sem_t)s;
+}
+
+bool os_sem_take(os_sem_t s, uint32_t timeout_ms)
+{
+    if (!running()) {
+        return true;
+    }
+    return xSemaphoreTake((SemaphoreHandle_t)s, ticks(timeout_ms)) == pdTRUE;
+}
+
+void os_sem_give(os_sem_t s)
+{
+    if (running()) {
+        (void)xSemaphoreGive((SemaphoreHandle_t)s);
+    }
+}
+
+/* ------------------------------------------------------------------- heap */
+void *os_alloc(size_t size)
+{
+    return pvPortMalloc(size); /* NULL: vApplicationMallocFailedHook stops first */
+}
+
 /* ----------------------------------------------------------------- queues */
 os_queue_t os_queue_create(size_t length, size_t item_size)
 {

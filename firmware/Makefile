@@ -9,6 +9,23 @@
 TARGET    = firmware
 BUILD_DIR = build
 
+# LR4 experiments (docs/rtos-design.md, "Експерименти"): EXP=<name> adds one
+# experiment of App/experiments.c to the product and builds into build-<name>/,
+# so the normal firmware in build/ is never mixed with it.
+EXP ?=
+ifneq ($(EXP),)
+EXP_DEFS  = -DEXPERIMENT=\"$(EXP)\" -DEXP_$(shell echo '$(EXP)' | tr 'a-z-' 'A-Z_')
+BUILD_DIR := $(BUILD_DIR)-$(EXP)
+endif
+
+# LR4 (5.7): TICK_HZ=<n> sets configTICK_RATE_HZ (default 1000 in
+# FreeRTOSConfig.h) and builds into build[-<exp>]-tick<n>/.
+TICK_HZ ?=
+ifneq ($(TICK_HZ),)
+EXP_DEFS  += -DconfigTICK_RATE_HZ=$(TICK_HZ)
+BUILD_DIR := $(BUILD_DIR)-tick$(TICK_HZ)
+endif
+
 DEBUG  = 1
 OPT    = -Og
 # WERROR=1 turns warnings in our own code into errors (used by CI).
@@ -71,7 +88,7 @@ BIN = $(CP) -O binary -S
 #######################################
 MCU = -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 
-C_DEFS = -DUSE_HAL_DRIVER -DSTM32F411xE -DCAM_FRAME_LOCK=$(CAM_FRAME_LOCK)
+C_DEFS = -DUSE_HAL_DRIVER -DSTM32F411xE -DCAM_FRAME_LOCK=$(CAM_FRAME_LOCK) $(EXP_DEFS)
 
 # Vendor headers are -isystem so that they stay quiet inside our code as well.
 VENDOR_INCLUDES = \

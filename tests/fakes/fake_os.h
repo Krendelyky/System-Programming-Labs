@@ -13,6 +13,7 @@
 #define FAKE_OS_MUTEXES     32
 #define FAKE_OS_QUEUES      32
 #define FAKE_OS_QUEUE_BYTES 1024
+#define FAKE_OS_HEAP        4096 /* os_alloc() arena, emptied by fake_os_reset() */
 
 struct os_task {
     void (*fn)(void *arg);
@@ -28,6 +29,10 @@ struct os_task {
 struct os_mutex {
     bool taken;
     unsigned takes, refused; /* successful takes, takes that would have blocked */
+};
+
+struct os_sem {
+    bool taken;
 };
 
 struct os_queue {
