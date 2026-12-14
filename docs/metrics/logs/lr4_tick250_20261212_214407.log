@@ -1,0 +1,283 @@
+# scenario=lr4_tick250
+# git=bedc511
+# date=2026-12-12T21:44:07
+# port=/dev/ttyACM0
+# cmd=run_log.py lr4_tick250 --out /home/tokariuk/w4/runs/docs/metrics/logs --send trace --send swcost --send tickcost --duration 180
+tasks
+TASKS n=11 t_us=8261964
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=6431081 cpu_pct=77.8
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=235 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=12258 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=178 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=3061 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=27 cpu_pct=0.0
+TASK name=camera num=8 prio=1 state=B cpu_us=16554 cpu_pct=0.2
+TASK name=imu num=9 prio=6 state=B cpu_us=1229356 cpu_pct=14.8
+TASK name=console num=10 prio=2 state=R cpu_us=866 cpu_pct=0.0
+TASK name=swprobe num=11 prio=7 state=B cpu_us=9 cpu_pct=0.0
+TASK name=button num=12 prio=5 state=B cpu_us=21 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=408 free=616
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=476 free=1060
+STACK name=events size=2048 used=164 free=1884
+STACK name=camera size=2048 used=368 free=1680
+STACK name=imu size=1536 used=480 free=1056
+STACK name=console size=3072 used=680 free=2392
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=124 free=900
+STACK name=total size=15872 used=3120 free=12752
+> stats_reset
+STAT,reset
+> stats
+STAT name=accel n=43 min_us=943 avg_us=943 max_us=943 period_ms=10 jit_max_us=2000 missed=8
+STAT name=gyro n=44 min_us=851 avg_us=851 max_us=852 period_ms=10 jit_max_us=2000 missed=9
+STAT name=mag n=3 min_us=852 avg_us=852 max_us=853 period_ms=160 jit_max_us=4000 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=48 min_us=17 avg_us=17 max_us=18 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=6 avg_us=411 max_us=2440 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> trace
+TRACE n=176 span_us=1000007 switches=1964
+TRACE t_us=0 task=IDLE
+TRACE t_us=2153 task=imu
+TRACE t_us=4006 task=IDLE
+TRACE t_us=14153 task=imu
+TRACE t_us=16006 task=IDLE
+TRACE t_us=26153 task=imu
+TRACE t_us=28006 task=IDLE
+TRACE t_us=38153 task=imu
+TRACE t_us=40006 task=IDLE
+TRACE t_us=50153 task=imu
+TRACE t_us=52006 task=IDLE
+TRACE t_us=62153 task=imu
+TRACE t_us=64006 task=IDLE
+TRACE t_us=74153 task=imu
+TRACE t_us=76006 task=IDLE
+TRACE t_us=86153 task=imu
+TRACE t_us=88006 task=IDLE
+TRACE t_us=98153 task=imu
+TRACE t_us=100006 task=IDLE
+TRACE t_us=110153 task=imu
+TRACE t_us=112006 task=IDLE
+TRACE t_us=122153 task=imu
+TRACE t_us=124006 task=IDLE
+TRACE t_us=134153 task=imu
+TRACE t_us=136865 task=IDLE
+TRACE t_us=146153 task=imu
+TRACE t_us=148006 task=IDLE
+TRACE t_us=158153 task=imu
+TRACE t_us=160006 task=IDLE
+TRACE t_us=170153 task=imu
+TRACE t_us=172006 task=IDLE
+TRACE t_us=182153 task=imu
+TRACE t_us=184006 task=IDLE
+TRACE t_us=194153 task=imu
+TRACE t_us=196006 task=IDLE
+TRACE t_us=206153 task=imu
+TRACE t_us=208006 task=IDLE
+TRACE t_us=218153 task=imu
+TRACE t_us=220006 task=IDLE
+TRACE t_us=230153 task=imu
+TRACE t_us=232006 task=IDLE
+TRACE t_us=242153 task=imu
+TRACE t_us=244006 task=IDLE
+TRACE t_us=254153 task=imu
+TRACE t_us=256006 task=IDLE
+TRACE t_us=266153 task=imu
+TRACE t_us=268006 task=IDLE
+TRACE t_us=278153 task=imu
+TRACE t_us=280006 task=IDLE
+TRACE t_us=290153 task=imu
+TRACE t_us=292865 task=IDLE
+TRACE t_us=302153 task=imu
+TRACE t_us=304006 task=IDLE
+TRACE t_us=314153 task=imu
+TRACE t_us=316006 task=IDLE
+TRACE t_us=326153 task=imu
+TRACE t_us=328006 task=IDLE
+TRACE t_us=338153 task=imu
+TRACE t_us=340006 task=IDLE
+TRACE t_us=350153 task=imu
+TRACE t_us=352006 task=IDLE
+TRACE t_us=362153 task=imu
+TRACE t_us=364006 task=IDLE
+TRACE t_us=374153 task=imu
+TRACE t_us=376006 task=IDLE
+TRACE t_us=386153 task=imu
+TRACE t_us=388006 task=IDLE
+TRACE t_us=398153 task=imu
+TRACE t_us=400006 task=IDLE
+TRACE t_us=410153 task=imu
+TRACE t_us=412006 task=IDLE
+TRACE t_us=422153 task=imu
+TRACE t_us=424006 task=IDLE
+TRACE t_us=434153 task=imu
+TRACE t_us=436006 task=IDLE
+TRACE t_us=446153 task=imu
+TRACE t_us=448006 task=IDLE
+TRACE t_us=458153 task=imu
+TRACE t_us=460865 task=IDLE
+TRACE t_us=470153 task=imu
+TRACE t_us=472006 task=IDLE
+TRACE t_us=482153 task=imu
+TRACE t_us=484006 task=IDLE
+TRACE t_us=494153 task=imu
+TRACE t_us=496006 task=IDLE
+TRACE t_us=506153 task=imu
+TRACE t_us=508006 task=IDLE
+TRACE t_us=518153 task=imu
+TRACE t_us=520006 task=IDLE
+TRACE t_us=530153 task=imu
+TRACE t_us=532006 task=IDLE
+TRACE t_us=542153 task=imu
+TRACE t_us=544006 task=IDLE
+TRACE t_us=554153 task=imu
+TRACE t_us=556006 task=IDLE
+TRACE t_us=566153 task=imu
+TRACE t_us=568006 task=IDLE
+TRACE t_us=578153 task=imu
+TRACE t_us=580006 task=IDLE
+TRACE t_us=590153 task=imu
+TRACE t_us=592006 task=IDLE
+TRACE t_us=602153 task=imu
+TRACE t_us=604006 task=IDLE
+TRACE t_us=614153 task=imu
+TRACE t_us=616865 task=IDLE
+TRACE t_us=626153 task=imu
+TRACE t_us=628006 task=IDLE
+TRACE t_us=638153 task=imu
+TRACE t_us=640006 task=IDLE
+TRACE t_us=650153 task=imu
+TRACE t_us=652006 task=IDLE
+TRACE t_us=662153 task=imu
+TRACE t_us=664006 task=IDLE
+TRACE t_us=674153 task=imu
+TRACE t_us=676006 task=IDLE
+TRACE t_us=686153 task=imu
+TRACE t_us=688007 task=IDLE
+TRACE t_us=690156 task=baro
+TRACE t_us=690481 task=recovery
+TRACE t_us=690505 task=camera
+TRACE t_us=692579 task=IDLE
+TRACE t_us=698154 task=imu
+TRACE t_us=700008 task=baro
+TRACE t_us=700817 task=IDLE
+TRACE t_us=710153 task=imu
+TRACE t_us=712006 task=IDLE
+TRACE t_us=722153 task=imu
+TRACE t_us=724006 task=IDLE
+TRACE t_us=726153 task=baro
+TRACE t_us=726767 task=IDLE
+TRACE t_us=734153 task=imu
+TRACE t_us=736019 task=IDLE
+TRACE t_us=746153 task=imu
+TRACE t_us=748006 task=IDLE
+TRACE t_us=758153 task=imu
+TRACE t_us=760006 task=IDLE
+TRACE t_us=770153 task=imu
+TRACE t_us=772865 task=IDLE
+TRACE t_us=782153 task=imu
+TRACE t_us=784006 task=IDLE
+TRACE t_us=794153 task=imu
+TRACE t_us=796006 task=IDLE
+TRACE t_us=806153 task=imu
+TRACE t_us=808006 task=IDLE
+TRACE t_us=818153 task=imu
+TRACE t_us=820006 task=IDLE
+TRACE t_us=830153 task=imu
+TRACE t_us=832006 task=IDLE
+TRACE t_us=842153 task=imu
+TRACE t_us=844006 task=IDLE
+TRACE t_us=854153 task=imu
+TRACE t_us=856006 task=IDLE
+TRACE t_us=866153 task=imu
+TRACE t_us=868006 task=IDLE
+TRACE t_us=878153 task=imu
+TRACE t_us=880006 task=IDLE
+TRACE t_us=890153 task=imu
+TRACE t_us=892006 task=IDLE
+TRACE t_us=902153 task=imu
+TRACE t_us=904006 task=IDLE
+TRACE t_us=914153 task=imu
+TRACE t_us=916006 task=IDLE
+TRACE t_us=926153 task=imu
+TRACE t_us=928006 task=IDLE
+TRACE t_us=938153 task=imu
+TRACE t_us=940871 task=IDLE
+TRACE t_us=950153 task=imu
+TRACE t_us=952006 task=IDLE
+TRACE t_us=962153 task=imu
+TRACE t_us=964006 task=IDLE
+TRACE t_us=974153 task=imu
+TRACE t_us=976006 task=IDLE
+TRACE t_us=986153 task=imu
+TRACE t_us=988006 task=IDLE
+TRACE t_us=998154 task=imu
+TRACE t_us=1000007 task=console
+> swcost
+SWITCH n=100 min_cycles=735 avg_cycles=735 max_cycles=736 min_ns=8750 avg_ns=8750 max_ns=8761
+> tickcost
+TICK n=250 min_cycles=189 avg_cycles=239 max_cycles=625 avg_ns=2845 max_ns=7440 cpu_ppm=714
+> EVT t_us=62606051 name=temperature boot=99 value=274
+EVT t_us=63341140 name=capture_done
+
+> stats
+STAT name=accel n=15526 min_us=942 avg_us=942 max_us=943 period_ms=10 jit_max_us=387307 missed=3142
+STAT name=gyro n=15526 min_us=851 avg_us=851 max_us=852 period_ms=10 jit_max_us=387307 missed=3142
+STAT name=mag n=1165 min_us=852 avg_us=852 max_us=853 period_ms=160 jit_max_us=369307 missed=2
+STAT name=baro n=186 min_us=292 avg_us=292 max_us=293 period_ms=1000 jit_max_us=13855 missed=0
+STAT name=baro_poll n=372 min_us=588 avg_us=685 max_us=783 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=186 min_us=1944 avg_us=2020 max_us=2021 period_ms=1000 jit_max_us=14192 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=13855 missed=0
+STAT name=monitor n=15531 min_us=17 avg_us=17 max_us=52 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=4781 avg_us=4781 max_us=4781 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=1 min_us=676322 avg_us=676322 max_us=676322 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=122 min_us=33 avg_us=368 max_us=19379 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=21 min_us=6 avg_us=28188 max_us=444329 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=16 max_pct=71
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=86260 heap=0 stack_reserved=2048 stack_used=200 stack_free=44608
+HEAP total=40960 free=10544 min_ever_free=3216
+> tasks
+TASKS n=11 t_us=197559389
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=163239449 cpu_pct=82.6
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=235 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=342549 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=4474 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=50650 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=4837 cpu_pct=0.0
+TASK name=camera num=8 prio=1 state=B cpu_us=1084670 cpu_pct=0.5
+TASK name=imu num=9 prio=6 state=B cpu_us=31409020 cpu_pct=15.8
+TASK name=console num=10 prio=2 state=R cpu_us=853962 cpu_pct=0.4
+TASK name=swprobe num=11 prio=7 state=B cpu_us=1312 cpu_pct=0.0
+TASK name=button num=12 prio=5 state=B cpu_us=21 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=408 free=616
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=484 free=1052
+STACK name=events size=2048 used=680 free=1368
+STACK name=camera size=2048 used=704 free=1344
+STACK name=imu size=1536 used=480 free=1056
+STACK name=console size=3072 used=1120 free=1952
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=124 free=900
+STACK name=total size=15872 used=4420 free=11452

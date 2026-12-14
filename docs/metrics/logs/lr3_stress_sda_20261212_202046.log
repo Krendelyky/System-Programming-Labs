@@ -1,0 +1,62 @@
+# scenario=lr3_stress_sda
+# git=cf51c42
+# date=2026-12-12T20:20:46
+# port=/dev/ttyACM0
+# cmd=run_log.py lr3_stress_sda --out /home/tokariuk/w4/runs/docs/metrics/logs --duration 60
+stats_reset
+STAT,reset
+> EVT t_us=2229592607 name=sensor_back boot=65 value=29
+EVT t_us=2229593588 name=sensor_back boot=65 value=107
+stats
+STAT name=accel n=6 min_us=932 avg_us=932 max_us=933 period_ms=10 jit_max_us=35565 missed=3
+STAT name=gyro n=7 min_us=845 avg_us=845 max_us=848 period_ms=10 jit_max_us=36496 missed=3
+STAT name=mag n=0 min_us=0 avg_us=0 max_us=0 period_ms=160 jit_max_us=22 missed=0
+STAT name=baro n=1 min_us=287 avg_us=287 max_us=287 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=2 min_us=581 avg_us=678 max_us=776 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=1 min_us=4587 avg_us=4587 max_us=4587 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=7 min_us=8 avg_us=19 max_us=42 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=2 min_us=4851 avg_us=4893 max_us=4936 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=4044 min_us=16 avg_us=17 max_us=122 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=3 avg_us=406 max_us=2424 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=17862 min_us=21 avg_us=28 max_us=35583
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=6 events_dropped=0 rx_lost=7022
+COUNT journal_written=38 journal_dropped=0 journal_errors=0
+COUNT snap_taken=19 snap_limited=16 snap_busy=0 snap_failed=0
+COUNT button_presses=151 button_handled=147 button_lost=4 button_bounces=1 button_latency_max_us=1833815
+> EVT t_us=2235333003 name=sensor_lost boot=65 value=29
+EVT t_us=2235364003 name=sensor_lost boot=65 value=107
+EVT t_us=2237589003 name=sensor_lost boot=65 value=119
+EVT t_us=2244568617 name=sensor_back boot=65 value=29
+EVT t_us=2244569598 name=sensor_back boot=65 value=107
+EVT t_us=2244572289 name=sensor_back boot=65 value=119
+EVT t_us=2245917003 name=sensor_lost boot=65 value=29
+EVT t_us=2245974003 name=sensor_lost boot=65 value=107
+EVT t_us=2248589004 name=sensor_lost boot=65 value=119
+EVT t_us=2250568632 name=sensor_back boot=65 value=29
+EVT t_us=2250569613 name=sensor_back boot=65 value=107
+EVT t_us=2250572304 name=sensor_back boot=65 value=119
+
+> stats
+STAT name=accel n=4614 min_us=932 avg_us=932 max_us=933 period_ms=10 jit_max_us=125079 missed=167
+STAT name=gyro n=4916 min_us=841 avg_us=845 max_us=849 period_ms=10 jit_max_us=125079 missed=167
+STAT name=mag n=308 min_us=842 avg_us=846 max_us=847 period_ms=160 jit_max_us=104503 missed=0
+STAT name=baro n=50 min_us=283 avg_us=286 max_us=288 period_ms=1000 jit_max_us=104031 missed=0
+STAT name=baro_poll n=100 min_us=578 avg_us=675 max_us=776 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=50 min_us=2010 avg_us=2012 max_us=2014 period_ms=1000 jit_max_us=26007 missed=0
+STAT name=recover n=16 min_us=4587 avg_us=57758 max_us=78000 period_ms=1000 jit_max_us=47909 missed=0
+STAT name=monitor n=5108 min_us=4 avg_us=16 max_us=43 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=14 min_us=4848 avg_us=4907 max_us=4943 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=56420 min_us=16 avg_us=17 max_us=138 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=13 min_us=3 avg_us=9982 max_us=126925 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=2140231 min_us=21 avg_us=27 max_us=135077
+LOAD pct=17 max_pct=38
+COUNT sensor_errors=60 events_dropped=0 rx_lost=7022
+COUNT journal_written=51 journal_dropped=0 journal_errors=0
+COUNT snap_taken=19 snap_limited=16 snap_busy=0 snap_failed=0
+COUNT button_presses=151 button_handled=147 button_lost=4 button_bounces=1 button_latency_max_us=1833815
+> mem
+MEM static=42576 heap=0 stack_reserved=2048 stack_used=1120 stack_free=87376

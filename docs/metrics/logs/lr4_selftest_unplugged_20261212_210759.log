@@ -1,0 +1,120 @@
+# scenario=lr4_selftest_unplugged
+# git=4c4b852
+# date=2026-12-12T21:07:59
+# port=/dev/ttyACM0
+# cmd=run_log.py lr4_selftest_unplugged --out /home/tokariuk/w4/runs/docs/metrics/logs --duration 60
+tasks
+TASKS n=11 t_us=10464170
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=10263679 cpu_pct=98.0
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=234 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=295 cpu_pct=0.0
+TASK name=recovery num=5 prio=2 state=B cpu_us=4239 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=9888 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=28 cpu_pct=0.0
+TASK name=camera num=8 prio=1 state=B cpu_us=22801 cpu_pct=0.2
+TASK name=imu num=9 prio=6 state=B cpu_us=40763 cpu_pct=0.3
+TASK name=console num=10 prio=2 state=R cpu_us=865 cpu_pct=0.0
+TASK name=swprobe num=11 prio=7 state=B cpu_us=10 cpu_pct=0.0
+TASK name=button num=12 prio=5 state=B cpu_us=21 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=136 free=888
+STACK name=recovery size=1536 used=376 free=1160
+STACK name=logger size=1536 used=476 free=1060
+STACK name=events size=2048 used=164 free=1884
+STACK name=camera size=2048 used=404 free=1644
+STACK name=imu size=1536 used=148 free=1388
+STACK name=console size=3072 used=680 free=2392
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=124 free=900
+STACK name=total size=15872 used=2792 free=13080
+> stats_reset
+STAT,reset
+> stats
+STAT name=accel n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=4 missed=0
+STAT name=gyro n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=3 missed=0
+STAT name=mag n=0 min_us=0 avg_us=0 max_us=0 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=1 min_us=2021 avg_us=2021 max_us=2021 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=1 min_us=399 avg_us=399 max_us=399 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=1 min_us=6 avg_us=6 max_us=6 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=6 avg_us=412 max_us=2445 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=36 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=40960
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x21
+SELFTEST,lsm303d,FAIL,id=0x00,exp=0x49,err=NACK
+SELFTEST,l3gd20,FAIL,id=0x00,exp=0xD4,err=NACK
+SELFTEST,bmp180,FAIL,id=0x00,exp=0x55,err=NACK
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+SELFTEST,lsm303d_acc,SKIP
+SELFTEST,lsm303d_mag,SKIP
+SELFTEST,l3gd20_gyro,SKIP
+SELFTEST,bmp180_data,SKIP
+SELFTEST,summary,FAIL,pass=3,fail=3
+JOURNAL,OK,boot=75,records=23
+========================================
+
+console ready, type help
+> 
+> stats
+STAT name=accel n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=4 missed=1
+STAT name=gyro n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=3 missed=1
+STAT name=mag n=0 min_us=0 avg_us=0 max_us=0 period_ms=160 jit_max_us=9999 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=5 missed=1
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=53 min_us=1989 avg_us=2021 max_us=2022 period_ms=1000 jit_max_us=77 missed=0
+STAT name=recover n=52 min_us=396 avg_us=397 max_us=399 period_ms=1000 jit_max_us=5 missed=1
+STAT name=monitor n=53 min_us=6 avg_us=6 max_us=6 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=171 min_us=33 avg_us=36 max_us=117 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=6 avg_us=71 max_us=399 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=1
+COUNT sensor_errors=159 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=86260 heap=0 stack_reserved=2048 stack_used=180 stack_free=44628
+HEAP total=40960 free=10544 min_ever_free=3216
+> tasks
+TASKS n=11 t_us=54392681
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=53770000 cpu_pct=98.8
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=234 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=1494 cpu_pct=0.0
+TASK name=recovery num=5 prio=2 state=B cpu_us=22768 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=9780 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=28 cpu_pct=0.0
+TASK name=camera num=8 prio=1 state=B cpu_us=114070 cpu_pct=0.2
+TASK name=imu num=9 prio=6 state=B cpu_us=213941 cpu_pct=0.3
+TASK name=console num=10 prio=2 state=R cpu_us=139018 cpu_pct=0.2
+TASK name=swprobe num=11 prio=7 state=B cpu_us=10 cpu_pct=0.0
+TASK name=button num=12 prio=5 state=B cpu_us=21 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=136 free=888
+STACK name=recovery size=1536 used=376 free=1160
+STACK name=logger size=1536 used=476 free=1060
+STACK name=events size=2048 used=164 free=1884
+STACK name=camera size=2048 used=404 free=1644
+STACK name=imu size=1536 used=148 free=1388
+STACK name=console size=3072 used=936 free=2136
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=124 free=900
+STACK name=total size=15872 used=3048 free=12824

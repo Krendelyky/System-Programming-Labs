@@ -1,0 +1,83 @@
+== sections, bytes
+.isr_vector             408
+.text                 62092
+.rodata                5160
+.ARM                      8
+.init_array               4
+.fini_array               4
+.data                  1140
+.bss                  85116
+._user_heap_stack      2564
+== by component, bytes (linker map)
+component                  flash     RAM
+kernel heap (ucHeap)           0   40960
+snapshot buffers               0   38424
+App                        22600    2970
+FreeRTOS                   12865     437
+newlib (libc, libm)        10044     113
+ST HAL, CMSIS              10029       9
+Platform                    5648    2946
+Devices                     3817       0
+main stack reserve             0    2564
+Core (CubeMX)               1942     324
+libgcc                      1648      28
+alignment                    251      45
+total                      68844   88820
+
+FreeRTOS object            flash     RAM
+tasks.o                     6656     340
+queue.o                     2187       0
+stream_buffer.o             1177       0
+port.o                       998       9
+timers.o                     888      60
+heap_4.o                     823      28
+list.o                       136       0
+total                      12865     437
+== largest symbols in RAM (.data, .bss), bytes
+   40960  ucHeap
+   19224  snapshot
+   19200  snap_buf
+    1024  trace_t_us
+     936  tasks
+     768  status.0
+     736  monitor
+     640  acc
+     512  tasks
+     256  trace_task
+     248  journal
+     160  pxReadyTasksLists
+     148  sensors
+      96  impure_data
+      88  hspi2
+== largest symbols in flash (code, constants), bytes
+    1524  __ieee754_powf
+     912  app_start
+     764  HAL_I2C_Master_Receive
+     760  HAL_I2C_Mem_Read
+     732  strcmp
+     732  board_camera_read
+     720  __udivmoddi4
+     692  bmp180_compensate
+     688  _printf_i
+     596  HAL_SPI_TransmitReceive
+     584  __ieee754_acosf
+     564  _svfprintf_r
+     564  _svfiprintf_r
+     492  identify
+     492  cli_exec
+== largest stack frames, bytes (from *.su)
+     416  static           cli.c:265:13:cmd_snap
+     280  static           journal.c:60:21:scan_boot_sector
+     272  static           app.c:25:13:console_line
+     232  static           metrics.c:148:6:metrics_switch_cost
+     232  static           metrics.c:60:6:metrics_tasks
+     216  static           metrics.c:181:6:metrics_tick_cost
+     200  static           app.c:481:6:app_start
+     200  static           sched.c:159:6:sched_report
+     192  static           metrics.c:100:6:metrics_trace
+     192  static           selftest.c:195:13:identify
+     184  static           cli.c:382:13:cmd_dump
+     176  static           cli.c:48:13:out
+     176  static           selftest.c:99:13:check_lsm303d
+     168  static           cli.c:357:13:cmd_log
+     160  static           metrics.c:81:6:metrics_heap

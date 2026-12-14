@@ -1,0 +1,148 @@
+# scenario=lr4_S2
+# git=4c4b852
+# date=2026-12-12T20:43:23
+# port=/dev/ttyACM0
+# cmd=run_log.py lr4_S2 --out /home/tokariuk/w4/runs/docs/metrics/logs --send arm --duration 300
+tasks
+TASKS n=11 t_us=341181816
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=274011732 cpu_pct=80.3
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=234 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=593722 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=7824 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=9248 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=28 cpu_pct=0.0
+TASK name=camera num=8 prio=1 state=B cpu_us=706909 cpu_pct=0.2
+TASK name=imu num=9 prio=6 state=B cpu_us=64622429 cpu_pct=18.9
+TASK name=console num=10 prio=2 state=R cpu_us=579923 cpu_pct=0.1
+TASK name=swprobe num=11 prio=7 state=B cpu_us=9 cpu_pct=0.0
+TASK name=button num=12 prio=5 state=B cpu_us=80513 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=376 free=648
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=476 free=1060
+STACK name=events size=2048 used=164 free=1884
+STACK name=camera size=2048 used=404 free=1644
+STACK name=imu size=1536 used=480 free=1056
+STACK name=console size=3072 used=1120 free=1952
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=652 free=372
+STACK name=total size=15872 used=4092 free=11780
+> stats_reset
+STAT,reset
+> stats
+STAT name=accel n=52 min_us=943 avg_us=943 max_us=943 period_ms=10 jit_max_us=1 missed=0
+STAT name=gyro n=52 min_us=851 avg_us=851 max_us=852 period_ms=10 jit_max_us=1 missed=0
+STAT name=mag n=3 min_us=852 avg_us=852 max_us=853 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=6 avg_us=412 max_us=2442 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=19 button_handled=19 button_lost=0 button_bounces=0 button_latency_max_us=19
+> arm
+CFG,OK,mode=site,armed=1,sealed=0
+> EVT t_us=359990050 name=vibration boot=71 value=325
+EVT t_us=360425490 name=capture_done
+EVT t_us=363073050 name=vibration boot=71 value=320
+EVT t_us=363622756 name=capture_done
+EVT t_us=366176050 name=vibration boot=71 value=242
+EVT t_us=366821485 name=capture_done
+EVT t_us=368769908 name=door boot=71 value=161
+EVT t_us=369209050 name=vibration boot=71 value=315
+EVT t_us=369620011 name=capture_done
+EVT t_us=373583908 name=door boot=71 value=2518
+EVT t_us=374019066 name=capture_done
+EVT t_us=423256023 name=button boot=71 value=60
+EVT t_us=424038427 name=button boot=71 value=18
+EVT t_us=424413760 name=button boot=71 value=17
+EVT t_us=425110062 name=button boot=71 value=17
+EVT t_us=425337879 name=button boot=71 value=18
+EVT t_us=425539565 name=button boot=71 value=17
+EVT t_us=425754971 name=button boot=71 value=1973
+EVT t_us=425931192 name=button boot=71 value=17
+EVT t_us=426120935 name=button boot=71 value=17
+EVT t_us=426282172 name=button boot=71 value=17
+EVT t_us=426443120 name=button boot=71 value=17
+EVT t_us=426748592 name=button boot=71 value=17
+EVT t_us=426933051 name=button boot=71 value=17
+EVT t_us=427267607 name=button boot=71 value=17
+EVT t_us=427585063 name=button boot=71 value=1020
+EVT t_us=427801123 name=button boot=71 value=17
+EVT t_us=428184826 name=button boot=71 value=1257
+EVT t_us=428323449 name=button boot=71 value=18
+EVT t_us=428508332 name=button boot=71 value=17
+EVT t_us=428673457 name=button boot=71 value=17
+EVT t_us=428825640 name=button boot=71 value=443
+EVT t_us=428983797 name=button boot=71 value=17
+EVT t_us=429135339 name=button boot=71 value=744
+EVT t_us=429294207 name=button boot=71 value=1871
+EVT t_us=429470473 name=button boot=71 value=17
+EVT t_us=429620715 name=button boot=71 value=17
+EVT t_us=429787301 name=button boot=71 value=18
+EVT t_us=430123776 name=button boot=71 value=17
+EVT t_us=430394856 name=button boot=71 value=2088
+EVT t_us=430764721 name=button boot=71 value=1362
+EVT t_us=431237170 name=button boot=71 value=17
+EVT t_us=431618667 name=button boot=71 value=17
+EVT t_us=495646050 name=light boot=71 value=247
+EVT t_us=496370978 name=capture_done
+EVT t_us=591659050 name=light boot=71 value=247
+EVT t_us=592332455 name=capture_done
+
+> stats
+STAT name=accel n=28621 min_us=942 avg_us=942 max_us=961 period_ms=10 jit_max_us=389617 missed=257
+STAT name=gyro n=30480 min_us=851 avg_us=851 max_us=856 period_ms=10 jit_max_us=389616 missed=257
+STAT name=mag n=1911 min_us=852 avg_us=852 max_us=855 period_ms=160 jit_max_us=371168 missed=10
+STAT name=baro n=307 min_us=292 avg_us=293 max_us=296 period_ms=1000 jit_max_us=225053 missed=0
+STAT name=baro_poll n=614 min_us=589 avg_us=685 max_us=783 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=307 min_us=1872 avg_us=2018 max_us=2021 period_ms=1000 jit_max_us=423762 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=225055 missed=0
+STAT name=monitor n=30383 min_us=5 avg_us=10 max_us=25 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=8 min_us=4256 avg_us=4506 max_us=4694 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=8 min_us=35 avg_us=452994 max_us=655047 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=32 min_us=4159 avg_us=4314 max_us=4500 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=1775 min_us=33 avg_us=196 max_us=19435 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=9 min_us=6 avg_us=17303 max_us=123028 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=19 max_pct=78
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=8 journal_dropped=0 journal_errors=0
+COUNT snap_taken=7 snap_limited=1 snap_busy=0 snap_failed=0
+COUNT button_presses=51 button_handled=51 button_lost=0 button_bounces=0 button_latency_max_us=2088
+> mem
+MEM static=86260 heap=0 stack_reserved=2048 stack_used=200 stack_free=44608
+HEAP total=40960 free=10544 min_ever_free=3216
+> tasks
+TASKS n=11 t_us=651252932
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=519892304 cpu_pct=79.8
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=234 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=1134990 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=14949 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=393345 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=36320 cpu_pct=0.0
+TASK name=camera num=8 prio=1 state=B cpu_us=4973241 cpu_pct=0.7
+TASK name=imu num=9 prio=6 state=B cpu_us=123018806 cpu_pct=18.8
+TASK name=console num=10 prio=2 state=R cpu_us=998452 cpu_pct=0.1
+TASK name=swprobe num=11 prio=7 state=B cpu_us=9 cpu_pct=0.0
+TASK name=button num=12 prio=5 state=B cpu_us=219256 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=408 free=616
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=484 free=1052
+STACK name=events size=2048 used=680 free=1368
+STACK name=camera size=2048 used=708 free=1340
+STACK name=imu size=1536 used=480 free=1056
+STACK name=console size=3072 used=1120 free=1952
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=652 free=372
+STACK name=total size=15872 used=4952 free=10920

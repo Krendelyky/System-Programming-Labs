@@ -1,0 +1,297 @@
+# scenario=lr4_os_flood
+# git=bedc511
+# date=2026-12-12T21:29:18
+# port=/dev/ttyACM0
+# cmd=run_log.py lr4_os_flood --out /home/tokariuk/w4/runs/docs/metrics/logs --duration 60
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+SELFTEST,lsm303d_acc,OK,x_mg=-17,y_mg=-58,z_mg=-918,acc_mg=919
+SELFTEST,lsm303d_mag,OK,x_mgauss=947,y_mgauss=-205,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1610,y_mdps=-560,z_mdps=-665
+SELFTEST,bmp180_data,OK,t_c=27.2,p_pa=96911
+SELFTEST,summary,OK,pass=10,fail=0
+JOURNAL,OK,boot=90,records=23
+EXP,flood,build
+========================================
+
+console ready, type help
+> EXP,flood,sent=64,accepted=16,dropped=48,burst_us=432,capacity=16
+EVT t_us=5561231 name=light boot=90 value=9999
+EVT t_us=5561242 name=light boot=90 value=9999
+EVT t_us=5561251 name=light boot=90 value=9999
+EVT t_us=5561259 name=light boot=90 value=9999
+EVT t_us=5561268 name=light boot=90 value=9999
+EVT t_us=5561276 name=light boot=90 value=9999
+EVT t_us=5561285 name=light boot=90 value=9999
+EVT t_us=5561293 name=light boot=90 value=9999
+EVT t_us=5561301 name=light boot=90 value=9999
+EVT t_us=5561310 name=light boot=90 value=9999
+EVT t_us=5561318 name=light boot=90 value=9999
+EVT t_us=5561327 name=light boot=90 value=9999
+EVT t_us=5561335 name=light boot=90 value=9999
+EVT t_us=5561343 name=light boot=90 value=9999
+EVT t_us=5561352 name=light boot=90 value=9999
+EVT t_us=5561360 name=light boot=90 value=9999
+EVT t_us=6165481 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=10574231 name=light boot=90 value=9999
+EVT t_us=10574242 name=light boot=90 value=9999
+EVT t_us=10574251 name=light boot=90 value=9999
+EVT t_us=10574259 name=light boot=90 value=9999
+EVT t_us=10574267 name=light boot=90 value=9999
+EVT t_us=10574276 name=light boot=90 value=9999
+EVT t_us=10574284 name=light boot=90 value=9999
+EVT t_us=10574293 name=light boot=90 value=9999
+EVT t_us=10574301 name=light boot=90 value=9999
+EVT t_us=10574309 name=light boot=90 value=9999
+EVT t_us=10574318 name=light boot=90 value=9999
+EVT t_us=10574326 name=light boot=90 value=9999
+EVT t_us=10574335 name=light boot=90 value=9999
+EVT t_us=10574343 name=light boot=90 value=9999
+EVT t_us=10574351 name=light boot=90 value=9999
+EVT t_us=10574360 name=light boot=90 value=9999
+EVT t_us=11362458 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=15587231 name=light boot=90 value=9999
+EVT t_us=15587242 name=light boot=90 value=9999
+EVT t_us=15587251 name=light boot=90 value=9999
+EVT t_us=15587259 name=light boot=90 value=9999
+EVT t_us=15587267 name=light boot=90 value=9999
+EVT t_us=15587276 name=light boot=90 value=9999
+EVT t_us=15587284 name=light boot=90 value=9999
+EVT t_us=15587293 name=light boot=90 value=9999
+EVT t_us=15587301 name=light boot=90 value=9999
+EVT t_us=15587309 name=light boot=90 value=9999
+EVT t_us=15587318 name=light boot=90 value=9999
+EVT t_us=15587326 name=light boot=90 value=9999
+EVT t_us=15587335 name=light boot=90 value=9999
+EVT t_us=15587343 name=light boot=90 value=9999
+EVT t_us=15587351 name=light boot=90 value=9999
+EVT t_us=15587360 name=light boot=90 value=9999
+EVT t_us=16161481 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=20600231 name=light boot=90 value=9999
+EVT t_us=20600242 name=light boot=90 value=9999
+EVT t_us=20600251 name=light boot=90 value=9999
+EVT t_us=20600259 name=light boot=90 value=9999
+EVT t_us=20600267 name=light boot=90 value=9999
+EVT t_us=20600276 name=light boot=90 value=9999
+EVT t_us=20600284 name=light boot=90 value=9999
+EVT t_us=20600293 name=light boot=90 value=9999
+EVT t_us=20600301 name=light boot=90 value=9999
+EVT t_us=20600309 name=light boot=90 value=9999
+EVT t_us=20600318 name=light boot=90 value=9999
+EVT t_us=20600326 name=light boot=90 value=9999
+EVT t_us=20600335 name=light boot=90 value=9999
+EVT t_us=20600343 name=light boot=90 value=9999
+EVT t_us=20600351 name=light boot=90 value=9999
+EVT t_us=20600360 name=light boot=90 value=9999
+EVT t_us=21358458 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=25613231 name=light boot=90 value=9999
+EVT t_us=25613242 name=light boot=90 value=9999
+EVT t_us=25613251 name=light boot=90 value=9999
+EVT t_us=25613259 name=light boot=90 value=9999
+EVT t_us=25613267 name=light boot=90 value=9999
+EVT t_us=25613276 name=light boot=90 value=9999
+EVT t_us=25613284 name=light boot=90 value=9999
+EVT t_us=25613293 name=light boot=90 value=9999
+EVT t_us=25613301 name=light boot=90 value=9999
+EVT t_us=25613309 name=light boot=90 value=9999
+EVT t_us=25613318 name=light boot=90 value=9999
+EVT t_us=25613326 name=light boot=90 value=9999
+EVT t_us=25613335 name=light boot=90 value=9999
+EVT t_us=25613343 name=light boot=90 value=9999
+EVT t_us=25613351 name=light boot=90 value=9999
+EVT t_us=25613360 name=light boot=90 value=9999
+EVT t_us=26157481 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=30626231 name=light boot=90 value=9999
+EVT t_us=30626242 name=light boot=90 value=9999
+EVT t_us=30626251 name=light boot=90 value=9999
+EVT t_us=30626259 name=light boot=90 value=9999
+EVT t_us=30626267 name=light boot=90 value=9999
+EVT t_us=30626276 name=light boot=90 value=9999
+EVT t_us=30626284 name=light boot=90 value=9999
+EVT t_us=30626293 name=light boot=90 value=9999
+EVT t_us=30626301 name=light boot=90 value=9999
+EVT t_us=30626309 name=light boot=90 value=9999
+EVT t_us=30626318 name=light boot=90 value=9999
+EVT t_us=30626326 name=light boot=90 value=9999
+EVT t_us=30626335 name=light boot=90 value=9999
+EVT t_us=30626343 name=light boot=90 value=9999
+EVT t_us=30626351 name=light boot=90 value=9999
+EVT t_us=30626360 name=light boot=90 value=9999
+EVT t_us=31354458 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=35639231 name=light boot=90 value=9999
+EVT t_us=35639242 name=light boot=90 value=9999
+EVT t_us=35639251 name=light boot=90 value=9999
+EVT t_us=35639259 name=light boot=90 value=9999
+EVT t_us=35639267 name=light boot=90 value=9999
+EVT t_us=35639276 name=light boot=90 value=9999
+EVT t_us=35639284 name=light boot=90 value=9999
+EVT t_us=35639293 name=light boot=90 value=9999
+EVT t_us=35639301 name=light boot=90 value=9999
+EVT t_us=35639309 name=light boot=90 value=9999
+EVT t_us=35639318 name=light boot=90 value=9999
+EVT t_us=35639326 name=light boot=90 value=9999
+EVT t_us=35639335 name=light boot=90 value=9999
+EVT t_us=35639343 name=light boot=90 value=9999
+EVT t_us=35639351 name=light boot=90 value=9999
+EVT t_us=35639360 name=light boot=90 value=9999
+EVT t_us=36153485 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=40652231 name=light boot=90 value=9999
+EVT t_us=40652242 name=light boot=90 value=9999
+EVT t_us=40652251 name=light boot=90 value=9999
+EVT t_us=40652259 name=light boot=90 value=9999
+EVT t_us=40652267 name=light boot=90 value=9999
+EVT t_us=40652276 name=light boot=90 value=9999
+EVT t_us=40652284 name=light boot=90 value=9999
+EVT t_us=40652293 name=light boot=90 value=9999
+EVT t_us=40652301 name=light boot=90 value=9999
+EVT t_us=40652309 name=light boot=90 value=9999
+EVT t_us=40652318 name=light boot=90 value=9999
+EVT t_us=40652326 name=light boot=90 value=9999
+EVT t_us=40652335 name=light boot=90 value=9999
+EVT t_us=40652343 name=light boot=90 value=9999
+EVT t_us=40652351 name=light boot=90 value=9999
+EVT t_us=40652360 name=light boot=90 value=9999
+EVT t_us=41350462 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=45665231 name=light boot=90 value=9999
+EVT t_us=45665242 name=light boot=90 value=9999
+EVT t_us=45665251 name=light boot=90 value=9999
+EVT t_us=45665259 name=light boot=90 value=9999
+EVT t_us=45665267 name=light boot=90 value=9999
+EVT t_us=45665276 name=light boot=90 value=9999
+EVT t_us=45665284 name=light boot=90 value=9999
+EVT t_us=45665293 name=light boot=90 value=9999
+EVT t_us=45665301 name=light boot=90 value=9999
+EVT t_us=45665309 name=light boot=90 value=9999
+EVT t_us=45665318 name=light boot=90 value=9999
+EVT t_us=45665326 name=light boot=90 value=9999
+EVT t_us=45665335 name=light boot=90 value=9999
+EVT t_us=45665343 name=light boot=90 value=9999
+EVT t_us=45665351 name=light boot=90 value=9999
+EVT t_us=45665360 name=light boot=90 value=9999
+EVT t_us=46549343 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=50678231 name=light boot=90 value=9999
+EVT t_us=50678242 name=light boot=90 value=9999
+EVT t_us=50678251 name=light boot=90 value=9999
+EVT t_us=50678259 name=light boot=90 value=9999
+EVT t_us=50678267 name=light boot=90 value=9999
+EVT t_us=50678276 name=light boot=90 value=9999
+EVT t_us=50678284 name=light boot=90 value=9999
+EVT t_us=50678293 name=light boot=90 value=9999
+EVT t_us=50678301 name=light boot=90 value=9999
+EVT t_us=50678309 name=light boot=90 value=9999
+EVT t_us=50678318 name=light boot=90 value=9999
+EVT t_us=50678326 name=light boot=90 value=9999
+EVT t_us=50678335 name=light boot=90 value=9999
+EVT t_us=50678343 name=light boot=90 value=9999
+EVT t_us=50678351 name=light boot=90 value=9999
+EVT t_us=50678360 name=light boot=90 value=9999
+EVT t_us=51346462 name=capture_done
+EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=55691231 name=light boot=90 value=9999
+EVT t_us=55691242 name=light boot=90 value=9999
+EVT t_us=55691251 name=light boot=90 value=9999
+EVT t_us=55691259 name=light boot=90 value=9999
+EVT t_us=55691267 name=light boot=90 value=9999
+EVT t_us=55691276 name=light boot=90 value=9999
+EVT t_us=55691284 name=light boot=90 value=9999
+EVT t_us=55691293 name=light boot=90 value=9999
+EVT t_us=55691301 name=light boot=90 value=9999
+EVT t_us=55691309 name=light boot=90 value=9999
+EVT t_us=55691318 name=light boot=90 value=9999
+EVT t_us=55691326 name=light boot=90 value=9999
+EVT t_us=55691335 name=light boot=90 value=9999
+EVT t_us=55691343 name=light boot=90 value=9999
+EVT t_us=55691351 name=light boot=90 value=9999
+EVT t_us=55691360 name=light boot=90 value=9999
+EVT t_us=56545325 name=capture_done
+
+> EXP,flood,sent=64,accepted=16,dropped=48,burst_us=433,capacity=16
+EVT t_us=60704231 name=light boot=90 value=9999
+EVT t_us=60704242 name=light boot=90 value=9999
+EVT t_us=60704251 name=light boot=90 value=9999
+EVT t_us=60704259 name=light boot=90 value=9999
+EVT t_us=60704267 name=light boot=90 value=9999
+EVT t_us=60704276 name=light boot=90 value=9999
+EVT t_us=60704284 name=light boot=90 value=9999
+EVT t_us=60704293 name=light boot=90 value=9999
+EVT t_us=60704301 name=light boot=90 value=9999
+EVT t_us=60704309 name=light boot=90 value=9999
+EVT t_us=60704318 name=light boot=90 value=9999
+EVT t_us=60704326 name=light boot=90 value=9999
+EVT t_us=60704335 name=light boot=90 value=9999
+EVT t_us=60704343 name=light boot=90 value=9999
+EVT t_us=60704351 name=light boot=90 value=9999
+EVT t_us=60704360 name=light boot=90 value=9999
+EVT t_us=61342462 name=capture_done
+EVT t_us=61767051 name=temperature boot=90 value=272
+stats
+STAT name=accel n=5381 min_us=942 avg_us=942 max_us=962 period_ms=10 jit_max_us=386463 missed=439
+STAT name=gyro n=5723 min_us=851 avg_us=851 max_us=855 period_ms=10 jit_max_us=386463 missed=445
+STAT name=mag n=371 min_us=852 avg_us=852 max_us=858 period_ms=160 jit_max_us=376464 missed=15
+STAT name=baro n=61 min_us=292 avg_us=292 max_us=293 period_ms=1000 jit_max_us=13001 missed=1
+STAT name=baro_poll n=122 min_us=589 avg_us=685 max_us=782 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=62 min_us=1895 avg_us=1975 max_us=2031 period_ms=1000 jit_max_us=86906 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=86724 missed=1
+STAT name=monitor n=5730 min_us=8 avg_us=16 max_us=52 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=193 min_us=3990 avg_us=4252 max_us=4774 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=49 min_us=18 avg_us=135320 max_us=710590 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=10455 min_us=33 avg_us=84 max_us=19435 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=5 min_us=6 avg_us=88 max_us=407 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=72 max_pct=91
+COUNT sensor_errors=0 events_dropped=576 rx_lost=0
+COUNT journal_written=61 journal_dropped=132 journal_errors=0
+COUNT snap_taken=12 snap_limited=181 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=90364 heap=0 stack_reserved=2048 stack_used=180 stack_free=40524
+HEAP total=45056 free=11920 min_ever_free=4592
+> tasks
+TASKS n=12 t_us=64454651
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=43554751 cpu_pct=67.5
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=234 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=109927 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=1479 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=1091620 cpu_pct=1.6
+TASK name=events num=7 prio=3 state=B cpu_us=823589 cpu_pct=1.2
+TASK name=exp_flood num=8 prio=4 state=B cpu_us=75948 cpu_pct=0.1
+TASK name=camera num=9 prio=1 state=B cpu_us=6761269 cpu_pct=10.4
+TASK name=imu num=10 prio=6 state=B cpu_us=11324331 cpu_pct=17.5
+TASK name=console num=11 prio=2 state=R cpu_us=141539 cpu_pct=0.2
+TASK name=swprobe num=12 prio=7 state=B cpu_us=10 cpu_pct=0.0
+TASK name=button num=13 prio=5 state=B cpu_us=21 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=376 free=648
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=488 free=1048
+STACK name=events size=2048 used=712 free=1336
+STACK name=exp_flood size=1536 used=616 free=920
+STACK name=camera size=2048 used=708 free=1340
+STACK name=imu size=1536 used=472 free=1064
+STACK name=console size=3072 used=964 free=2108
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=124 free=900
+STACK name=total size=17408 used=4880 free=12528
