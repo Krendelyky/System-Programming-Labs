@@ -1,5 +1,5 @@
 /*
- * Task table with timing statistics. LR3 ran it as a super loop; LR4 (3.15)
+ * Task table with timing statistics. LR3 ran it as a super loop; LR4
  * runs each group of entries from its own OS task (sched_run_group), so the
  * STAT lines keep their meaning. An entry is either periodic or runs every time
  * its group runs. Within a group the entries run to completion, in table order.
@@ -39,7 +39,7 @@ typedef struct {
     size_t count;
     const sys_clock_t *clk;
     uint64_t (*micros)(void); /* monotonic, for the measurements only */
-    /* LR4 (3.14), see sched_use_kernel_time(); by default micros and NULL. */
+    /* LR4, see sched_use_kernel_time(); by default micros and NULL. */
     uint64_t (*cpu_us)(void);  /* CPU time of the calling task */
     uint64_t (*idle_us)(void); /* CPU time of the idle task; NULL: LOAD = busy_us */
     uint64_t window_start_us, busy_us, window_idle_us;
@@ -60,7 +60,7 @@ bool sched_run_group(sched_t *s, uint8_t group);
 void sched_run_all(sched_t *s);
 
 /*
- * LR4 (3.14): under preemption the wall time of a run includes the tasks that
+ * LR4: under preemption the wall time of a run includes the tasks that
  * preempted it, and LOAD as a sum of such times goes past 100 %. With the kernel
  * run-time stats a run costs the CPU time of the task that ran it (cpu_us), and
  * LOAD is the share of the window the idle task did not get (idle_us). Starts

@@ -1,5 +1,5 @@
 /*
- * OS scenarios of LR4 (stage 5): each one is a separate firmware build,
+ * OS scenarios of LR4: each one is a separate firmware build,
  * `make build EXP=<name>`, so the product firmware never carries them. The list
  * and the expected results are in docs/rtos-design.md, "Експерименти".
  *

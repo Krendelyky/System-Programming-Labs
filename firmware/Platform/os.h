@@ -73,7 +73,7 @@ void os_critical_exit(void);
 /**
  * Microseconds of CPU the calling task has had since it was created (kernel
  * run-time stats, DWT based): time while it was preempted is not in it. Before
- * the scheduler starts: board_micros(). For STAT lines (3.14).
+ * the scheduler starts: board_micros(). For STAT lines.
  */
 uint64_t os_task_cpu_us(void);
 
@@ -151,7 +151,7 @@ void os_mutex_give(os_mutex_t m);
 /**
  * Binary semaphore, created free. Unlike a mutex it has no priority inheritance:
  * App/ locks with os_mutex_t; this one exists for the priority inversion
- * experiment (stage 5.3), to show what the inheritance prevents.
+ * experiment, to show what the inheritance prevents.
  */
 os_sem_t os_sem_create_binary(void);
 bool os_sem_take(os_sem_t s, uint32_t timeout_ms);
@@ -161,7 +161,7 @@ void os_sem_give(os_sem_t s);
 /**
  * Bytes from the kernel heap (heap_4), never freed by App/. NULL never returns:
  * an empty heap stops the firmware with "FATAL heap exhausted" (malloc failed
- * hook). For the heap experiment (stage 5.6); the product allocates only tasks,
+ * hook). For the heap experiment; the product allocates only tasks,
  * mutexes and queues. Free bytes: os_heap_free() above.
  */
 void *os_alloc(size_t size);

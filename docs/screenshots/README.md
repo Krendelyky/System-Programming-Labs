@@ -23,3 +23,16 @@
 | [`Screenshot_2026-11-28_19-35-37.png`](lab2/Screenshot_2026-11-28_19-35-37.png) | STM32CubeMX, I2C1: Standard Mode, 100 кГц, 7-бітна адресація |
 | [`selftest_driver_firmware.png`](lab2/selftest_driver_firmware.png) | Прошивка фінальної версії (`78a2dc4`, драйвери поверх `Platform/bus.h`): вивід UART після прошивки і reset — I²C-скан, ID усіх пристроїв, дані датчиків, `SELFTEST,summary,OK,pass=10,fail=0` |
 | [`stand.svg`](lab2/stand.svg) | Схема підключення стенда: NUCLEO-F411RE, BB1, GY-89, W25Q32, OV7670, логічний аналізатор (46 дротів) |
+
+## Лабораторна робота №3 — [`lab3/`](lab3/)
+
+| Файл | Зміст |
+|---|---|
+| [`cam_snap_lab3.png`](lab3/cam_snap_lab3.png) | Знімок OV7670 160×120 у відтінках сірого зі стенда |
+| [`cam_snap_lab3_view.png`](lab3/cam_snap_lab3_view.png) | Той самий знімок, збільшений до 640×480 для звіту |
+| [`report/fig_loop.png`](lab3/report/fig_loop.png) | Структура головного циклу |
+| [`report/fig_uart_flood.png`](lab3/report/fig_uart_flood.png) | Потік команд: консоль блокує опитування I²C |
+| [`report/fig_sda_recovery.png`](lab3/report/fig_sda_recovery.png) | SDA на землі: втрата і повернення датчиків |
+| [`report/fig_vsync.png`](lab3/report/fig_vsync.png) | VSYNC камери |
+
+Записи логічного аналізатора ЛР3 і ЛР4 — у `docs/captures/lab3/` і `docs/captures/lab4/`.

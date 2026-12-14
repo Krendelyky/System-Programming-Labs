@@ -73,6 +73,8 @@ def parse(lines):
     in_count = False
     for raw in lines:
         line = raw.rstrip("\r\n")
+        if line.startswith("> ") and re.match(r"[A-Z]+[ ,]", line[2:]):
+            line = line[2:]  # a record printed right after the console prompt
         is_count = COUNT.match(line) is not None
         if is_count and not in_count and run["count"]:
             # A new stats output: keep the first one for the difference.

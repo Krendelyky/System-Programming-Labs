@@ -32,10 +32,10 @@ void rtos_assert_failed(const char *file, int line);
 /* ---------------------------------------------------------------- memory */
 #define configSUPPORT_DYNAMIC_ALLOCATION        1
 #define configSUPPORT_STATIC_ALLOCATION         0
-/* The stacks of docs/rtos-design.md (task table) take 21 KB, the TCBs with their
- * newlib state and the start task (freed after the start) the rest: the peak
- * measured on the board is 36 048 B, and 32 KB stopped the start with "heap
- * exhausted". Cut to the measured need after stage 6. */
+/* The task stacks of docs/rtos-design.md take 15 872 B, the start task another
+ * 6 KB (freed after the start), and every task a TCB with its newlib state: the
+ * peak measured on the board is 37 744 B (3 216 B least free), and 32 KB stopped
+ * the start with "heap exhausted". */
 #ifdef EXPERIMENT
 /* The experiment tasks (App/experiments.c) are created during the start, while
  * the start task still holds its 6 KB: the three inversion tasks found only
@@ -107,7 +107,7 @@ void os_trace_switched_in(uint32_t task_number);
 /* ------------------------------------------------------ API included */
 #define INCLUDE_vTaskPrioritySet             1
 #define INCLUDE_uxTaskPriorityGet            1
-#define INCLUDE_vTaskDelete                  1 /* the start task ends (3.15) */
+#define INCLUDE_vTaskDelete                  1 /* the start task ends */
 #define INCLUDE_vTaskSuspend                 1
 #define INCLUDE_xTaskDelayUntil              1
 #define INCLUDE_vTaskDelay                   1

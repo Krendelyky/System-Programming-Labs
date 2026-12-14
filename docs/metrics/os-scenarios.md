@@ -121,7 +121,7 @@ python3 tools/run_log.py os_<назва> --duration <секунд> --echo
 
 | | |
 |---|---|
-| Питання | Як частота тіку впливає на джитер періодичної задачі, накладні витрати ядра і частку `IDLE` |
+| Питання | Як tick rate впливає на джитер періодичної задачі, накладні витрати ядра і частку `IDLE` |
 | Збірки | звичайна (1000 Гц) і `TICK_HZ=100`; за бажанням `TICK_HZ=250` |
 | Тривалість | S3, як у ЛР3 |
 | Команди | `make build TICK_HZ=100 && make flash TICK_HZ=100`; `python3 tools/run_log.py tick100 --duration <як у S3> --send trace --send swcost --send tickcost` |
