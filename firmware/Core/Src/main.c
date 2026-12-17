@@ -21,8 +21,10 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "aos.h"
 #include "app.h"
 #include "board.h"
+#include "qpc.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -101,6 +103,8 @@ int main(void)
   /* USER CODE BEGIN 2 */
   /* Everything after CubeMX initialisation lives in Platform/ and App/. */
   board_init();
+  QF_init();   /* LR5: QP/C on the FreeRTOS kernel */
+  aos_start(); /* active objects: queues and tasks, static */
   board_start_os(app_run); /* LR4: app_run() as a FreeRTOS task; never returns */
   /* USER CODE END 2 */
 

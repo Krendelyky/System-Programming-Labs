@@ -4,11 +4,14 @@
 #   Devices/<drv>/ may include: its own directory, Devices/common/,
 #                               Platform/bus.h, the C library.
 #   App/           may include: App/, Devices/, Platform/bus.h,
-#                               Platform/board.h, Platform/os.h, the C library.
+#                               Platform/board.h, Platform/os.h, the C library,
+#                               qpc.h (LR5: QP/C, which reaches the FreeRTOS
+#                               headers through its port).
 #   Platform/      must not include anything from Devices/ or App/.
 #
 # HAL, CMSIS, main.h, board_config.h, bus_hal.h and the FreeRTOS headers are
-# forbidden in App/ and Devices/: App/ sees the kernel only through os.h (LR4).
+# forbidden in App/ and Devices/: App/ sees the kernel only through os.h (LR4)
+# and the QP/C API (LR5), never by including a FreeRTOS header itself.
 # board.h and os.h are forbidden in Devices/.
 #
 # Usage: check_deps.sh [firmware-dir]
@@ -85,6 +88,22 @@ include_flags() {
 }
 flags=$(include_flags)
 
+# LR5: qpc.h -> qp_port.h -> FreeRTOS.h -> FreeRTOSConfig.h. These are the only
+# kernel files App/ may reach, and only through qpc.h (the textual check above
+# still rejects a direct FreeRTOS include).
+qp_allowed=""
+for dir in Middlewares/qpc/include Middlewares/qpc/ports/freertos Middlewares/FreeRTOS/include \
+    Middlewares/FreeRTOS/portable/GCC/ARM_CM4F; do
+    if [ -d "$root/$dir" ]; then
+        flags="$flags -I$root/$dir"
+        qp_allowed="$qp_allowed $root/$dir"
+    fi
+done
+if [ -f "$root/Core/Inc/FreeRTOSConfig.h" ]; then
+    flags="$flags -idirafter $root/Core/Inc"
+    qp_allowed="$qp_allowed $root/Core/Inc/FreeRTOSConfig.h"
+fi
+
 # check_file FILE ALLOWED... ; ALLOWED entries are directories or single files.
 check_file() {
     file=$1
@@ -109,8 +128,9 @@ for file in $(sources "$root/Devices"); do
     check_file "$file" "$own" "$root/Devices/common" "$root/Platform/bus.h"
 done
 for file in $(sources "$root/App"); do
+    # shellcheck disable=SC2086
     check_file "$file" "$root/App" "$root/Devices" "$root/Platform/bus.h" "$root/Platform/board.h" \
-        "$root/Platform/os.h"
+        "$root/Platform/os.h" $qp_allowed
 done
 
 [ "$status" -eq 0 ] && echo "check-deps: OK (layer rules of docs/contracts.md hold)"
