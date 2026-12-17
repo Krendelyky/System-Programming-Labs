@@ -65,6 +65,16 @@ $(RTOS_DIR)/portable/GCC/ARM_CM4F/port.c \
 $(RTOS_DIR)/portable/MemMang/heap_4.c
 VENDOR_SOURCES += $(RTOS_SOURCES)
 
+# QP/C 8.1.6 (LR5): submodule, vendor code too. Only the QEP/QF sources and the
+# FreeRTOS port: qf_actq.c is left out (the port queues events in FreeRTOS
+# queues), and so are the built-in kernels src/qv, src/qk, src/qxk.
+QPC_DIR = Middlewares/qpc
+QPC_MODULES = qep_hsm qep_msm qf_act qf_defer qf_dyn qf_mem qf_ps qf_qact qf_qeq qf_qmact qf_time
+QPC_SOURCES = \
+$(foreach m,$(QPC_MODULES),$(QPC_DIR)/src/qf/$(m).c) \
+$(QPC_DIR)/ports/freertos/qf_port.c
+VENDOR_SOURCES += $(QPC_SOURCES)
+
 ASM_SOURCES = startup_stm32f411xe.s
 
 #######################################
@@ -98,6 +108,7 @@ VENDOR_INCLUDES = \
 -isystem Drivers/CMSIS/Include
 
 RTOS_INCLUDES = -isystem $(RTOS_DIR)/include -isystem $(RTOS_DIR)/portable/GCC/ARM_CM4F
+QPC_INCLUDES = -isystem $(QPC_DIR)/include -isystem $(QPC_DIR)/ports/freertos
 
 DEVICE_INCLUDES = $(addprefix -I,$(patsubst %/,%,$(sort $(dir $(wildcard Devices/*/*.h)))))
 
@@ -128,6 +139,7 @@ STACK_USAGE = -fstack-usage
 #######################################
 OWN_OBJECTS    = $(addprefix $(BUILD_DIR)/,$(OWN_SOURCES:.c=.o))
 VENDOR_OBJECTS = $(addprefix $(BUILD_DIR)/,$(VENDOR_SOURCES:.c=.o))
+QPC_OBJECTS    = $(addprefix $(BUILD_DIR)/,$(QPC_SOURCES:.c=.o))
 ASM_OBJECTS    = $(addprefix $(BUILD_DIR)/,$(ASM_SOURCES:.s=.o))
 OBJECTS        = $(OWN_OBJECTS) $(VENDOR_OBJECTS) $(ASM_OBJECTS)
 
@@ -138,6 +150,8 @@ $(VENDOR_OBJECTS): WARNINGS = $(VENDOR_WARNINGS)
 # -IPlatform lets them reach bus.h and board.h, while board_config.h and
 # bus_hal.h fail to compile there (they need main.h and HAL).
 $(VENDOR_OBJECTS): INCLUDES = -ICore/Inc $(VENDOR_INCLUDES) $(RTOS_INCLUDES)
+# QP/C reads qp_config.h from App/ and the kernel headers through its port.
+$(QPC_OBJECTS): INCLUDES = -ICore/Inc -IApp $(QPC_INCLUDES) $(RTOS_INCLUDES)
 $(BUILD_DIR)/Core/%.o: INCLUDES = -ICore/Inc -IPlatform -IApp $(DEVICE_INCLUDES) $(VENDOR_INCLUDES) $(RTOS_INCLUDES)
 $(BUILD_DIR)/Platform/%.o: INCLUDES = -ICore/Inc -IPlatform $(VENDOR_INCLUDES) $(RTOS_INCLUDES)
 $(BUILD_DIR)/Devices/%.o: INCLUDES = $(DEVICE_INCLUDES) -IPlatform

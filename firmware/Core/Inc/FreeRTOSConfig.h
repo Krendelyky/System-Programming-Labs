@@ -23,7 +23,7 @@ void rtos_assert_failed(const char *file, int line);
 #ifndef configTICK_RATE_HZ
 #define configTICK_RATE_HZ                      1000 /* 1 ms, as the periods of LR3 */
 #endif
-#define configMAX_PRIORITIES                    8
+#define configMAX_PRIORITIES                    10 /* LR5: not less than QF_MAX_ACTIVE (9) */
 #define configMINIMAL_STACK_SIZE                128 /* words: idle task */
 #define configMAX_TASK_NAME_LEN                 12
 #define configTICK_TYPE_WIDTH_IN_BITS           TICK_TYPE_WIDTH_32_BITS
@@ -31,7 +31,9 @@ void rtos_assert_failed(const char *file, int line);
 
 /* ---------------------------------------------------------------- memory */
 #define configSUPPORT_DYNAMIC_ALLOCATION        1
-#define configSUPPORT_STATIC_ALLOCATION         0
+#define configSUPPORT_STATIC_ALLOCATION         1 /* LR5: QActive_start() creates AO tasks statically */
+/* LR5: the kernel keeps the idle and timer task memory itself. */
+#define configKERNEL_PROVIDED_STATIC_MEMORY     1
 /* The task stacks of docs/rtos-design.md take 15 872 B, the start task another
  * 6 KB (freed after the start), and every task a TCB with its newlib state: the
  * peak measured on the board is 37 744 B (3 216 B least free), and 32 KB stopped
