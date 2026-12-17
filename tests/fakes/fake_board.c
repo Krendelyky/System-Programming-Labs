@@ -9,6 +9,7 @@ fake_i2c_t fake_board_i2c;
 fake_spi_t fake_board_spi;
 fake_clock_t fake_board_clock;
 fake_gpio_t fake_board_cam_reset, fake_board_cam_pwdn, fake_board_marker;
+fake_gpio_t fake_board_led;
 char fake_board_console[FAKE_BOARD_CONSOLE];
 size_t fake_board_console_len;
 unsigned fake_board_init_calls;
@@ -61,6 +62,7 @@ void fake_board_reset(void)
     fake_gpio_init(&fake_board_cam_reset, 1, &fake_board_clock);
     fake_gpio_init(&fake_board_cam_pwdn, 0, &fake_board_clock);
     fake_gpio_init(&fake_board_marker, 0, &fake_board_clock);
+    fake_gpio_init(&fake_board_led, 0, &fake_board_clock);
     fake_board_console[0] = '\0';
     fake_board_console_len = 0;
     fake_board_init_calls = 0;
@@ -228,6 +230,17 @@ const gpio_line_t *board_cam_pwdn(void)
 const gpio_line_t *board_debug_marker(void)
 {
     return &fake_board_marker.line;
+}
+
+const gpio_line_t *board_status_led(void)
+{
+    return &fake_board_led.line;
+}
+
+/* The board ticks at 1000 Hz (FreeRTOSConfig.h): one tick per millisecond. */
+uint32_t board_ms_to_ticks(uint32_t ms)
+{
+    return ms == 0U ? 1U : ms;
 }
 
 void board_console_write(const char *buf, size_t len)

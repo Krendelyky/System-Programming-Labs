@@ -13,7 +13,14 @@ COVERAGE_MIN ?= 90
 SANITIZE ?= -fsanitize=address,undefined -fno-sanitize-recover=all
 COVERAGE_FLAGS ?=
 
-INCLUDES = -Ifakes -Ivendor/unity -I$(FW)/App -I$(FW)/Platform \
+# LR5: QP/C with its POSIX-QV port, so the active objects of App/ build and
+# run on the host; the tests dispatch events to them directly.
+QPC = $(FW)/Middlewares/qpc
+QPC_INCLUDES = -isystem $(QPC)/include -isystem $(QPC)/ports/posix-qv
+
+# App/ with -iquote: App/sched.h must not hide <sched.h>, which pthread.h of
+# the QP/C POSIX port includes.
+INCLUDES = -Ifakes -Ivendor/unity -iquote $(FW)/App -I$(FW)/Platform $(QPC_INCLUDES) \
            $(addprefix -I,$(patsubst %/,%,$(sort $(dir $(wildcard $(FW)/Devices/*/*.h)))))
 
 # Logic analyzer exports used as test vectors (fakes/capture.c).
@@ -21,19 +28,24 @@ CAPTURES_DIR = $(abspath ../docs/captures)
 CFLAGS  = -std=c11 -O0 -g $(SANITIZE) $(COVERAGE_FLAGS) $(INCLUDES) -MMD -MP \
           -DCAPTURES_DIR=\"$(CAPTURES_DIR)\"
 LDFLAGS = $(SANITIZE) $(COVERAGE_FLAGS)
-LDLIBS  = -lm
+LDLIBS  = -lm -lpthread
 WARNINGS = -Wall -Wextra -Werror
 
-FW_SOURCES   = $(wildcard $(FW)/Devices/*/*.c) $(wildcard $(FW)/App/*.c) $(FW)/Platform/bus.c \
+# App/aos.c only wires the AOs to FreeRTOS tasks (QActive_start with the
+# FreeRTOS port attributes): it is the board start, not product logic.
+APP_SOURCES  = $(filter-out $(FW)/App/aos.c,$(wildcard $(FW)/App/*.c))
+FW_SOURCES   = $(wildcard $(FW)/Devices/*/*.c) $(APP_SOURCES) $(FW)/Platform/bus.c \
                $(FW)/Platform/bus_lock.c $(FW)/Platform/mem_scan.c
 FAKE_SOURCES = $(wildcard fakes/*.c)
+QPC_SOURCES  = $(wildcard $(QPC)/src/qf/*.c) $(QPC)/ports/posix-qv/qf_port.c
 TEST_SOURCES = $(wildcard test_*.c)
 
 FW_OBJECTS    = $(patsubst $(FW)/%.c,$(BUILD)/fw/%.o,$(FW_SOURCES))
 FAKE_OBJECTS  = $(patsubst %.c,$(BUILD)/%.o,$(FAKE_SOURCES))
+QPC_OBJECTS   = $(patsubst $(FW)/%.c,$(BUILD)/fw/%.o,$(QPC_SOURCES))
 UNITY_OBJECT  = $(BUILD)/vendor/unity/unity.o
 TEST_BINARIES = $(patsubst %.c,$(BUILD)/%,$(TEST_SOURCES))
-OBJECTS       = $(FW_OBJECTS) $(FAKE_OBJECTS) $(UNITY_OBJECT) $(TEST_BINARIES:=.o)
+OBJECTS       = $(FW_OBJECTS) $(FAKE_OBJECTS) $(QPC_OBJECTS) $(UNITY_OBJECT) $(TEST_BINARIES:=.o)
 
 .PHONY: test coverage clean
 .SECONDARY: $(OBJECTS)
@@ -44,6 +56,9 @@ test: $(TEST_BINARIES)
 	if [ $$failed -ne 0 ]; then echo "TESTS FAILED"; exit 1; fi; echo "ALL TESTS PASSED"
 
 $(UNITY_OBJECT): WARNINGS = -w
+$(QPC_OBJECTS): WARNINGS = -w
+# The POSIX port needs pthread scheduling names that -std=c11 hides.
+$(QPC_OBJECTS): CFLAGS += -D_GNU_SOURCE
 
 $(BUILD)/fw/%.o: $(FW)/%.c Makefile
 	@mkdir -p $(@D)
@@ -53,7 +68,7 @@ $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(WARNINGS) -c $< -o $@
 
-$(BUILD)/test_%: $(BUILD)/test_%.o $(FW_OBJECTS) $(FAKE_OBJECTS) $(UNITY_OBJECT)
+$(BUILD)/test_%: $(BUILD)/test_%.o $(FW_OBJECTS) $(FAKE_OBJECTS) $(QPC_OBJECTS) $(UNITY_OBJECT)
 	$(CC) $^ $(LDFLAGS) $(LDLIBS) -o $@
 
 COV = build/coverage

@@ -27,6 +27,7 @@ extern fake_i2c_t fake_board_i2c;
 extern fake_spi_t fake_board_spi;
 extern fake_clock_t fake_board_clock;
 extern fake_gpio_t fake_board_cam_reset, fake_board_cam_pwdn, fake_board_marker;
+extern fake_gpio_t fake_board_led; /* LR5: LD2, board_status_led() */
 extern char fake_board_console[FAKE_BOARD_CONSOLE];
 extern size_t fake_board_console_len;
 extern unsigned fake_board_init_calls;
