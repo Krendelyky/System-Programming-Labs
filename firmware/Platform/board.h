@@ -93,6 +93,13 @@ bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
 /** One 160 x 120 grayscale frame (19200 bytes): board_camera_read() with scale 4. */
 bus_status_t board_camera_capture(uint8_t *frame, size_t len);
 
+/** LR5: green LED LD2 (PA5), 1 = on. */
+const gpio_line_t *board_status_led(void);
+
+/** LR5: milliseconds to kernel ticks, rounded up and at least 1, for QP time
+ *  events (QTimeEvt_armX counts ticks of configTICK_RATE_HZ). */
+uint32_t board_ms_to_ticks(uint32_t ms);
+
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 

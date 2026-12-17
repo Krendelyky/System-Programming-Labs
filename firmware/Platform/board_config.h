@@ -57,6 +57,10 @@ extern UART_HandleTypeDef huart2;  /* PA2 TX / PA3 RX, AF7, ST-LINK VCP      */
 /* ----------------------------------------------------------------- OV7670 */
 #define BOARD_CAM_RESET_PORT   CAM_RESET_GPIO_Port  /* PC11, 0 = reset      */
 #define BOARD_CAM_RESET_PIN    CAM_RESET_Pin
+/* LR5: green LED LD2 of the Nucleo, blinked by the Heartbeat AO. */
+#define BOARD_STATUS_LED_PORT  GPIOA                /* PA5, 1 = on          */
+#define BOARD_STATUS_LED_PIN   GPIO_PIN_5
+
 #define BOARD_CAM_PWDN_PORT    CAM_PWDN_GPIO_Port   /* PC12, 1 = power down */
 #define BOARD_CAM_PWDN_PIN     CAM_PWDN_Pin
 #define BOARD_CAM_VSYNC_PORT   CAM_VSYNC_GPIO_Port  /* PC8                  */

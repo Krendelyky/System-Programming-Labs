@@ -152,10 +152,12 @@ $(VENDOR_OBJECTS): WARNINGS = $(VENDOR_WARNINGS)
 $(VENDOR_OBJECTS): INCLUDES = -ICore/Inc $(VENDOR_INCLUDES) $(RTOS_INCLUDES)
 # QP/C reads qp_config.h from App/ and the kernel headers through its port.
 $(QPC_OBJECTS): INCLUDES = -ICore/Inc -IApp $(QPC_INCLUDES) $(RTOS_INCLUDES)
-$(BUILD_DIR)/Core/%.o: INCLUDES = -ICore/Inc -IPlatform -IApp $(DEVICE_INCLUDES) $(VENDOR_INCLUDES) $(RTOS_INCLUDES)
-$(BUILD_DIR)/Platform/%.o: INCLUDES = -ICore/Inc -IPlatform $(VENDOR_INCLUDES) $(RTOS_INCLUDES)
+$(BUILD_DIR)/Core/%.o: INCLUDES = -ICore/Inc -IPlatform -IApp $(DEVICE_INCLUDES) $(VENDOR_INCLUDES) $(RTOS_INCLUDES) $(QPC_INCLUDES)
+$(BUILD_DIR)/Platform/%.o: INCLUDES = -ICore/Inc -IPlatform $(VENDOR_INCLUDES) $(RTOS_INCLUDES) $(QPC_INCLUDES) -idirafter App
 $(BUILD_DIR)/Devices/%.o: INCLUDES = $(DEVICE_INCLUDES) -IPlatform
-$(BUILD_DIR)/App/%.o: INCLUDES = -IApp $(DEVICE_INCLUDES) -IPlatform
+# LR5: App/ reaches the kernel only through qpc.h; qp_port.h pulls in the
+# FreeRTOS headers and FreeRTOSConfig.h (Core/Inc, searched last).
+$(BUILD_DIR)/App/%.o: INCLUDES = -IApp $(DEVICE_INCLUDES) -IPlatform $(QPC_INCLUDES) $(RTOS_INCLUDES) -idirafter Core/Inc
 
 #######################################
 # rules

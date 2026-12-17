@@ -176,6 +176,8 @@ static sys_clock_t clock_ms;
 static gpio_line_t cam_reset;
 static gpio_line_t cam_pwdn;
 static gpio_line_t dbg_marker;
+static bus_hal_gpio_t status_led_ctx = { BOARD_STATUS_LED_PORT, BOARD_STATUS_LED_PIN };
+static gpio_line_t status_led;
 static void micros_start(void);
 
 void board_init(void)
@@ -197,6 +199,16 @@ void board_init(void)
     bus_hal_gpio_bind(&cam_reset, &cam_reset_ctx);
     bus_hal_gpio_bind(&cam_pwdn, &cam_pwdn_ctx);
     bus_hal_gpio_bind(&dbg_marker, &dbg_marker_ctx);
+
+    /* LR5: LD2 is not in the CubeMX project (PA5 was free), so it is set up
+     * here, off. GPIOA is clocked by MX_GPIO_Init(). */
+    HAL_GPIO_WritePin(BOARD_STATUS_LED_PORT, BOARD_STATUS_LED_PIN, GPIO_PIN_RESET);
+    const GPIO_InitTypeDef led = { .Pin = BOARD_STATUS_LED_PIN,
+                                   .Mode = GPIO_MODE_OUTPUT_PP,
+                                   .Pull = GPIO_NOPULL,
+                                   .Speed = GPIO_SPEED_FREQ_LOW };
+    HAL_GPIO_Init(BOARD_STATUS_LED_PORT, (GPIO_InitTypeDef *)&led);
+    bus_hal_gpio_bind(&status_led, &status_led_ctx);
 
     /* CubeMX sets these levels too; repeat them so board_init() alone defines
      * a safe state: flash deselected, marker low. */
@@ -344,6 +356,17 @@ const gpio_line_t *board_cam_pwdn(void)
 const gpio_line_t *board_debug_marker(void)
 {
     return &dbg_marker;
+}
+
+const gpio_line_t *board_status_led(void)
+{
+    return &status_led;
+}
+
+uint32_t board_ms_to_ticks(uint32_t ms)
+{
+    const uint64_t t = ((uint64_t)ms * configTICK_RATE_HZ + 999U) / 1000U;
+    return t == 0U ? 1U : (uint32_t)t;
 }
 
 /* A fatal hook writes with interrupts off or from an exception: no mutex can

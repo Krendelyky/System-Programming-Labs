@@ -10,6 +10,7 @@
 #include "task.h"
 
 #include "board.h"
+#include "qpc.h"
 
 /* Words, not bytes. LR3 measured 1064 bytes of stack for the whole loop
  * (MEM command); 6 KB leaves room until uxTaskGetStackHighWaterMark says more.
@@ -37,7 +38,8 @@ void board_start_os(void (*body)(void))
     const BaseType_t created =
         xTaskCreate(app_task, "app", APP_TASK_STACK_WORDS, NULL, APP_TASK_PRIORITY, NULL);
     configASSERT(created == pdPASS);
-    vTaskStartScheduler();
+    /* LR5: QF_run() calls QF_onStartup() and vTaskStartScheduler(). */
+    (void)QF_run();
     /* Only if the idle or timer task could not be created: heap too small. */
     configASSERT(0);
     for (;;) {

@@ -10,6 +10,7 @@
 #include "task.h"
 
 #include "board.h"
+#include "qpc.h"
 #include "stm32f4xx_hal.h"
 
 static void fatal(const char *line)
@@ -45,8 +46,12 @@ void vApplicationMallocFailedHook(void)
     fatal(buf);
 }
 
-/* Every tick: board_micros() must be read at least once per CYCCNT wrap (51 s). */
+/* Every tick: board_micros() must be read at least once per CYCCNT wrap (51 s).
+ * LR5: the tick also drives the QP time events (QTimeEvt) of all AOs. */
 void vApplicationTickHook(void)
 {
     (void)board_micros();
+    BaseType_t woken = pdFALSE;
+    QTIMEEVT_TICK_FROM_ISR(0U, &woken, (void *)0);
+    portYIELD_FROM_ISR(woken);
 }
