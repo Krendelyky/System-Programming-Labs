@@ -10,7 +10,6 @@
 #include "console.h"
 #include "i2c_bus.h"
 #include "journal_ao.h"
-#include "light.h"
 #include "marker.h"
 #include "signals.h"
 

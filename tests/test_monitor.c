@@ -149,7 +149,7 @@ static void test_site_mode_reports_vibration_and_door(void)
     expect_none();
 }
 
-static light_sensor_t camera;
+static light_sample_t camera;
 
 static void light(uint32_t darkness)
 {

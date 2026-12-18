@@ -27,7 +27,7 @@ typedef struct {
     events_t events;     /* raised by the detectors during one step */
     monitor_t monitor;   /* the detectors of FR-01..FR-08 */
     sensors_t input;     /* the latest readings, as the detectors read them */
-    light_sensor_t light;
+    light_sample_t light;
 } Controller;
 
 static Controller l_ctl;

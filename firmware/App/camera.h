@@ -39,6 +39,10 @@
 #include "qpc.h"
 #include "snapshot.h"
 
+/* FR-08: the exposure once a second; the automatic exposure follows a change
+ * within a few frames (0.4 s each). */
+#define LIGHT_PERIOD_MS 1000U
+
 /* No frame start within this time: the picture failed. */
 #define CAMERA_FRAME_WAIT_MS 1000U
 

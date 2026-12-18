@@ -13,7 +13,6 @@
 #include "journal.h"
 #include "journal_ao.h"
 #include "camera.h"
-#include "light.h"
 #include "os.h"
 #include "ov7670.h"
 #include "sched.h"
