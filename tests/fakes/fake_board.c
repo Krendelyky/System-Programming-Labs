@@ -219,6 +219,11 @@ const gpio_line_t *board_status_led(void)
 }
 
 /* The board ticks at 1000 Hz (FreeRTOSConfig.h): one tick per millisecond. */
+uint32_t board_ticks(void)
+{
+    return fake_board_clock.now_ms;
+}
+
 uint32_t board_ms_to_ticks(uint32_t ms)
 {
     return ms == 0U ? 1U : ms;
