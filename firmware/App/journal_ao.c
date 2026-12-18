@@ -26,6 +26,7 @@ typedef struct {
     const journal_meter_t *meter;
     const journal_startup_t *startup;
     const uint8_t *frame; /* the frame a queued record reads, NULL if none */
+    QActive *frame_owner; /* gets STORE_DONE once that record is written */
     flash_cmd_t cmd;      /* the command being answered */
     char line[FLASH_CMD_LINE_MAX];
     bool line_ready;      /* line is made and not yet taken by the Console */
@@ -35,7 +36,6 @@ static Journal l_journal;
 
 QActive * const AO_Journal = &l_journal.super;
 
-static volatile bool frame_busy;
 static volatile uint32_t requests_lost;
 
 static QState Journal_initial(Journal * const me, void const * const par);
@@ -59,8 +59,8 @@ void Journal_ctor(journal_t *j, const journal_meter_t *meter, const journal_star
     me->meter = meter;
     me->startup = startup;
     me->frame = NULL;
+    me->frame_owner = (QActive *)0;
     me->line_ready = false;
-    frame_busy = false;
     requests_lost = 0U;
 }
 
@@ -73,7 +73,7 @@ static void lost_one(void)
     QF_CRIT_EXIT();
 }
 
-static bool send(const event_t *e, const uint8_t *image, size_t len)
+static bool send(const event_t *e, const uint8_t *image, size_t len, QActive *reply_to)
 {
     LogReqEvt *r = Q_NEW_X(LogReqEvt, LOG_POOL_MARGIN, LOG_REQ_SIG);
     if (r == NULL) {
@@ -83,6 +83,7 @@ static bool send(const event_t *e, const uint8_t *image, size_t len)
     r->event = *e;
     r->image = image;
     r->len = (uint32_t)len;
+    r->reply_to = reply_to;
     /* On failure QP recycles the event itself. */
     if (!QACTIVE_POST_X(AO_Journal, &r->super, LOG_QUEUE_MARGIN, NULL)) {
         lost_one();
@@ -93,20 +94,12 @@ static bool send(const event_t *e, const uint8_t *image, size_t len)
 
 bool journal_log(const event_t *e)
 {
-    return send(e, NULL, 0U);
+    return send(e, NULL, 0U, (QActive *)0);
 }
 
-bool journal_store(const event_t *e, const uint8_t *image, size_t len)
+bool journal_store(const event_t *e, const uint8_t *image, size_t len, QActive *owner)
 {
-    if (image == NULL) {
-        return send(e, NULL, 0U);
-    }
-    frame_busy = true; /* before the post: the Journal may run at once */
-    const bool sent = send(e, image, len);
-    if (!sent) {
-        frame_busy = false;
-    }
-    return sent;
+    return send(e, image, image != NULL ? len : 0U, image != NULL ? owner : (QActive *)0);
 }
 
 bool journal_command(flash_cmd_op_t op, const char *arg)
@@ -130,37 +123,53 @@ bool journal_command(flash_cmd_op_t op, const char *arg)
     return QACTIVE_POST_X(AO_Journal, &r->super, 1U, NULL);
 }
 
-bool journal_frame_busy(void)
-{
-    return frame_busy;
-}
-
 uint32_t journal_requests_lost(void)
 {
     return requests_lost;
 }
 
 /* ---------------------------------------------------------------- actions */
-/* The frame is free again once no queued record reads it. */
+/* The frame goes back to its owner once no queued record reads it. */
+static void give_back(Journal * const me, QActive *owner)
+{
+    static QEvt const done = QEVT_INITIALIZER(STORE_DONE_SIG);
+    Q_UNUSED_PAR(me); /* the sender matters only with the Q_SPY trace */
+    if (owner != (QActive *)0) {
+        QACTIVE_POST(owner, &done, &me->super);
+    }
+}
+
 static void release_frame(Journal * const me)
 {
     if (me->frame != NULL && !journal_uses(me->j, me->frame)) {
         me->frame = NULL;
-        frame_busy = false;
+        give_back(me, me->frame_owner);
+        me->frame_owner = (QActive *)0;
     }
 }
 
 /* Into the queue of journal.c (JOURNAL_PENDING records); a full queue drops
- * the record and counts it, as in LR4. */
-static void take(Journal * const me, LogReqEvt const * const r)
+ * the record and counts it, as in LR4, and a dropped frame goes back at once.
+ * An INCIDENT is recorded here only if it is no incident (a sensor lost or
+ * back): the Camera records an incident with its picture. True if a record
+ * was queued. */
+static bool take(Journal * const me, QEvt const * const e)
 {
+    if (e->sig == INCIDENT_SIG) {
+        const event_t *ev = &Q_EVT_CAST(IncidentEvt)->event;
+        return !event_is_incident(ev->type) && journal_add(me->j, ev, NULL, 0U);
+    }
+    LogReqEvt const * const r = Q_EVT_CAST(LogReqEvt);
     const bool added = journal_add(me->j, &r->event, r->image, r->len);
-    if (added && r->image != NULL) {
-        me->frame = r->image;
+    if (r->image != NULL) {
+        if (added) {
+            me->frame = r->image;
+            me->frame_owner = r->reply_to;
+        } else {
+            give_back(me, r->reply_to);
+        }
     }
-    if (!added && r->image != NULL) {
-        frame_busy = false;
-    }
+    return added;
 }
 
 /* One flash step: start an erase or a program, or poll the running one. */
@@ -226,6 +235,7 @@ static void defer(Journal * const me, QEvt const * const e)
 static QState Journal_initial(Journal * const me, void const * const par)
 {
     Q_UNUSED_PAR(par);
+    QActive_subscribe(&me->super, INCIDENT_SIG);
     return me->startup != NULL ? Q_TRAN(&Journal_opening) : Q_TRAN(&Journal_idle);
 }
 
@@ -252,7 +262,8 @@ static QState Journal_opening(Journal * const me, QEvt const * const e)
         return after_step(me);
     }
     case LOG_REQ_SIG:
-        take(me, Q_EVT_CAST(LogReqEvt));
+    case INCIDENT_SIG:
+        (void)take(me, e);
         return Q_HANDLED();
     case FLASH_REQ_SIG:
         defer(me, e);
@@ -270,7 +281,10 @@ static QState Journal_idle(Journal * const me, QEvt const * const e)
         (void)QActive_recall(&me->super, &me->deferred);
         return Q_HANDLED();
     case LOG_REQ_SIG:
-        take(me, Q_EVT_CAST(LogReqEvt));
+    case INCIDENT_SIG:
+        if (!take(me, e)) {
+            return Q_HANDLED();
+        }
         step(me);
         return after_step(me);
     case FLASH_REQ_SIG:
@@ -292,7 +306,8 @@ static QState Journal_busy(Journal * const me, QEvt const * const e)
         step(me);
         return after_step(me);
     case LOG_REQ_SIG:
-        take(me, Q_EVT_CAST(LogReqEvt));
+    case INCIDENT_SIG:
+        (void)take(me, e);
         return Q_HANDLED();
     case FLASH_REQ_SIG:
         defer(me, e);
@@ -334,7 +349,8 @@ static QState Journal_retry(Journal * const me, QEvt const * const e)
         step(me);
         return after_step(me);
     case LOG_REQ_SIG:
-        take(me, Q_EVT_CAST(LogReqEvt));
+    case INCIDENT_SIG:
+        (void)take(me, e);
         return Q_HANDLED();
     case FLASH_REQ_SIG:
         defer(me, e);
@@ -364,7 +380,8 @@ static QState Journal_answering(Journal * const me, QEvt const * const e)
         step(me);
         return after_step(me);
     case LOG_REQ_SIG:
-        take(me, Q_EVT_CAST(LogReqEvt));
+    case INCIDENT_SIG:
+        (void)take(me, e);
         return Q_HANDLED();
     case FLASH_REQ_SIG:
         defer(me, e);

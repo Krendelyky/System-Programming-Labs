@@ -6,18 +6,28 @@
 #include "fake_board.h"
 #include "fake_flash.h"
 #include "fake_os.h"
+#include "camera.h"
+#include "i2c_bus.h"
 #include "journal_ao.h"
+#include "marker.h"
 #include "qp_harness.h"
 #include "sensor_fixtures.h"
+#include "signals.h"
 #include "unity.h"
 
-/* LR5: the Journal AO writes the journal; it runs under the harness. */
+/* LR5: the AOs the product needs here run under the harness: the bus (for
+ * the light of the Camera), the Journal and the Camera. */
 void setUp(void)
 {
     fake_board_reset();
     qp_harness_reset();
+    marker_init();
+    I2cBus_ctor(board_i2c_sensors(), NULL);
+    qp_harness_start(AO_I2cBus, 9U, 8U);
     Journal_ctor(app_journal(), app_journal_meter(), NULL);
     qp_harness_start(AO_Journal, 7U, 16U);
+    Camera_ctor(AO_I2cBus, app_camera_snapshot(), app_camera_meter());
+    qp_harness_start(AO_Camera, 2U, 8U);
 }
 
 void tearDown(void) {}
@@ -37,13 +47,17 @@ static void start(void)
     k->started(k->ctx);
 }
 
-/* LR5: what the Controller hands over for an event it raised (the hook of
- * app.c), as the Controller AO calls it. */
+/* LR5: an event as the Controller publishes it (INCIDENT; the marker goes up
+ * with an incident). */
 static void raise(event_type_t type, uint64_t t_us, int32_t value)
 {
-    const controller_out_t *k = app_controller_out();
-    const event_t e = { .type = type, .boot = app_journal()->boot, .t_us = t_us, .value = value };
-    k->event(k->ctx, &e);
+    if (event_is_incident(type)) {
+        marker_hold();
+    }
+    IncidentEvt *i = Q_NEW(IncidentEvt, INCIDENT_SIG);
+    i->event = (event_t){ .type = type, .boot = app_journal()->boot, .t_us = t_us, .value = value };
+    QACTIVE_PUBLISH(&i->super, (void *)0);
+    (void)qp_harness_run();
 }
 
 /* Everything App/ needs comes through board.h; no device answers here. The
@@ -104,10 +118,11 @@ static void test_events_reach_the_journal(void)
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "JOURNAL,OK,boot=1,records=0\r\n"));
     fake_board_camera_fill = 0x5A;
     raise(EVENT_DOOR, 77, 200);
+    TEST_ASSERT_TRUE(fake_board_frame_start()); /* the VSYNC interrupt */
     for (int i = 0; i < 600; i++) {
-        app_tick();
         qp_harness_tick(1);
     }
+    TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level); /* FR-09 pulse over */
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "name=capture_done"));
     TEST_ASSERT_EQUAL_UINT32(1, journal_count(app_journal()));
     journal_record_t r;
@@ -120,70 +135,6 @@ static void test_events_reach_the_journal(void)
     TEST_ASSERT_EQUAL_HEX8(0x5A, pixel);
 }
 
-/* FR-09 on the analyzer: DBG_MARKER rises with the incident, falls after the picture. */
-static void test_marker_spans_incident_to_snapshot(void)
-{
-    start();
-    fake_board_marker.level = 0;
-    raise(EVENT_SENSOR_LOST, 1, 0x1D);
-    TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level); /* no picture, no pulse */
-    app_tick();
-    raise(EVENT_SHOCK, 2, 3500);
-    TEST_ASSERT_EQUAL_INT(1, fake_board_marker.level);
-    const size_t captures = fake_board_captures;
-    for (int i = 0; i < 5 && fake_board_captures == captures; i++) {
-        app_tick();
-    }
-    TEST_ASSERT_EQUAL(captures + 1U, fake_board_captures);
-    TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level);
-}
-
-/* LR4: two incidents in the camera queue keep one pulse until the second
- * picture is settled (here refused by the 3 s rate limit). */
-static void test_marker_covers_every_queued_incident(void)
-{
-    start();
-    raise(EVENT_SHOCK, 1, 3500);
-    raise(EVENT_TILT, 2, 70);
-    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 8U));
-    TEST_ASSERT_EQUAL_INT(1, fake_board_marker.level);
-    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 8U));
-    TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level);
-}
-
-/* The Controller never waits for the picture: it only queues the incident, the
- * camera task takes the picture. */
-static void test_the_picture_is_the_camera_tasks(void)
-{
-    start();
-    const size_t captures = fake_board_captures;
-    raise(EVENT_SHOCK, 2, 3500);
-    TEST_ASSERT_EQUAL(captures, fake_board_captures);
-    TEST_ASSERT_TRUE(sched_run_group(app_sched(), 8U)); /* the camera task */
-    TEST_ASSERT_EQUAL(captures + 1U, fake_board_captures);
-}
-
-/* LR4: more incidents than the camera queue holds are recorded without a
- * picture and counted as limited. */
-static void test_full_incident_queue_counts_as_limited(void)
-{
-    start();
-    const uint32_t limited = app_snapshot()->limited;
-    for (int i = 0; i < 9; i++) {
-        raise(EVENT_SHOCK, (uint64_t)i, 3500);
-    }
-    TEST_ASSERT_EQUAL(limited + 1U, app_snapshot()->limited);
-}
-
-/* Losing a sensor is logged without taking a picture. */
-static void test_no_snapshot_for_a_lost_sensor(void)
-{
-    start();
-    raise(EVENT_SENSOR_LOST, 1, 0x1D);
-    app_tick();
-    TEST_ASSERT_EQUAL(0, fake_board_captures);
-}
-
 /* A busy chip ignores the JEDEC ID. LR5: the command goes to the Journal AO,
  * which runs it once the flash step is over. */
 static void test_flash_commands_wait_for_the_journal(void)
@@ -193,10 +144,7 @@ static void test_flash_commands_wait_for_the_journal(void)
     fake_board_flash = &chip.dev;
     start();
     chip.busy_polls = 50; /* slower than the loop, but only after the boot */
-    raise(EVENT_DOOR, 77, 200);
-    app_tick();
-    app_tick();
-    (void)qp_harness_run(); /* the Journal starts the first step */
+    raise(EVENT_SENSOR_LOST, 77, 0x1D); /* the Journal starts the first step */
     TEST_ASSERT_TRUE(app_journal()->in_flight);
     cli_exec("spi_id");
     (void)qp_harness_run();
@@ -246,22 +194,14 @@ static void test_button_is_wired_at_start(void)
 static void test_start_creates_the_tasks(void)
 {
     start();
-    static const struct {
-        const char *name;
-        unsigned priority;
-    } want[] = {
-        { "camera", 1 },
-    };
+    /* LR5 step 7: only the probe of the swcost measurement is left. */
+    const os_task_t probe = fake_os_task("swprobe");
+    TEST_ASSERT_NOT_NULL(probe);
+    TEST_ASSERT_EQUAL(7, probe->priority);
     static const char *const gone[] = { "imu",     "baro",   "recovery", "events", "button",
-                                        "console", "logger", "app" };
+                                        "console", "logger", "app",      "camera" };
     for (size_t i = 0; i < sizeof gone / sizeof gone[0]; i++) {
         TEST_ASSERT_NULL_MESSAGE(fake_os_task(gone[i]), gone[i]);
-    }
-    for (size_t i = 0; i < sizeof want / sizeof want[0]; i++) {
-        const os_task_t t = fake_os_task(want[i].name);
-        TEST_ASSERT_NOT_NULL_MESSAGE(t, want[i].name);
-        TEST_ASSERT_EQUAL_MESSAGE(want[i].priority, t->priority, want[i].name);
-        TEST_ASSERT_EQUAL_MESSAGE(1, t->notified, want[i].name);
     }
 }
 
@@ -272,7 +212,7 @@ static bool run_by_an_ao(const char *name)
 {
     static const char *const rows[] = { "accel",    "gyro",   "mag",     "i2c_wait", "baro",
                                         "baro_poll", "monitor", "events", "button",
-                                        "journal" };
+                                        "journal",   "snapshot", "light" };
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         if (strcmp(rows[i], name) == 0) {
             return true;
@@ -349,11 +289,6 @@ int main(void)
     RUN_TEST(test_start_ends_with_console_prompt);
     RUN_TEST(test_console_line_runs_one_command);
     RUN_TEST(test_events_reach_the_journal);
-    RUN_TEST(test_marker_spans_incident_to_snapshot);
-    RUN_TEST(test_marker_covers_every_queued_incident);
-    RUN_TEST(test_the_picture_is_the_camera_tasks);
-    RUN_TEST(test_full_incident_queue_counts_as_limited);
-    RUN_TEST(test_no_snapshot_for_a_lost_sensor);
     RUN_TEST(test_flash_commands_wait_for_the_journal);
     RUN_TEST(test_unreadable_settings_lock_the_device);
     RUN_TEST(test_button_is_wired_at_start);

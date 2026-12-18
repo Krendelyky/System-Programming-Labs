@@ -12,6 +12,7 @@
 #include "fake_board.h"
 #include "marker.h"
 #include "qp_harness.h"
+#include "qp_spy.h"
 #include "signals.h"
 #include "unity.h"
 
@@ -22,8 +23,7 @@ static button_t button;
 
 /* What the Controller reported to the product. */
 static struct {
-    uint32_t events, ran[CONTROLLER_KIND_COUNT];
-    event_t last;
+    uint32_t ran[CONTROLLER_KIND_COUNT];
 } seen;
 
 static void ran(void *ctx, controller_kind_t kind, uint64_t start_us, uint32_t spent_us)
@@ -34,14 +34,7 @@ static void ran(void *ctx, controller_kind_t kind, uint64_t start_us, uint32_t s
     seen.ran[kind]++;
 }
 
-static void event(void *ctx, const event_t *e)
-{
-    (void)ctx;
-    seen.events++;
-    seen.last = *e;
-}
-
-static const controller_out_t out = { ran, event, NULL, NULL };
+static const controller_out_t out = { ran, NULL, NULL };
 
 static config_t cfg;
 
@@ -55,6 +48,7 @@ void setUp(void)
     cfg = config_default();
     Controller_ctor(&button, &out);
     qp_harness_start(AO_Controller, CONTROLLER_TEST_PRIO, 16U);
+    qp_spy_start(1U); /* the INCIDENTs it publishes */
     board_button_to(AO_Controller, BUTTON_SIG);
     board_button_on_edge(button_edge, &button);
 }
@@ -122,7 +116,7 @@ static void test_ignores_everything_while_starting(void)
     sensor(SENSOR_LOST_SIG, 0x1D);
     fake_board_button(1000000, true);
     (void)qp_harness_run();
-    TEST_ASSERT_EQUAL_UINT32(0, seen.events);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.incidents);
     TEST_ASSERT_EQUAL_STRING("", fake_board_console);
     TEST_ASSERT_EQUAL(CONTROLLER_STARTING, controller_state());
 }
@@ -155,16 +149,16 @@ static void test_a_shock_is_one_line_and_one_event(void)
     run_start();
     clear_console();
     imu_accel(1000); /* 1 g: nothing */
-    TEST_ASSERT_EQUAL_UINT32(0, seen.events);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.incidents);
     fake_board_clock.now_ms = 10;
     imu_accel(3500);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.events); /* the peak is reported when it ends */
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.incidents); /* the peak is reported when it ends */
     fake_board_clock.now_ms = 12;
     imu_accel(1000);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.events);
-    TEST_ASSERT_EQUAL(EVENT_SHOCK, seen.last.type);
-    TEST_ASSERT_EQUAL_UINT32(BOOT, seen.last.boot);
-    TEST_ASSERT_EQUAL_INT32(3500, seen.last.value);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.incidents);
+    TEST_ASSERT_EQUAL(EVENT_SHOCK, qp_spy.last_incident.event.type);
+    TEST_ASSERT_EQUAL_UINT32(BOOT, qp_spy.last_incident.event.boot);
+    TEST_ASSERT_EQUAL_INT32(3500, qp_spy.last_incident.event.value);
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "EVT t_us=12000 name=shock boot=3 value=3500\r\n"));
     TEST_ASSERT_TRUE(seen.ran[CONTROLLER_MONITOR] > 0U);
     TEST_ASSERT_EQUAL_UINT32(1, seen.ran[CONTROLLER_EVENTS]);
@@ -176,7 +170,7 @@ static void test_disarmed_detects_nothing(void)
     cfg.armed = false;
     run_start();
     imu_accel(3500);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.events);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.incidents);
     TEST_ASSERT_EQUAL_UINT32(0, seen.ran[CONTROLLER_MONITOR]);
 }
 
@@ -207,13 +201,13 @@ static void test_a_threshold_applies_without_a_restart(void)
     fake_board_clock.now_ms = 5;
     imu_accel(3500);
     imu_accel(1000);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.events);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.incidents);
     cfg.shock_mg = 3000;
     run_config(false);
     fake_board_clock.now_ms = 6000;
     imu_accel(3500);
     imu_accel(1000);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.events);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.incidents);
 }
 
 /* A loss and a return are events in every state, even disarmed (as in LR4). */
@@ -223,12 +217,12 @@ static void test_sensor_loss_and_return_are_events(void)
     run_start();
     clear_console();
     sensor(SENSOR_LOST_SIG, 0x1D);
-    TEST_ASSERT_EQUAL(EVENT_SENSOR_LOST, seen.last.type);
-    TEST_ASSERT_EQUAL_INT32(0x1D, seen.last.value);
+    TEST_ASSERT_EQUAL(EVENT_SENSOR_LOST, qp_spy.last_incident.event.type);
+    TEST_ASSERT_EQUAL_INT32(0x1D, qp_spy.last_incident.event.value);
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "EVT t_us=5000 name=sensor_lost boot=3 value=29\r\n"));
     sensor(SENSOR_BACK_SIG, 0x1D);
-    TEST_ASSERT_EQUAL(EVENT_SENSOR_BACK, seen.last.type);
-    TEST_ASSERT_EQUAL_UINT32(2, seen.events);
+    TEST_ASSERT_EQUAL(EVENT_SENSOR_BACK, qp_spy.last_incident.event.type);
+    TEST_ASSERT_EQUAL_UINT32(2, qp_spy.incidents);
 }
 
 /* B1: the interrupt posts the press, one EVT line says how long it waited. */
@@ -246,7 +240,7 @@ static void test_a_press_is_one_line_with_its_waiting_time(void)
     TEST_ASSERT_EQUAL_UINT32(1, button.handled);
     TEST_ASSERT_EQUAL_UINT32(12346, button.latency_max_us);
     TEST_ASSERT_EQUAL_UINT32(1, seen.ran[CONTROLLER_BUTTON]);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.events); /* a press is no incident */
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.incidents); /* a press is no incident */
     /* t1 of the reaction metric: DBG_MARKER rose and fell inside the step. */
     TEST_ASSERT_EQUAL_size_t(2, fake_board_marker.writes - 1U); /* marker_init() wrote once */
     TEST_ASSERT_EQUAL_INT(0, fake_board_marker.level);
@@ -269,22 +263,31 @@ static void test_a_press_is_handled_disarmed_too(void)
     TEST_ASSERT_EQUAL_UINT32(1, button.handled);
 }
 
-/* FR-08 in site mode: the brightness the camera task reports. */
+/* A LIGHT_SAMPLE as the Camera publishes it. */
+static void light(uint32_t darkness)
+{
+    LightSampleEvt *e = Q_NEW(LightSampleEvt, LIGHT_SAMPLE_SIG);
+    e->t_us = 0U;
+    e->darkness = darkness;
+    QACTIVE_PUBLISH(&e->super, (void *)0);
+}
+
+/* FR-08 in site mode: the brightness the Camera reports. */
 static void test_light_is_detected_in_site_mode(void)
 {
     cfg.mode = MODE_SITE;
     run_start();
     for (int i = 0; i < 3; i++) {
-        controller_light(252000U); /* the dark room: the reference */
+        light(252000U); /* the dark room: the reference */
         (void)qp_harness_run();
     }
-    TEST_ASSERT_EQUAL_UINT32(0, seen.events);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.incidents);
     for (int i = 0; i < 3; i++) {
-        controller_light(60000U); /* the light is on */
+        light(60000U); /* the light is on */
         (void)qp_harness_run();
     }
-    TEST_ASSERT_EQUAL_UINT32(1, seen.events);
-    TEST_ASSERT_EQUAL(EVENT_LIGHT, seen.last.type);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.incidents);
+    TEST_ASSERT_EQUAL(EVENT_LIGHT, qp_spy.last_incident.event.type);
 }
 
 /* FR-05 in cargo mode: the temperature that stays out of the corridor. */
@@ -297,7 +300,7 @@ static void test_a_warm_cargo_is_an_event_after_the_hold_time(void)
     e->air.pressure_pa = 101325;
     QACTIVE_PUBLISH(&e->super, (void *)0);
     (void)qp_harness_run();
-    TEST_ASSERT_EQUAL_UINT32(0, seen.events);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.incidents);
     fake_board_clock.now_ms = 61000;
     e = Q_NEW(EnvSampleEvt, ENV_SAMPLE_SIG);
     e->t_us = 0;
@@ -305,9 +308,9 @@ static void test_a_warm_cargo_is_an_event_after_the_hold_time(void)
     e->air.pressure_pa = 101325;
     QACTIVE_PUBLISH(&e->super, (void *)0);
     (void)qp_harness_run();
-    TEST_ASSERT_EQUAL_UINT32(1, seen.events);
-    TEST_ASSERT_EQUAL(EVENT_TEMPERATURE, seen.last.type);
-    TEST_ASSERT_EQUAL_INT32(300, seen.last.value);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.incidents);
+    TEST_ASSERT_EQUAL(EVENT_TEMPERATURE, qp_spy.last_incident.event.type);
+    TEST_ASSERT_EQUAL_INT32(300, qp_spy.last_incident.event.value);
 }
 
 /* The console asks before the AO runs (host tests of the CLI): ignored. */
@@ -316,7 +319,6 @@ static void test_config_before_the_ao_runs_is_ignored(void)
     qp_harness_reset(); /* the AO is gone */
     Controller_ctor(&button, &out);
     controller_config(&cfg, true);
-    controller_light(1U);
     TEST_ASSERT_EQUAL(CONTROLLER_STARTING, controller_state());
 }
 

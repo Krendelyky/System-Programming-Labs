@@ -70,17 +70,6 @@ void controller_config(const config_t *cfg, bool restart)
     QACTIVE_POST(&l_ctl.super, &e->super, (void *)0);
 }
 
-void controller_light(uint32_t darkness)
-{
-    if (l_ctl.super.prio == 0U) {
-        return;
-    }
-    LightSampleEvt * const e = Q_NEW(LightSampleEvt, LIGHT_SAMPLE_SIG);
-    e->t_us = board_micros();
-    e->darkness = darkness;
-    QACTIVE_PUBLISH(&e->super, &l_ctl.super);
-}
-
 controller_state_t controller_state(void)
 {
     QAsm * const me = &l_ctl.super.super;
@@ -100,6 +89,34 @@ controller_state_t controller_state(void)
 }
 
 /* ------------------------------------------------------------------ steps */
+/* An event goes to the Journal and, for an incident, to the Camera (FR-09,
+ * FR-10). DBG_MARKER (FR-09 on the analyzer) rises with an incident; the Camera
+ * lowers it once the picture is taken or refused. An event that finds no free
+ * block is lost and counted (the samples keep the margin). */
+#define INCIDENT_POOL_MARGIN 2U
+
+static volatile uint32_t incidents_lost;
+
+static void publish_incident(Controller * const me, const event_t *e)
+{
+    Q_UNUSED_PAR(me); /* the sender matters only with the Q_SPY trace */
+    IncidentEvt * const i = Q_NEW_X(IncidentEvt, INCIDENT_POOL_MARGIN, INCIDENT_SIG);
+    if (i == NULL) {
+        incidents_lost++;
+        return;
+    }
+    i->event = *e;
+    if (event_is_incident(e->type)) {
+        marker_hold();
+    }
+    QACTIVE_PUBLISH(&i->super, &me->super);
+}
+
+const volatile uint32_t *controller_events_lost(void)
+{
+    return &incidents_lost;
+}
+
 /* Every event the detectors raised: the EVT line first (FR-13), then the
  * product. One step of the "events" row. */
 static void drain(Controller * const me)
@@ -113,7 +130,7 @@ static void drain(Controller * const me)
         char line[CONSOLE_PRINT_MAX];
         event_format(line, sizeof line, &e);
         console_print(line);
-        me->out->event(me->out->ctx, &e);
+        publish_incident(me, &e);
     }
     me->out->ran(me->out->ctx, CONTROLLER_EVENTS, start_us, (uint32_t)(board_micros() - start_us));
 }

@@ -27,10 +27,10 @@ typedef struct {
 void snapshot_init(snapshot_t *s);
 
 /*
- * Captures a frame if the rate limit and the buffer allow it (buffer_busy: a
- * record of the journal still reads it). Blocks for the whole frame. Returns
- * the frame, or NULL (the counters say why).
+ * LR5: may a picture be taken now (FR-09, at most one every 3 s)? True starts
+ * the 3 s; false counts a limited one. The Camera AO takes the frame itself
+ * (board_camera_read_started) and counts taken, busy and failed.
  */
-const uint8_t *snapshot_take(snapshot_t *s, bool buffer_busy, uint32_t now_ms);
+bool snapshot_allowed(snapshot_t *s, uint32_t now_ms);
 
 #endif /* APP_SNAPSHOT_H */

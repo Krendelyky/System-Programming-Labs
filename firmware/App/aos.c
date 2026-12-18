@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "board.h"
+#include "camera.h"
 #include "console.h"
 #include "controller.h"
 #include "env.h"
@@ -25,6 +26,7 @@
 #define ENV_STACK_BYTES     1024U /* a measurement is three short exchanges */
 #define CONTROLLER_STACK_BYTES 1536U /* the detectors and the EVT lines run here */
 #define JOURNAL_STACK_BYTES    1536U /* a flash step, journal_init at start */
+#define CAMERA_STACK_BYTES     1024U /* the frame read, the capture_done line */
 
 /* Pool of the large events: PRINT and LINE (docs/qp-design.md, pool 3). */
 #define LARGE_POOL_LEN 12U
@@ -49,6 +51,7 @@ typedef union {
     ConfigEvt config;
     board_button_evt_t button;
     LogReqEvt log;
+    IncidentEvt incident;
 } SmallEvt;
 static QF_MPOOL_EL(SmallEvt) small_pool[32];
 _Static_assert(sizeof(SmallEvt) < sizeof(PrintEvt), "the pools must grow in block size");
@@ -70,6 +73,10 @@ static uint32_t controller_stack[CONTROLLER_STACK_BYTES / sizeof(uint32_t)];
 /* Records of the Controller and the camera, POLL and RETRY. */
 static QEvtPtr journal_queue[16];
 static uint32_t journal_stack[JOURNAL_STACK_BYTES / sizeof(uint32_t)];
+
+/* INCIDENTs, the light tick and its reply, the frame start, STORE_DONE. */
+static QEvtPtr camera_queue[8];
+static uint32_t camera_stack[CAMERA_STACK_BYTES / sizeof(uint32_t)];
 
 /* Lines from the interrupt, PRINTs of every task, TX_DONE and the start. */
 static QEvtPtr console_queue[16];
@@ -105,6 +112,11 @@ void aos_start(void)
     QActive_setAttr(AO_Controller, TASK_NAME_ATTR, "controller");
     QActive_start(AO_Controller, CONTROLLER_PRIO, controller_queue, Q_DIM(controller_queue),
                   controller_stack, sizeof controller_stack, (void *)0);
+
+    Camera_ctor(AO_I2cBus, app_camera_snapshot(), app_camera_meter());
+    QActive_setAttr(AO_Camera, TASK_NAME_ATTR, "camera");
+    QActive_start(AO_Camera, CAMERA_PRIO, camera_queue, Q_DIM(camera_queue), camera_stack,
+                  sizeof camera_stack, (void *)0);
 
     Heartbeat_ctor(board_status_led());
     QActive_setAttr(AO_Heartbeat, TASK_NAME_ATTR, "heartbeat");

@@ -8,9 +8,9 @@
  * CONFIG brings the settings the console changed. The detectors, the settings
  * they use and the events they raise belong to this AO alone.
  *
- * Output: every event is one EVT line (console_print), then it goes to the
- * output hook of the product. The hook is the LR4 path to the journal and the
- * camera and goes away when Journal and Camera take INCIDENT themselves.
+ * Output: every event is one EVT line (console_print), then it is published
+ * as INCIDENT: the Journal records it, the Camera takes the picture of an
+ * incident (LR5 step 7).
  *
  * States: starting (the start-up of the product: the header, then I2cBus and
  * the Journal run their start-ups one after the other, then the self-test
@@ -37,9 +37,6 @@ typedef enum { CONTROLLER_MONITOR = 0, CONTROLLER_EVENTS, CONTROLLER_BUTTON,
 typedef struct {
     /* A step of kind began at start_us and took spent_us. */
     void (*ran)(void *ctx, controller_kind_t kind, uint64_t start_us, uint32_t spent_us);
-    /* An event was raised and printed: the product journals it and, for an
-     * incident, takes a picture (FR-09, FR-10). */
-    void (*event)(void *ctx, const event_t *e);
     /* The start-up is over (summary printed): the product lets the rest run.
      * May be NULL. */
     void (*started)(void *ctx);
@@ -63,8 +60,8 @@ void Controller_ctor(button_t *button, const controller_out_t *out);
  *  pose and their history (arming, mode). Ignored until the AO runs. */
 void controller_config(const config_t *cfg, bool restart);
 
-/** The camera task has a new brightness (FR-08). Any task may call it. */
-void controller_light(uint32_t darkness);
+/** Events that found no free event block (published as INCIDENT otherwise). */
+const volatile uint32_t *controller_events_lost(void);
 
 /** Where the Controller is, for the tests. */
 controller_state_t controller_state(void);
