@@ -213,12 +213,11 @@ typedef struct {
 void board_mem_read(board_mem_t *m);
 
 /**
- * LR4: run body (app_run) as a FreeRTOS task and start the scheduler. Prints
- * "RTOS,OK,kernel=..,tick_hz=..,heap=.." first. When body returns the task is
- * deleted. Never returns itself. Only main.c calls it; App/ does not see
- * the kernel.
+ * Prints "RTOS,OK,kernel=..,tick_hz=..,heap=.." and starts the scheduler
+ * (QF_run). LR5: no start task any more, the AOs run the start-up. Never
+ * returns. Only main.c calls it; App/ does not see the kernel.
  */
-void board_start_os(void (*body)(void));
+void board_start_os(void);
 
 #ifdef __cplusplus
 }

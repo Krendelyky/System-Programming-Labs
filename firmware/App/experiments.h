@@ -14,8 +14,8 @@
 #define EXP_START_DELAY_MS 5000U
 
 /*
- * Called by app_start(). Prints "EXP,<name>,build" and creates the tasks of the
- * experiment of this build. Without EXP it does nothing.
+ * Called once the start-up is over. Prints "EXP,<name>,build" and creates the
+ * tasks of the experiment of this build. Without EXP it does nothing.
  */
 void experiments_start(void);
 

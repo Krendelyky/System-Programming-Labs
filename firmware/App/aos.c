@@ -17,14 +17,14 @@
  * without the FreeRTOS StackType_t in App/. First guesses, to be cut down to
  * the high-water marks of `tasks` after the S3 runs. */
 #define HEARTBEAT_STACK_BYTES 512U
-#define I2C_BUS_STACK_BYTES   1024U /* drivers and the HAL I2C calls */
+#define I2C_BUS_STACK_BYTES   2048U /* drivers, HAL I2C, the self-test at start */
 #define IMU_STACK_BYTES       1024U
 /* The Console runs the console commands for now, with the stack of the LR4
  * console task (3072 B; at most 1152 B used in the LR4 logs of docs/metrics). */
 #define CONSOLE_STACK_BYTES 3072U
 #define ENV_STACK_BYTES     1024U /* a measurement is three short exchanges */
 #define CONTROLLER_STACK_BYTES 1536U /* the detectors and the EVT lines run here */
-#define JOURNAL_STACK_BYTES    1024U /* one flash step of journal.c */
+#define JOURNAL_STACK_BYTES    1536U /* a flash step, journal_init at start */
 
 /* Pool of the large events: PRINT and LINE (docs/qp-design.md, pool 3). */
 #define LARGE_POOL_LEN 12U
@@ -81,7 +81,7 @@ void aos_start(void)
     QActive_psInit(subscr_sto, Q_DIM(subscr_sto));
     QF_poolInit(large_pool, sizeof large_pool, sizeof large_pool[0]);
 
-    I2cBus_ctor(board_i2c_sensors());
+    I2cBus_ctor(board_i2c_sensors(), app_i2c_startup());
     QActive_setAttr(AO_I2cBus, TASK_NAME_ATTR, "i2cbus");
     QActive_start(AO_I2cBus, I2C_BUS_PRIO, i2c_bus_queue, Q_DIM(i2c_bus_queue), i2c_bus_stack,
                   sizeof i2c_bus_stack, (void *)0);
@@ -91,7 +91,7 @@ void aos_start(void)
     QActive_start(AO_Imu, IMU_PRIO, imu_queue, Q_DIM(imu_queue), imu_stack, sizeof imu_stack,
                   (void *)0);
 
-    Journal_ctor(app_journal(), app_journal_meter());
+    Journal_ctor(app_journal(), app_journal_meter(), app_journal_startup());
     QActive_setAttr(AO_Journal, TASK_NAME_ATTR, "journal");
     QActive_start(AO_Journal, JOURNAL_PRIO, journal_queue, Q_DIM(journal_queue), journal_stack,
                   sizeof journal_stack, (void *)0);
@@ -115,12 +115,4 @@ void aos_start(void)
     QActive_setAttr(AO_Console, TASK_NAME_ATTR, "console");
     QActive_start(AO_Console, CONSOLE_PRIO, console_queue, Q_DIM(console_queue), console_stack,
                   sizeof console_stack, (void *)0);
-}
-
-void aos_go(void)
-{
-    static const QEvt imu_start = QEVT_INITIALIZER(IMU_START_SIG);
-    static const QEvt env_start = QEVT_INITIALIZER(ENV_START_SIG);
-    QACTIVE_POST(AO_Imu, &imu_start, (void *)0);
-    QACTIVE_POST(AO_Env, &env_start, (void *)0);
 }

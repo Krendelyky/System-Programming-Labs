@@ -8,6 +8,7 @@
 #include "fake_flash.h"
 #include "journal_ao.h"
 #include "qp_harness.h"
+#include "signals.h"
 #include "unity.h"
 
 static fake_flash_t chip;
@@ -40,7 +41,7 @@ void setUp(void)
     TEST_ASSERT_EQUAL(BUS_OK, settings_open(&settings, &settings_flash, &chip.dev, board_clock()));
     const flash_cmd_product_t product = { &j, &settings, &settings_flash };
     flash_cmd_bind(&product);
-    Journal_ctor(&j, &meter);
+    Journal_ctor(&j, &meter, NULL);
     qp_harness_start(AO_Journal, 7U, 16U);
     for (size_t i = 0; i < sizeof frame; i++) {
         frame[i] = (uint8_t)i;
@@ -211,6 +212,66 @@ static void test_a_record_during_a_reply_is_written_after(void)
     TEST_ASSERT_EQUAL_UINT32(1, j.written);
 }
 
+/* LR5 step 6: the start-up of the flash in opening; the READY carries the
+ * counts, the boot number and the settings, and the spare slot is erased at
+ * once, as the logger of LR4 did at boot. */
+static QActive asker;
+static ReadyEvt asked; /* the JOURNAL_READY it got */
+static unsigned readies;
+
+static QState Asker_idle(QActive * const me, QEvt const * const e)
+{
+    (void)me;
+    if (e->sig == JOURNAL_READY_SIG) {
+        asked = *Q_EVT_CAST(ReadyEvt);
+        readies++;
+        return Q_HANDLED();
+    }
+    return Q_SUPER(&QHsm_top);
+}
+
+static QState Asker_initial(QActive * const me, void const * const par)
+{
+    (void)me;
+    (void)par;
+    return Q_TRAN(&Asker_idle);
+}
+
+static void open_flash(void *ctx, selftest_count_t *c, uint32_t *boot, config_t *cfg)
+{
+    (void)ctx;
+    c->pass++;
+    TEST_ASSERT_EQUAL(BUS_OK, journal_init(&j, &chip.dev, board_clock()));
+    *boot = j.boot;
+    *cfg = settings.cfg;
+    cfg->armed = false;
+}
+
+static const journal_startup_t open_hook = { open_flash, NULL };
+
+static void test_the_start_up_opens_the_journal(void)
+{
+    qp_harness_reset();
+    Journal_ctor(&j, &meter, &open_hook);
+    qp_harness_start(AO_Journal, 7U, 16U);
+    QActive_ctor(&asker, Q_STATE_CAST(&Asker_initial));
+    qp_harness_start(&asker, 1U, 4U);
+    readies = 0;
+    const uint32_t boot_before = j.boot;
+
+    StartEvt *s = Q_NEW(StartEvt, JOURNAL_START_SIG);
+    s->reply_to = &asker;
+    QACTIVE_POST(AO_Journal, &s->super, (void *)0);
+    (void)qp_harness_run();
+    TEST_ASSERT_EQUAL_UINT(1, readies);
+    TEST_ASSERT_EQUAL_UINT16(1, asked.pass);
+    TEST_ASSERT_EQUAL_UINT32(boot_before + 1U, asked.boot);
+    TEST_ASSERT_FALSE(asked.cfg.armed);
+    TEST_ASSERT_TRUE(seen.steps > 0U); /* the spare slot is being erased */
+    settle(5000);
+    TEST_ASSERT_TRUE(journal_idle(&j));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -223,5 +284,6 @@ int main(void)
     RUN_TEST(test_a_command_waits_for_the_flash);
     RUN_TEST(test_a_setting_is_stored);
     RUN_TEST(test_a_record_during_a_reply_is_written_after);
+    RUN_TEST(test_the_start_up_opens_the_journal);
     return UNITY_END();
 }

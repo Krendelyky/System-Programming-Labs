@@ -12,8 +12,9 @@
  * output hook of the product. The hook is the LR4 path to the journal and the
  * camera and goes away when Journal and Camera take INCIDENT themselves.
  *
- * States: starting (the start-up of the product is not over: samples and the
- * button are ignored) and operating with disarmed and armed; armed has cargo
+ * States: starting (the start-up of the product: the header, then I2cBus and
+ * the Journal run their start-ups one after the other, then the self-test
+ * summary; samples and the button are ignored meanwhile) and operating with disarmed and armed; armed has cargo
  * and site, the two modes of the detectors. operating handles BUTTON, SENSOR_*
  * and CONFIG once for all of them.
  */
@@ -39,6 +40,9 @@ typedef struct {
     /* An event was raised and printed: the product journals it and, for an
      * incident, takes a picture (FR-09, FR-10). */
     void (*event)(void *ctx, const event_t *e);
+    /* The start-up is over (summary printed): the product lets the rest run.
+     * May be NULL. */
+    void (*started)(void *ctx);
     void *ctx;
 } controller_out_t;
 
@@ -54,10 +58,6 @@ extern QActive * const AO_Controller;
 /** Constructor: call once before QActive_start(). button: the counters of B1
  *  that the interrupt fills; out: where events and measurements go. */
 void Controller_ctor(button_t *button, const controller_out_t *out);
-
-/** The start-up of the product is over: the settings in cfg and the boot number
- *  are the ones to use, the Controller leaves starting. */
-void controller_start(const config_t *cfg, uint32_t boot);
 
 /** The console changed the settings. restart: the detectors forget the armed
  *  pose and their history (arming, mode). Ignored until the AO runs. */

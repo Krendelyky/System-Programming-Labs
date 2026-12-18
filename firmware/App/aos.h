@@ -19,10 +19,4 @@
 /** Call after QF_init() and before QF_run(). */
 void aos_start(void);
 
-/** LR5, until the start-up moves into the AOs (step 6): the start-up of LR4
- *  (self-test, sensors_init) is over, Imu and Env may use the buses. Called from
- *  the start-up task once app_run() returns. (The Controller is told by
- *  app_start() itself: controller_start().) */
-void aos_go(void);
-
 #endif /* APP_AOS_H */

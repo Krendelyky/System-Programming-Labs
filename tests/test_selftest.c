@@ -271,10 +271,27 @@ static void test_scan_of_empty_bus_warns(void)
     TEST_ASSERT_EQUAL_STRING("  -> [WARN] No I2C ACK received (check wiring)", lines[1]);
 }
 
+/* LR5: the start-up splits the self-test between I2cBus and the Journal: the
+ * same lines, the w25q32 line after the data lines, the same counts. */
+static void test_the_parts_of_the_start_up_add_up(void)
+{
+    const selftest_env_t e = env();
+    selftest_count_t c = { 0U, 0U };
+    selftest_run_i2c(&e, &c);
+    TEST_ASSERT_EQUAL(9, line_count); /* 5 IDs and 4 data lines */
+    TEST_ASSERT_EQUAL_STRING("SELFTEST,bmp180_data,OK,t_c=15.0,p_pa=69964", lines[8]);
+    selftest_run_flash(&e, &c);
+    TEST_ASSERT_EQUAL_STRING("SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016", lines[9]);
+    selftest_summary(&e, &c);
+    TEST_ASSERT_EQUAL_STRING("SELFTEST,summary,OK,pass=10,fail=0", lines[10]);
+    TEST_ASSERT_EQUAL_UINT(0, c.fail);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_identification_lines_match_the_stand);
+    RUN_TEST(test_the_parts_of_the_start_up_add_up);
     RUN_TEST(test_data_lines_and_summary);
     RUN_TEST(test_output_is_machine_readable);
     RUN_TEST(test_identification_traffic_is_unchanged);

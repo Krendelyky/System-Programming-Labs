@@ -43,7 +43,11 @@ enum AppSignals {
     ENV_READY_SIG,                    /* time event of Env: the conversion is done */
     ENV_RETRY_SIG,                    /* time event of Env: probe the lost BMP180 */
     ENV_RESTART_SIG,                  /* console -> Env: forget the measurement (static) */
-    CONTROLLER_START_SIG,             /* start-up over: Controller leaves starting (ConfigEvt) */
+    CONTROLLER_BOOT_SIG,              /* time event of Controller: every AO runs, start */
+    I2C_START_SIG,                    /* Controller -> I2cBus: the start-up (StartEvt) */
+    I2C_READY_SIG,                    /* I2cBus -> Controller: done (ReadyEvt) */
+    JOURNAL_START_SIG,                /* Controller -> Journal: the start-up (StartEvt) */
+    JOURNAL_READY_SIG,                /* Journal -> Controller: done (ReadyEvt) */
     CONFIG_SIG,                       /* console -> Controller: ConfigEvt */
     BUTTON_SIG,                       /* ISR EXTI15_10 -> Controller: board_button_evt_t */
     LOG_REQ_SIG,                      /* product -> Journal: LogReqEvt */
@@ -91,14 +95,27 @@ typedef struct {
     uint8_t addr7;
 } SensorEvt;
 
-/* The settings for the Controller: after a change by the console (CONFIG;
- * restart: forget the detectors) and at the end of the start-up
- * (CONTROLLER_START, with the boot number of the events). */
+/* The settings for the Controller after a change by the console (CONFIG;
+ * restart: forget the detectors). */
 typedef struct {
     QEvt super;
     config_t cfg;
     bool restart;
-    uint32_t boot;
 } ConfigEvt;
+
+/* The start-up of an owner of a bus (I2C_START, JOURNAL_START). */
+typedef struct {
+    QEvt super;
+    QActive *reply_to;
+} StartEvt;
+
+/* Its result (I2C_READY, JOURNAL_READY): the self-test checks that passed and
+ * failed; the Journal adds the boot number and the stored settings. */
+typedef struct {
+    QEvt super;
+    uint16_t pass, fail;
+    uint32_t boot;
+    config_t cfg;
+} ReadyEvt;
 
 #endif /* APP_SIGNALS_H */

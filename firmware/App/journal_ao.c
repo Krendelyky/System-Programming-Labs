@@ -1,5 +1,5 @@
 /*
- * Journal AO: idle, busy (erasing, programming), retry and answering
+ * Journal AO: opening, idle, busy (erasing, programming), retry and answering
  * (docs/qp-design.md).
  */
 #include "journal_ao.h"
@@ -24,6 +24,7 @@ typedef struct {
     QEvtPtr deferred_sto[JOURNAL_DEFER_LEN];
     journal_t *j;
     const journal_meter_t *meter;
+    const journal_startup_t *startup;
     const uint8_t *frame; /* the frame a queued record reads, NULL if none */
     flash_cmd_t cmd;      /* the command being answered */
     char line[FLASH_CMD_LINE_MAX];
@@ -38,6 +39,7 @@ static volatile bool frame_busy;
 static volatile uint32_t requests_lost;
 
 static QState Journal_initial(Journal * const me, void const * const par);
+static QState Journal_opening(Journal * const me, QEvt const * const e);
 static QState Journal_idle(Journal * const me, QEvt const * const e);
 static QState Journal_busy(Journal * const me, QEvt const * const e);
 static QState Journal_erasing(Journal * const me, QEvt const * const e);
@@ -45,7 +47,7 @@ static QState Journal_programming(Journal * const me, QEvt const * const e);
 static QState Journal_retry(Journal * const me, QEvt const * const e);
 static QState Journal_answering(Journal * const me, QEvt const * const e);
 
-void Journal_ctor(journal_t *j, const journal_meter_t *meter)
+void Journal_ctor(journal_t *j, const journal_meter_t *meter, const journal_startup_t *startup)
 {
     Journal * const me = &l_journal;
     QActive_ctor(&me->super, Q_STATE_CAST(&Journal_initial));
@@ -55,6 +57,7 @@ void Journal_ctor(journal_t *j, const journal_meter_t *meter)
     QEQueue_init(&me->deferred, me->deferred_sto, Q_DIM(me->deferred_sto));
     me->j = j;
     me->meter = meter;
+    me->startup = startup;
     me->frame = NULL;
     me->line_ready = false;
     frame_busy = false;
@@ -223,8 +226,40 @@ static void defer(Journal * const me, QEvt const * const e)
 static QState Journal_initial(Journal * const me, void const * const par)
 {
     Q_UNUSED_PAR(par);
-    (void)me;
-    return Q_TRAN(&Journal_idle);
+    return me->startup != NULL ? Q_TRAN(&Journal_opening) : Q_TRAN(&Journal_idle);
+}
+
+/* The start-up: one step that checks the flash, opens the journal (the boot
+ * counter) and reads the settings, then JOURNAL_READY to who asked. The slot
+ * after the newest record is erased right after, as the logger task of LR4
+ * did at boot. */
+static QState Journal_opening(Journal * const me, QEvt const * const e)
+{
+    switch (e->sig) {
+    case JOURNAL_START_SIG: {
+        ReadyEvt * const r = Q_NEW(ReadyEvt, JOURNAL_READY_SIG);
+        selftest_count_t c = { 0U, 0U };
+        r->boot = 0U;
+        r->cfg = config_default();
+        me->startup->open(me->startup->ctx, &c, &r->boot, &r->cfg);
+        r->pass = (uint16_t)c.pass;
+        r->fail = (uint16_t)c.fail;
+        QACTIVE_POST(Q_EVT_CAST(StartEvt)->reply_to, &r->super, &me->super);
+        if (journal_idle(me->j) || !me->j->ok) {
+            return Q_TRAN(&Journal_idle);
+        }
+        step(me);
+        return after_step(me);
+    }
+    case LOG_REQ_SIG:
+        take(me, Q_EVT_CAST(LogReqEvt));
+        return Q_HANDLED();
+    case FLASH_REQ_SIG:
+        defer(me, e);
+        return Q_HANDLED();
+    default:
+        return Q_SUPER(&QHsm_top);
+    }
 }
 
 /* Nothing to write. Entry takes back a command that waited. */

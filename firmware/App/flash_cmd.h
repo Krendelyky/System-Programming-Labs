@@ -1,8 +1,9 @@
 /*
  * Console commands that use the W25Q32 (LR5): log, dump <n>, spi_id,
- * spi_write and the product settings (config, arm, disarm, mode, set, seal,
- * unseal; FR-11). They run where the flash is owned: in the Journal AO on the
- * board, directly in the host tests that run no AO.
+ * spi_write, the product settings (config, arm, disarm, mode, set, seal,
+ * unseal; FR-11) and the flash part of selftest. They run where the flash is
+ * owned: in the Journal AO on the board, directly in the host tests that run
+ * no AO.
  *
  * A command is a cursor: flash_cmd_begin() does the work that changes
  * something (a setting stored, the test sector written) and flash_cmd_next()
@@ -33,6 +34,7 @@ typedef enum {
     FLASH_CMD_SPI_ID,
     FLASH_CMD_SPI_WRITE,
     FLASH_CMD_SETTINGS, /* arg: the whole command line */
+    FLASH_CMD_SELFTEST, /* arg: "<pass> <fail>" of the I2C part; w25q32 and summary */
     FLASH_CMD_COUNT
 } flash_cmd_op_t;
 

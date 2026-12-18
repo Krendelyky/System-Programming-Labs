@@ -18,6 +18,8 @@ typedef struct {
     QActive super;
     I2cDoneEvt done[8];
     size_t count;
+    ReadyEvt ready; /* the I2C_READY of the start-up */
+    size_t readies;
 } Client;
 
 static Client client;
@@ -27,6 +29,11 @@ static QState Client_on(Client * const me, QEvt const * const e)
     if (e->sig == I2C_DONE_SIG) {
         me->done[me->count % 8U] = *Q_EVT_CAST(I2cDoneEvt);
         me->count++;
+        return Q_HANDLED();
+    }
+    if (e->sig == I2C_READY_SIG) {
+        me->ready = *Q_EVT_CAST(ReadyEvt);
+        me->readies++;
         return Q_HANDLED();
     }
     return Q_SUPER(&QHsm_top);
@@ -69,9 +76,10 @@ void setUp(void)
 {
     fake_board_reset();
     qp_harness_reset();
-    I2cBus_ctor(&i2c.bus);
+    I2cBus_ctor(&i2c.bus, NULL);
     qp_harness_start(AO_I2cBus, 9U, 8U);
     client.count = 0;
+    client.readies = 0;
     QActive_ctor(&client.super, Q_STATE_CAST(&Client_initial));
     qp_harness_start(&client.super, 1U, 8U);
 }
@@ -202,6 +210,46 @@ static void test_an_unknown_operation_is_a_parameter_error(void)
     TEST_ASSERT_EQUAL_UINT8(BUS_ERR_PARAM, last()->status);
 }
 
+/* LR5 step 6: the start-up of the product runs in the bus, one step. */
+static unsigned startup_runs;
+
+static void startup(void *ctx, selftest_count_t *c)
+{
+    (void)ctx;
+    startup_runs++;
+    c->pass += 9U;
+    c->fail += 1U;
+}
+
+static const i2c_bus_startup_t startup_hook = { startup, NULL };
+
+static void test_the_start_up_runs_once_then_the_bus_serves(void)
+{
+    qp_harness_reset();
+    I2cBus_ctor(&i2c.bus, &startup_hook);
+    qp_harness_start(AO_I2cBus, 9U, 8U);
+    QActive_ctor(&client.super, Q_STATE_CAST(&Client_initial));
+    qp_harness_start(&client.super, 1U, 8U);
+    add_lsm303d();
+    startup_runs = 0;
+
+    request(I2C_BUS_ACC_INIT); /* too early: refused, no exchange */
+    TEST_ASSERT_EQUAL(BUS_ERR_BUSY, last()->status);
+    TEST_ASSERT_EQUAL_size_t(0, i2c.count);
+
+    StartEvt *s = Q_NEW(StartEvt, I2C_START_SIG);
+    s->reply_to = &client.super;
+    QACTIVE_POST(AO_I2cBus, &s->super, (void *)0);
+    (void)qp_harness_run();
+    TEST_ASSERT_EQUAL_UINT(1, startup_runs);
+    TEST_ASSERT_EQUAL_size_t(1, client.readies);
+    TEST_ASSERT_EQUAL_UINT16(9, client.ready.pass);
+    TEST_ASSERT_EQUAL_UINT16(1, client.ready.fail);
+
+    request(I2C_BUS_ACC_INIT);
+    TEST_ASSERT_EQUAL(BUS_OK, last()->status);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -213,5 +261,6 @@ int main(void)
     RUN_TEST(test_collecting_too_early_waits_again);
     RUN_TEST(test_collecting_without_a_start_is_a_parameter_error);
     RUN_TEST(test_an_unknown_operation_is_a_parameter_error);
+    RUN_TEST(test_the_start_up_runs_once_then_the_bus_serves);
     return UNITY_END();
 }

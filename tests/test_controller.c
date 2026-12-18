@@ -41,7 +41,7 @@ static void event(void *ctx, const event_t *e)
     seen.last = *e;
 }
 
-static const controller_out_t out = { ran, event, NULL };
+static const controller_out_t out = { ran, event, NULL, NULL };
 
 static config_t cfg;
 
@@ -61,10 +61,23 @@ void setUp(void)
 
 void tearDown(void) {}
 
+/* The READY events of the start-up, as I2cBus and the Journal send them (they
+ * do not run here). */
+static void ready(QSignal sig, uint16_t pass, uint16_t fail)
+{
+    ReadyEvt *r = Q_NEW(ReadyEvt, sig);
+    r->pass = pass;
+    r->fail = fail;
+    r->boot = BOOT;
+    r->cfg = cfg;
+    QACTIVE_POST(AO_Controller, &r->super, (void *)0);
+    (void)qp_harness_run();
+}
+
 static void run_start(void)
 {
-    controller_start(&cfg, BOOT);
-    (void)qp_harness_run();
+    ready(I2C_READY_SIG, 9U, 0U);
+    ready(JOURNAL_READY_SIG, 1U, 0U);
 }
 
 static void run_config(bool restart)
@@ -307,10 +320,32 @@ static void test_config_before_the_ao_runs_is_ignored(void)
     TEST_ASSERT_EQUAL(CONTROLLER_STARTING, controller_state());
 }
 
+/* LR5 step 6: the start-up of the product. A tick after the start the header;
+ * the summary adds up both READYs; then the frame, and the settings of the
+ * Journal pick the state. */
+static void test_the_start_up_prints_header_and_summary(void)
+{
+    qp_harness_tick(1);
+    TEST_ASSERT_EQUAL_STRING("\r\n========================================\r\n"
+                             "hello from STM32 Nucleo-F411RE!\r\n",
+                             fake_board_console);
+    clear_console();
+    ready(I2C_READY_SIG, 8U, 1U);
+    TEST_ASSERT_EQUAL(CONTROLLER_STARTING, controller_state());
+    TEST_ASSERT_EQUAL_STRING("", fake_board_console);
+    cfg.mode = MODE_SITE;
+    ready(JOURNAL_READY_SIG, 1U, 0U);
+    TEST_ASSERT_EQUAL_STRING("SELFTEST,summary,FAIL,pass=9,fail=1\r\n"
+                             "========================================\r\n",
+                             fake_board_console);
+    TEST_ASSERT_EQUAL(CONTROLLER_SITE, controller_state());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_ignores_everything_while_starting);
+    RUN_TEST(test_the_start_up_prints_header_and_summary);
     RUN_TEST(test_the_settings_pick_the_state_at_the_start);
     RUN_TEST(test_a_shock_is_one_line_and_one_event);
     RUN_TEST(test_disarmed_detects_nothing);

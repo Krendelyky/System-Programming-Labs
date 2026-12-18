@@ -12,6 +12,7 @@
 #include "board.h"
 #include "controller.h"
 #include "crc32.h"
+#include "selftest.h"
 #include "w25q.h"
 
 /* Last 4 KiB sector of the W25Q32: the only place the console ever erases. */
@@ -279,6 +280,33 @@ static void dump_line(flash_cmd_t *c, char *line, size_t size)
     (void)snprintf(line, size, "D,%05lX,%s", (unsigned long)offset, text);
 }
 
+/* -------------------------------------------------------------- selftest */
+static void selftest_line(void *ctx, const char *line)
+{
+    add_line(ctx, "%s", line);
+}
+
+/* The w25q32 line and the summary that adds the I2C part (arg). */
+static void selftest_flash(flash_cmd_t *c, const char *arg)
+{
+    selftest_count_t count = { 0U, 0U };
+    if (arg != NULL) {
+        char *end = NULL;
+        count.pass = (unsigned)strtoul(arg, &end, 10);
+        count.fail = (unsigned)strtoul(end, NULL, 10);
+    }
+    const selftest_env_t env = {
+        .i2c = NULL,
+        .flash = board_spi_flash(),
+        .clk = board_clock(),
+        .print = selftest_line,
+        .print_ctx = c,
+    };
+    wait_for_flash();
+    selftest_run_flash(&env, &count);
+    selftest_summary(&env, &count);
+}
+
 /* ---------------------------------------------------------------- cursor */
 void flash_cmd_begin(flash_cmd_t *c, flash_cmd_op_t op, const char *arg)
 {
@@ -299,6 +327,9 @@ void flash_cmd_begin(flash_cmd_t *c, flash_cmd_op_t op, const char *arg)
         break;
     case FLASH_CMD_SETTINGS:
         settings_command(c, arg != NULL ? arg : "");
+        break;
+    case FLASH_CMD_SELFTEST:
+        selftest_flash(c, arg);
         break;
     default:
         break;

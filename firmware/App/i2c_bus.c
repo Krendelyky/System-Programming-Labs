@@ -1,7 +1,8 @@
 /*
- * I2cBus AO: two states. serving runs each request as one exchange of a
- * driver; fault resets the bus and answers at once until the recover time
- * event. Only the QP API and the board are used here.
+ * I2cBus AO: starting runs the start-up of the bus (the hook of the product),
+ * serving runs each request as one exchange of a driver; fault resets the bus
+ * and answers at once until the recover time event. Only the QP API and the
+ * board are used here.
  */
 #include "i2c_bus.h"
 
@@ -16,6 +17,7 @@ typedef struct {
     l3gd20_t gyro;
     bmp180_t baro;
     uint8_t failures; /* failed exchanges in a row */
+    const i2c_bus_startup_t *startup;
 } I2cBus;
 
 static I2cBus l_bus;
@@ -23,23 +25,24 @@ static I2cBus l_bus;
 QActive * const AO_I2cBus = &l_bus.super;
 
 static QState I2cBus_initial(I2cBus * const me, void const * const par);
+static QState I2cBus_starting(I2cBus * const me, QEvt const * const e);
 static QState I2cBus_serving(I2cBus * const me, QEvt const * const e);
 static QState I2cBus_fault(I2cBus * const me, QEvt const * const e);
 
-void I2cBus_ctor(const i2c_bus_t *bus)
+void I2cBus_ctor(const i2c_bus_t *bus, const i2c_bus_startup_t *startup)
 {
     I2cBus * const me = &l_bus;
     QActive_ctor(&me->super, Q_STATE_CAST(&I2cBus_initial));
     QTimeEvt_ctorX(&me->recover, &me->super, I2C_RECOVER_SIG, 0U);
     me->bus = bus;
     me->failures = 0U;
+    me->startup = startup;
 }
 
 static QState I2cBus_initial(I2cBus * const me, void const * const par)
 {
     Q_UNUSED_PAR(par);
-    Q_UNUSED_PAR(me);
-    return Q_TRAN(&I2cBus_serving);
+    return me->startup != NULL ? Q_TRAN(&I2cBus_starting) : Q_TRAN(&I2cBus_serving);
 }
 
 /* BMP180: the three exchanges of a measurement. The conversion time is not
@@ -114,6 +117,37 @@ static I2cDoneEvt *new_done(void)
     return d;
 }
 
+/* Answers a request at once with st and no exchange. */
+static void refuse(I2cBus * const me, QEvt const * const e, bus_status_t st)
+{
+    reply(me, Q_EVT_CAST(I2cReqEvt), st, 0U, new_done());
+}
+
+/* The start-up of the product: one step that resets the camera and the bus,
+ * scans it and runs the self-test of its devices (seconds; the documented
+ * exception of the start, docs/qp-design.md), then I2C_READY to who asked. */
+static QState I2cBus_starting(I2cBus * const me, QEvt const * const e)
+{
+    switch (e->sig) {
+    case I2C_START_SIG: {
+        selftest_count_t c = { 0U, 0U };
+        me->startup->run(me->startup->ctx, &c);
+        ReadyEvt * const r = Q_NEW(ReadyEvt, I2C_READY_SIG);
+        r->pass = (uint16_t)c.pass;
+        r->fail = (uint16_t)c.fail;
+        r->boot = 0U;
+        r->cfg = config_default();
+        QACTIVE_POST(Q_EVT_CAST(StartEvt)->reply_to, &r->super, &me->super);
+        return Q_TRAN(&I2cBus_serving);
+    }
+    case I2C_REQ_SIG: /* nobody asks before the start-up is over */
+        refuse(me, e, BUS_ERR_BUSY);
+        return Q_HANDLED();
+    default:
+        return Q_SUPER(&QHsm_top);
+    }
+}
+
 static QState I2cBus_serving(I2cBus * const me, QEvt const * const e)
 {
     switch (e->sig) {
@@ -150,7 +184,7 @@ static QState I2cBus_fault(I2cBus * const me, QEvt const * const e)
         (void)QTimeEvt_disarm(&me->recover);
         return Q_HANDLED();
     case I2C_REQ_SIG: /* nobody waits for a dead bus */
-        reply(me, Q_EVT_CAST(I2cReqEvt), BUS_ERR_BUSY, 0U, new_done());
+        refuse(me, e, BUS_ERR_BUSY);
         return Q_HANDLED();
     case I2C_RECOVER_SIG:
         return Q_TRAN(&I2cBus_serving);

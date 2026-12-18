@@ -11,7 +11,9 @@
  *    log, dump <n>, spi_id, spi_write, the settings commands (flash_cmd.h).
  *  - PRINT_NEXT: the Console took the last line of a reply, the next may go.
  *
- * States: idle (nothing to write, the spare slot is erased); busy with erasing
+ * States: opening (the start-up: JOURNAL_START runs the hook of the product
+ * in one step, flash check, journal_init, settings; JOURNAL_READY back); idle
+ * (nothing to write, the spare slot is erased); busy with erasing
  * and programming (one flash step per run-to-completion step, the chip polled
  * by a one-shot time event every millisecond; the erase and program steps are
  * the step machine of journal.c, busy only follows which one runs); retry (a
@@ -34,6 +36,7 @@
 #include "flash_cmd.h"
 #include "journal.h"
 #include "qpc.h"
+#include "selftest.h"
 
 /* Time between two polls of a running erase or program. */
 #define JOURNAL_POLL_MS 1U
@@ -66,12 +69,19 @@ typedef struct {
     void *ctx;
 } journal_meter_t;
 
+/* The start-up of the flash: adds its self-test checks to c, opens the
+ * journal (its boot number into boot) and the settings (into cfg). */
+typedef struct {
+    void (*open)(void *ctx, selftest_count_t *c, uint32_t *boot, config_t *cfg);
+    void *ctx;
+} journal_startup_t;
+
 extern QActive * const AO_Journal;
 
-/** Constructor: call once before QActive_start(). j must be opened
- *  (journal_init) and the commands bound (flash_cmd_bind) before the first
- *  record or command comes. */
-void Journal_ctor(journal_t *j, const journal_meter_t *meter);
+/** Constructor: call once before QActive_start(). startup NULL (host tests):
+ *  j must be opened (journal_init) before the first record comes. The
+ *  commands are bound with flash_cmd_bind(). */
+void Journal_ctor(journal_t *j, const journal_meter_t *meter, const journal_startup_t *startup);
 
 /** A record without a picture. False if no event or no queue room was left:
  *  the record is lost (counted in journal_requests_lost). */

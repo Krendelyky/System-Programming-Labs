@@ -294,10 +294,16 @@ void cli_bind(const cli_product_t *p)
     flash_cmd_bind(&f);
 }
 
+/* LR5: the I2C part here, the w25q32 line and the summary from the Journal,
+ * the owner of the flash (a JEDEC read during an erase would fail). */
 static void cmd_selftest(void)
 {
     const selftest_env_t e = env();
-    (void)selftest_run(&e);
+    selftest_count_t c = { 0U, 0U };
+    selftest_run_i2c(&e, &c);
+    char counts[24];
+    (void)snprintf(counts, sizeof counts, "%u %u", c.pass, c.fail);
+    flash_command(FLASH_CMD_SELFTEST, counts);
     env_restart(); /* the self-test measured too: the BMP180 result is not ours */
 }
 
