@@ -38,18 +38,25 @@ static void test_full_queue_keeps_old_events_and_counts_lost(void)
     TEST_ASSERT_TRUE(events_push(&q, EVENT_SHOCK, 99, 99)); /* wraps around */
 }
 
-/* LR4: the events task sleeps on the queue; waking does not take the event. */
-static void test_wait_leaves_the_event_in_the_queue(void)
+static void count_push(void *ctx, const event_t *e)
 {
-    TEST_ASSERT_FALSE(events_wait(&q, 0));
-    TEST_ASSERT_EQUAL(0, events_pending(&q));
+    (void)e;
+    (*(int *)ctx)++;
+}
+
+/* The on_push hook sees every event that got in, and none that was dropped. */
+static void test_on_push_sees_the_accepted_events(void)
+{
+    static int seen;
+    seen = 0;
+    events_on_push(&q, count_push, &seen);
     TEST_ASSERT_TRUE(events_push(&q, EVENT_LIGHT, 1, 300));
-    TEST_ASSERT_TRUE(events_wait(&q, OS_WAIT_FOREVER));
     TEST_ASSERT_EQUAL(1, events_pending(&q));
     event_t e;
     TEST_ASSERT_TRUE(events_pop(&q, &e));
     TEST_ASSERT_EQUAL(EVENT_LIGHT, e.type);
     TEST_ASSERT_EQUAL(0, events_pending(&q));
+    TEST_ASSERT_EQUAL(1, seen);
 }
 
 static void test_log_line(void)
@@ -72,7 +79,7 @@ int main(void)
     UNITY_BEGIN();
     RUN_TEST(test_fifo_with_boot_number);
     RUN_TEST(test_full_queue_keeps_old_events_and_counts_lost);
-    RUN_TEST(test_wait_leaves_the_event_in_the_queue);
+    RUN_TEST(test_on_push_sees_the_accepted_events);
     RUN_TEST(test_log_line);
     return UNITY_END();
 }

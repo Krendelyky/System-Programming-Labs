@@ -14,8 +14,7 @@ static fake_i2c_device_t *camera;
 static fake_flash_t chip;
 static w25q_t flash;
 static settings_t settings;
-static events_t events;
-static monitor_t monitor;
+static volatile uint32_t events_dropped;
 static journal_t journal;
 static sched_t sched;
 static sched_task_t no_tasks[1];
@@ -28,17 +27,16 @@ static void bind_product(void)
     fake_flash_init(&chip);
     flash = (w25q_t){ .spi = &chip.dev, .clk = board_clock() };
     settings_defaults(&settings);
-    events_init(&events, 1);
-    monitor_init(&monitor, &settings.cfg, &events);
+    events_dropped = 0;
     TEST_ASSERT_EQUAL(BUS_OK, journal_init(&journal, &chip.dev, board_clock()));
     sched_init(&sched, no_tasks, 0, board_clock(), board_micros);
     snapshot_init(&snapshot);
     memset(&sensors, 0, sizeof sensors);
     button_init(&button);
     const cli_product_t product = {
-        .settings = &settings, .monitor = &monitor, .flash = &flash, .journal = &journal,
-        .sched = &sched, .snapshot = &snapshot, .sensors = &sensors, .events = &events,
-        .button = &button,
+        .settings = &settings, .flash = &flash, .journal = &journal,
+        .sched = &sched, .snapshot = &snapshot, .sensors = &sensors,
+        .events_dropped = &events_dropped, .button = &button,
     };
     cli_bind(&product);
 }
@@ -424,10 +422,8 @@ static void test_changes_are_applied_and_stored(void)
     clear();
     cli_exec("set temp_min_dc -50");
     clear();
-    monitor.tilt.has_reference = true;
     cli_exec("disarm");
     TEST_ASSERT_EQUAL_STRING("CFG,OK,mode=site,armed=0,sealed=0\r\n", out());
-    TEST_ASSERT_FALSE(monitor.tilt.has_reference);
     clear();
     cli_exec("arm");
     TEST_ASSERT_TRUE(settings.cfg.armed);
@@ -559,17 +555,16 @@ static void test_stats_and_reset(void)
     TEST_ASSERT_EQUAL_STRING("STAT,reset\r\n", out());
 }
 
-/* Button counters: one press handled, one lost while it waited, one bounce. */
+/* Button counters: two presses, one handled, one not posted (board), one bounce. */
 static void test_stats_count_button_presses(void)
 {
     bind_product();
-    button_edge(&button, 1000000, true);
-    button_edge(&button, 1010000, true); /* bounce */
-    button_edge(&button, 1200000, false);
-    button_edge(&button, 1400000, true); /* the first one is still waiting */
-    uint64_t t;
-    uint32_t latency;
-    TEST_ASSERT_TRUE(button_take(&button, 1250000, &t, &latency));
+    (void)button_edge(&button, 1000000, true);
+    (void)button_edge(&button, 1010000, true); /* bounce */
+    (void)button_edge(&button, 1200000, false);
+    (void)button_edge(&button, 1400000, true);
+    (void)button_note(&button, 1000000, 1250000);
+    fake_board_button_lost = 1; /* the second one found no event */
     cli_exec("stats");
     TEST_ASSERT_NOT_NULL(strstr(out(), "COUNT button_presses=2 button_handled=1 button_lost=1 "
                                        "button_bounces=1 button_latency_max_us=250000\r\n"));
@@ -580,8 +575,9 @@ static void test_stats_without_button(void)
 {
     bind_product();
     const cli_product_t product = {
-        .settings = &settings, .monitor = &monitor, .flash = &flash, .journal = &journal,
-        .sched = &sched, .snapshot = &snapshot, .sensors = &sensors, .events = &events,
+        .settings = &settings, .flash = &flash, .journal = &journal,
+        .sched = &sched, .snapshot = &snapshot, .sensors = &sensors,
+        .events_dropped = &events_dropped,
     };
     cli_bind(&product);
     cli_exec("stats");

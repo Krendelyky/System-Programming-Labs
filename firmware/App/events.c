@@ -3,26 +3,22 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "os.h"
-
 void events_init(events_t *q, uint32_t boot)
 {
     memset(q, 0, sizeof *q);
-    q->queue = os_queue_create(EVENTS_CAPACITY, sizeof(event_t));
     q->boot = boot;
 }
 
-/* Never waits: a detector must not stall on a full queue. Several tasks push,
- * so the lost count is updated in a critical section. */
+/* Never waits: a detector must not stall on a full queue. */
 bool events_push(events_t *q, event_type_t type, uint64_t t_us, int32_t value)
 {
-    const event_t e = { .type = type, .boot = q->boot, .t_us = t_us, .value = value };
-    if (!os_queue_send(q->queue, &e, 0U)) {
-        os_critical_enter();
+    if (q->count == EVENTS_CAPACITY) {
         q->dropped++;
-        os_critical_exit();
         return false;
     }
+    const event_t e = { .type = type, .boot = q->boot, .t_us = t_us, .value = value };
+    q->items[(q->head + q->count) % EVENTS_CAPACITY] = e;
+    q->count++;
     if (q->on_push != NULL) {
         q->on_push(q->on_push_ctx, &e);
     }
@@ -37,18 +33,18 @@ void events_on_push(events_t *q, void (*fn)(void *ctx, const event_t *e), void *
 
 bool events_pop(events_t *q, event_t *out)
 {
-    return os_queue_receive(q->queue, out, 0U);
-}
-
-bool events_wait(events_t *q, uint32_t timeout_ms)
-{
-    event_t e;
-    return os_queue_peek(q->queue, &e, timeout_ms);
+    if (q->count == 0U) {
+        return false;
+    }
+    *out = q->items[q->head];
+    q->head = (q->head + 1U) % EVENTS_CAPACITY;
+    q->count--;
+    return true;
 }
 
 size_t events_pending(events_t *q)
 {
-    return os_queue_waiting(q->queue);
+    return q->count;
 }
 
 const char *event_name(event_type_t type)
@@ -58,6 +54,11 @@ const char *event_name(event_type_t type)
         "vibration", "door", "light",    "sensor_lost", "sensor_back",
     };
     return (unsigned)type < EVENT_TYPE_COUNT ? names[type] : "unknown";
+}
+
+bool event_is_incident(event_type_t type)
+{
+    return type != EVENT_SENSOR_LOST && type != EVENT_SENSOR_BACK;
 }
 
 /* newlib-nano has no %llu: print seconds and microseconds separately. */

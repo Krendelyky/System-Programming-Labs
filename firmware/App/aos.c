@@ -5,6 +5,7 @@
 #include "app.h"
 #include "board.h"
 #include "console.h"
+#include "controller.h"
 #include "env.h"
 #include "heartbeat.h"
 #include "i2c_bus.h"
@@ -16,11 +17,12 @@
  * the high-water marks of `tasks` after the S3 runs. */
 #define HEARTBEAT_STACK_BYTES 512U
 #define I2C_BUS_STACK_BYTES   1024U /* drivers and the HAL I2C calls */
-#define IMU_STACK_BYTES       1536U /* the LR4 detectors run here until step 5 */
+#define IMU_STACK_BYTES       1024U
 /* The Console runs the console commands for now, with the stack of the LR4
  * console task (3072 B; at most 1152 B used in the LR4 logs of docs/metrics). */
 #define CONSOLE_STACK_BYTES 3072U
 #define ENV_STACK_BYTES     1024U /* a measurement is three short exchanges */
+#define CONTROLLER_STACK_BYTES 1536U /* the detectors and the EVT lines run here */
 
 /* Pool of the large events: PRINT and LINE (docs/qp-design.md, pool 3). */
 #define LARGE_POOL_LEN 12U
@@ -30,10 +32,21 @@ static QF_MPOOL_EL(PrintEvt) large_pool[LARGE_POOL_LEN];
 
 static QSubscrList subscr_sto[MAX_PUB_SIG];
 
-/* Pool 1: requests and replies of I2cBus, the largest of them sets the block.
- * At most 3 reads and 2 probes of Imu and one exchange of Env in flight, each a
- * request and a reply. */
-static QF_MPOOL_EL(I2cDoneEvt) small_pool[20];
+/* Pool 1: requests and replies of I2cBus and the events of the Controller; the
+ * largest of them sets the block. At most 3 reads and 2 probes of Imu and one
+ * exchange of Env in flight, each a request and a reply, and the samples, sensor
+ * events, button presses and settings that wait in the Controller queue. */
+typedef union {
+    I2cDoneEvt done;
+    ImuSampleEvt imu;
+    EnvSampleEvt env;
+    LightSampleEvt light;
+    SensorEvt sensor;
+    ConfigEvt config;
+    board_button_evt_t button;
+} SmallEvt;
+static QF_MPOOL_EL(SmallEvt) small_pool[32];
+_Static_assert(sizeof(SmallEvt) < sizeof(PrintEvt), "the pools must grow in block size");
 
 static QEvtPtr heartbeat_queue[4];
 static uint32_t heartbeat_stack[HEARTBEAT_STACK_BYTES / sizeof(uint32_t)];
@@ -44,6 +57,10 @@ static uint32_t imu_stack[IMU_STACK_BYTES / sizeof(uint32_t)];
 /* TICK, READY, one reply, START and RESTART at most. */
 static QEvtPtr env_queue[8];
 static uint32_t env_stack[ENV_STACK_BYTES / sizeof(uint32_t)];
+
+/* The samples of one 10 ms period, the sensor events, one press, the settings. */
+static QEvtPtr controller_queue[16];
+static uint32_t controller_stack[CONTROLLER_STACK_BYTES / sizeof(uint32_t)];
 
 /* Lines from the interrupt, PRINTs of every task, TX_DONE and the start. */
 static QEvtPtr console_queue[16];
@@ -60,15 +77,20 @@ void aos_start(void)
     QActive_start(AO_I2cBus, I2C_BUS_PRIO, i2c_bus_queue, Q_DIM(i2c_bus_queue), i2c_bus_stack,
                   sizeof i2c_bus_stack, (void *)0);
 
-    Imu_ctor(AO_I2cBus, app_imu_sink());
+    Imu_ctor(AO_I2cBus, app_imu_meter());
     QActive_setAttr(AO_Imu, TASK_NAME_ATTR, "imu");
     QActive_start(AO_Imu, IMU_PRIO, imu_queue, Q_DIM(imu_queue), imu_stack, sizeof imu_stack,
                   (void *)0);
 
-    Env_ctor(AO_I2cBus, app_env_sink());
+    Env_ctor(AO_I2cBus, app_env_meter());
     QActive_setAttr(AO_Env, TASK_NAME_ATTR, "env");
     QActive_start(AO_Env, ENV_PRIO, env_queue, Q_DIM(env_queue), env_stack, sizeof env_stack,
                   (void *)0);
+
+    Controller_ctor(app_button(), app_controller_out());
+    QActive_setAttr(AO_Controller, TASK_NAME_ATTR, "controller");
+    QActive_start(AO_Controller, CONTROLLER_PRIO, controller_queue, Q_DIM(controller_queue),
+                  controller_stack, sizeof controller_stack, (void *)0);
 
     Heartbeat_ctor(board_status_led());
     QActive_setAttr(AO_Heartbeat, TASK_NAME_ATTR, "heartbeat");

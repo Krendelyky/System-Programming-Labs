@@ -26,7 +26,8 @@ typedef struct {
     QTimeEvt tick;  /* one-shot, to the next boundary of the 10 ms grid */
     QTimeEvt retry; /* periodic, probes lost devices */
     QActive *bus;
-    const imu_sink_t *sink;
+    const imu_meter_t *meter;
+    ImuSampleEvt out;            /* the readings of this period so far */
     imu_device_t acc, gyro;
     uint32_t period, mag_period; /* in kernel ticks */
     uint32_t due, mag_due;       /* next boundary of each grid */
@@ -44,17 +45,18 @@ static QState Imu_active(Imu * const me, QEvt const * const e);
 static QState Imu_running(Imu * const me, QEvt const * const e);
 static QState Imu_lost(Imu * const me, QEvt const * const e);
 
-void Imu_ctor(QActive *bus, const imu_sink_t *sink)
+void Imu_ctor(QActive *bus, const imu_meter_t *meter)
 {
     Imu * const me = &l_imu;
     QActive_ctor(&me->super, Q_STATE_CAST(&Imu_initial));
     QTimeEvt_ctorX(&me->tick, &me->super, IMU_TICK_SIG, 0U);
     QTimeEvt_ctorX(&me->retry, &me->super, IMU_RETRY_SIG, 0U);
     me->bus = bus;
-    me->sink = sink;
+    me->meter = meter;
     me->acc = (imu_device_t){ .addr7 = BOARD_ADDR_LSM303D };
     me->gyro = (imu_device_t){ .addr7 = BOARD_ADDR_L3GD20 };
     me->outstanding = 0U;
+    me->out.have = 0U;
 }
 
 static QState Imu_initial(Imu * const me, void const * const par)
@@ -117,10 +119,56 @@ static void start_period(Imu * const me, imu_kind_t kind, int32_t late, imu_devi
     if (late < 0) {
         return;
     }
-    me->sink->started(me->sink->ctx, kind, me->start_us, (uint32_t)late, dev->ok);
+    me->meter->started(me->meter->ctx, kind, me->start_us, (uint32_t)late, dev->ok);
     if (dev->ok) {
         request(me, op);
     }
+}
+
+/* A reading of this period goes into the event that is published at its end. */
+static void keep(Imu * const me, imu_kind_t kind, const vec3_t *v)
+{
+    switch (kind) {
+    case IMU_ACCEL:
+        me->out.accel_mg = *v;
+        me->out.have |= IMU_HAS_ACCEL;
+        break;
+    case IMU_GYRO:
+        me->out.rate_mdps = *v;
+        me->out.have |= IMU_HAS_GYRO;
+        break;
+    case IMU_MAG:
+        me->out.mag_mgauss = *v;
+        me->out.have |= IMU_HAS_MAG;
+        break;
+    default:
+        break;
+    }
+}
+
+/* The reads of the period are back: whatever is new goes to the subscribers. */
+static void publish_sample(Imu * const me)
+{
+    if (me->out.have == 0U) {
+        return;
+    }
+    ImuSampleEvt * const e = Q_NEW(ImuSampleEvt, IMU_SAMPLE_SIG);
+    e->t_us = me->start_us;
+    e->accel_mg = me->out.accel_mg;
+    e->rate_mdps = me->out.rate_mdps;
+    e->mag_mgauss = me->out.mag_mgauss;
+    e->have = me->out.have;
+    me->out.have = 0U;
+    QACTIVE_PUBLISH(&e->super, &me->super);
+}
+
+static void publish_sensor(Imu * const me, QSignal sig, uint8_t addr7)
+{
+    Q_UNUSED_PAR(me); /* the sender matters only with the Q_SPY trace */
+    SensorEvt * const e = Q_NEW(SensorEvt, sig);
+    e->t_us = board_micros();
+    e->addr7 = addr7;
+    QACTIVE_PUBLISH(&e->super, &me->super);
 }
 
 /* One RTC step per 10 ms: the next boundary, then the reads of this period. */
@@ -135,15 +183,15 @@ static void on_tick(Imu * const me)
     }
     if (me->outstanding != 0U) {
         /* The reads of the last period are not back: this period is lost too. */
-        me->sink->started(me->sink->ctx, IMU_ACCEL, me->start_us, (uint32_t)late + 1U, false);
-        me->sink->started(me->sink->ctx, IMU_GYRO, me->start_us, (uint32_t)late + 1U, false);
+        me->meter->started(me->meter->ctx, IMU_ACCEL, me->start_us, (uint32_t)late + 1U, false);
+        me->meter->started(me->meter->ctx, IMU_GYRO, me->start_us, (uint32_t)late + 1U, false);
         return;
     }
     start_period(me, IMU_ACCEL, late, &me->acc, I2C_BUS_ACCEL);
     start_period(me, IMU_GYRO, late, &me->gyro, I2C_BUS_GYRO);
     start_period(me, IMU_MAG, grid(&me->mag_due, me->mag_period, now), &me->acc, I2C_BUS_MAG);
     if (me->outstanding == 0U) {
-        me->sink->cycle(me->sink->ctx);
+        publish_sample(me);
     }
 }
 
@@ -158,7 +206,7 @@ static void on_init(Imu * const me, imu_device_t *dev, bool ok)
         dev->ok = true;
         dev->failures = 0U;
         if (dev->reported) {
-            me->sink->sensor(me->sink->ctx, dev->addr7, false);
+            publish_sensor(me, SENSOR_BACK_SIG, dev->addr7);
         }
     }
     dev->reported = true; /* a device missing at boot: no event, as in LR4 */
@@ -173,7 +221,7 @@ static void on_read(Imu * const me, imu_device_t *dev, bool ok)
     if (dev->ok && ++dev->failures >= SENSORS_FAILURES_TO_LOSE) {
         dev->ok = false;
         dev->failures = 0U;
-        me->sink->sensor(me->sink->ctx, dev->addr7, true);
+        publish_sensor(me, SENSOR_LOST_SIG, dev->addr7);
     }
 }
 
@@ -187,7 +235,7 @@ static const imu_kind_t kind_of[I2C_BUS_OP_COUNT] = {
  * all its reads back. */
 static bool on_done(Imu * const me, I2cDoneEvt const * const d)
 {
-    me->sink->spent(me->sink->ctx, IMU_BUS_WAIT, (uint32_t)(board_micros() - d->req_us));
+    me->meter->spent(me->meter->ctx, IMU_BUS_WAIT, (uint32_t)(board_micros() - d->req_us));
     imu_device_t * const dev = device_of(me, d->op);
     const bool ok = d->status == BUS_OK;
     if (is_probe(d->op)) {
@@ -198,8 +246,8 @@ static bool on_done(Imu * const me, I2cDoneEvt const * const d)
         /* A stale accelerometer sample is no work and no sample, as in LR4. */
         if (ok && (d->op != I2C_BUS_ACCEL || d->fresh)) {
             const imu_kind_t kind = kind_of[d->op];
-            me->sink->spent(me->sink->ctx, kind, d->bus_us);
-            me->sink->sample(me->sink->ctx, kind, &d->v);
+            me->meter->spent(me->meter->ctx, kind, d->bus_us);
+            keep(me, kind, &d->v);
         }
     }
     if (me->outstanding != 0U) {
@@ -248,7 +296,7 @@ static QState Imu_running(Imu * const me, QEvt const * const e)
     case I2C_DONE_SIG: {
         const bool cycle = on_done(me, Q_EVT_CAST(I2cDoneEvt));
         if (cycle) {
-            me->sink->cycle(me->sink->ctx);
+            publish_sample(me);
         }
         if (me->outstanding == 0U && !any_ok(me)) {
             return Q_TRAN(&Imu_lost);
@@ -267,7 +315,7 @@ static QState Imu_lost(Imu * const me, QEvt const * const e)
     switch (e->sig) {
     case I2C_DONE_SIG:
         if (on_done(me, Q_EVT_CAST(I2cDoneEvt))) {
-            me->sink->cycle(me->sink->ctx);
+            publish_sample(me);
         }
         if (any_ok(me)) {
             return Q_TRAN(&Imu_running);

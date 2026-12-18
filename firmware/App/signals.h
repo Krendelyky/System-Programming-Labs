@@ -9,11 +9,22 @@
 #ifndef APP_SIGNALS_H
 #define APP_SIGNALS_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "bmp180.h"
+#include "config.h"
 #include "qpc.h"
+#include "vec3.h"
 
 enum AppSignals {
     /* ---------------------------------------------------------- published */
-    MAX_PUB_SIG = Q_USER_SIG,
+    IMU_SAMPLE_SIG = Q_USER_SIG, /* Imu -> Controller: ImuSampleEvt */
+    ENV_SAMPLE_SIG,              /* Env -> Controller: EnvSampleEvt */
+    LIGHT_SAMPLE_SIG,            /* camera -> Controller: LightSampleEvt */
+    SENSOR_LOST_SIG,             /* Imu, Env -> Controller: SensorEvt */
+    SENSOR_BACK_SIG,             /* Imu, Env -> Controller: SensorEvt */
+    MAX_PUB_SIG,
 
     /* ------------------------------------------------- posted to one AO */
     HEARTBEAT_TICK_SIG = MAX_PUB_SIG, /* time event of Heartbeat */
@@ -32,8 +43,56 @@ enum AppSignals {
     ENV_READY_SIG,                    /* time event of Env: the conversion is done */
     ENV_RETRY_SIG,                    /* time event of Env: probe the lost BMP180 */
     ENV_RESTART_SIG,                  /* console -> Env: forget the measurement (static) */
+    CONTROLLER_START_SIG,             /* start-up over: Controller leaves starting (ConfigEvt) */
+    CONFIG_SIG,                       /* console -> Controller: ConfigEvt */
+    BUTTON_SIG,                       /* ISR EXTI15_10 -> Controller: board_button_evt_t */
 
     MAX_SIG
 };
+
+/* Which readings an ImuSampleEvt carries. */
+#define IMU_HAS_ACCEL 0x01U
+#define IMU_HAS_GYRO  0x02U
+#define IMU_HAS_MAG   0x04U
+
+/* One 10 ms period of Imu: the new readings of it. Published once per period
+ * that brought at least one. */
+typedef struct {
+    QEvt super;
+    uint64_t t_us;  /* start of the period */
+    vec3_t accel_mg, rate_mdps, mag_mgauss;
+    uint8_t have;   /* IMU_HAS_* of the readings that are new */
+} ImuSampleEvt;
+
+/* One finished measurement of the BMP180. */
+typedef struct {
+    QEvt super;
+    uint64_t t_us;
+    bmp180_data_t air;
+} EnvSampleEvt;
+
+/* The brightness the camera reported (exposure x gain: darkness). */
+typedef struct {
+    QEvt super;
+    uint64_t t_us;
+    uint32_t darkness;
+} LightSampleEvt;
+
+/* SENSOR_LOST and SENSOR_BACK: a device given up, or answering again. */
+typedef struct {
+    QEvt super;
+    uint64_t t_us;
+    uint8_t addr7;
+} SensorEvt;
+
+/* The settings for the Controller: after a change by the console (CONFIG;
+ * restart: forget the detectors) and at the end of the start-up
+ * (CONTROLLER_START, with the boot number of the events). */
+typedef struct {
+    QEvt super;
+    config_t cfg;
+    bool restart;
+    uint32_t boot;
+} ConfigEvt;
 
 #endif /* APP_SIGNALS_H */

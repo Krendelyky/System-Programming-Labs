@@ -9,18 +9,16 @@
 #include "i2c_bus.h"
 #include "imu.h"
 #include "qp_harness.h"
+#include "qp_spy.h"
 #include "sensors.h"
 #include "signals.h"
 #include "unity.h"
 
 #define i2c fake_board_i2c
 
-/* What Imu handed to the product. */
+/* The measurement counters Imu keeps, and what it published (qp_spy). */
 static struct {
     uint32_t runs[IMU_KIND_COUNT], missed[IMU_KIND_COUNT], spent[IMU_KIND_COUNT];
-    uint32_t samples[IMU_KIND_COUNT], cycles, lost, back;
-    uint8_t last_addr;
-    vec3_t accel;
 } seen;
 
 static void started(void *ctx, imu_kind_t kind, uint64_t start_us, uint32_t missed, bool ran)
@@ -39,33 +37,7 @@ static void spent(void *ctx, imu_kind_t kind, uint32_t spent_us)
     seen.spent[kind]++;
 }
 
-static void sample(void *ctx, imu_kind_t kind, const vec3_t *v)
-{
-    (void)ctx;
-    seen.samples[kind]++;
-    if (kind == IMU_ACCEL) {
-        seen.accel = *v;
-    }
-}
-
-static void cycle(void *ctx)
-{
-    (void)ctx;
-    seen.cycles++;
-}
-
-static void sensor(void *ctx, uint8_t addr7, bool lost)
-{
-    (void)ctx;
-    seen.last_addr = addr7;
-    if (lost) {
-        seen.lost++;
-    } else {
-        seen.back++;
-    }
-}
-
-static const imu_sink_t sink = { started, spent, sample, cycle, sensor, NULL };
+static const imu_meter_t meter = { started, spent, NULL };
 
 static fake_i2c_device_t *acc, *gyro;
 
@@ -96,8 +68,9 @@ void setUp(void)
     memset(&seen, 0, sizeof seen);
     I2cBus_ctor(&i2c.bus);
     qp_harness_start(AO_I2cBus, 9U, 8U);
-    Imu_ctor(AO_I2cBus, &sink);
+    Imu_ctor(AO_I2cBus, &meter);
     qp_harness_start(AO_Imu, 8U, 8U);
+    qp_spy_start(1U);
 }
 
 void tearDown(void) {}
@@ -108,7 +81,7 @@ static void test_waits_for_the_start(void)
     add_devices();
     qp_harness_tick(50);
     TEST_ASSERT_EQUAL_size_t(0, i2c.count);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.cycles);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.imu);
 }
 
 static void test_every_period_reads_accel_and_gyro(void)
@@ -117,13 +90,13 @@ static void test_every_period_reads_accel_and_gyro(void)
     start();
     qp_harness_tick(100); /* ten periods */
     TEST_ASSERT_EQUAL_UINT32(10, seen.runs[IMU_ACCEL]);
-    TEST_ASSERT_EQUAL_UINT32(10, seen.samples[IMU_ACCEL]);
-    TEST_ASSERT_EQUAL_UINT32(10, seen.samples[IMU_GYRO]);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.samples[IMU_MAG]); /* every 160 ms */
-    TEST_ASSERT_EQUAL_UINT32(10, seen.cycles);
+    TEST_ASSERT_EQUAL_UINT32(10, qp_spy.accel);
+    TEST_ASSERT_EQUAL_UINT32(10, qp_spy.gyro);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.mag); /* every 160 ms */
+    TEST_ASSERT_EQUAL_UINT32(10, qp_spy.imu);
     TEST_ASSERT_EQUAL_UINT32(0, seen.missed[IMU_ACCEL]);
-    TEST_ASSERT_EQUAL_INT32(1000, seen.accel.z);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.lost);
+    TEST_ASSERT_EQUAL_INT32(1000, qp_spy.last_imu.accel_mg.z);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.lost);
     /* every read and both inits waited for the bus */
     TEST_ASSERT_EQUAL_UINT32(10 + 10 + 1 + 2, seen.spent[IMU_BUS_WAIT]);
 }
@@ -157,39 +130,40 @@ static void test_a_device_is_lost_and_comes_back(void)
     start();
     acc->addr = 0x7F; /* the LSM303D NACKs from now on */
     qp_harness_tick(30);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.lost);
-    TEST_ASSERT_EQUAL_UINT8(BOARD_ADDR_LSM303D, seen.last_addr);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.lost);
+    TEST_ASSERT_EQUAL_UINT8(BOARD_ADDR_LSM303D, qp_spy.last_sensor.addr7);
     const uint32_t accel_runs = seen.spent[IMU_ACCEL];
-    const uint32_t gyro_samples = seen.samples[IMU_GYRO];
+    const uint32_t gyro_samples = qp_spy.gyro;
     qp_harness_tick(500);
     TEST_ASSERT_EQUAL_UINT32(accel_runs, seen.spent[IMU_ACCEL]);
-    TEST_ASSERT_TRUE(seen.samples[IMU_GYRO] > gyro_samples);
+    TEST_ASSERT_TRUE(qp_spy.gyro > gyro_samples);
 
     acc->addr = BOARD_ADDR_LSM303D;
     qp_harness_tick(IMU_RETRY_MS);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.back);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.back);
     qp_harness_tick(20);
     TEST_ASSERT_TRUE(seen.spent[IMU_ACCEL] > accel_runs);
 }
 
 /* Neither device answers: lost state. The periods go on without reads, as the
- * LR4 task did, and only the probes touch the bus. */
+ * LR4 task did, and only the probes touch the bus; with no reading there is
+ * nothing to publish. */
 static void test_without_devices_periods_go_on_without_reads(void)
 {
     start(); /* both inits NACK: lost, and no event for a device missing at boot */
-    TEST_ASSERT_EQUAL_UINT32(0, seen.lost);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.lost);
     const size_t exchanges = i2c.count;
     qp_harness_tick(200);
     TEST_ASSERT_EQUAL_UINT32(20, seen.runs[IMU_ACCEL]);
     TEST_ASSERT_EQUAL_UINT32(0, seen.missed[IMU_ACCEL]);
     TEST_ASSERT_EQUAL_UINT32(0, seen.spent[IMU_ACCEL]);
-    TEST_ASSERT_EQUAL_UINT32(20, seen.cycles); /* the detectors still run */
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.imu);
     TEST_ASSERT_EQUAL_size_t(exchanges, i2c.count);
 
     add_devices();
     qp_harness_tick(IMU_RETRY_MS);
-    TEST_ASSERT_EQUAL_UINT32(2, seen.back);
-    TEST_ASSERT_TRUE(seen.cycles > 0U); /* periods run again since the probe */
+    TEST_ASSERT_EQUAL_UINT32(2, qp_spy.back);
+    TEST_ASSERT_TRUE(qp_spy.imu > 0U); /* periods read again since the probe */
 }
 
 /* A stale accelerometer sample is a run without work, as in LR4. */
@@ -200,8 +174,8 @@ static void test_a_stale_accel_sample_is_no_work(void)
     acc->regs[0x27] = 0x00; /* STATUS_A: nothing new */
     qp_harness_tick(10);
     TEST_ASSERT_EQUAL_UINT32(1, seen.runs[IMU_ACCEL]);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.samples[IMU_ACCEL]);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.samples[IMU_GYRO]);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.accel);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.gyro);
 }
 
 /* Both devices fail and come back (the stand test of GY-89 unplugged): every
@@ -213,11 +187,11 @@ static void test_a_failure_keeps_the_period(void)
     acc->addr = 0x7E;
     gyro->addr = 0x7F; /* the whole GY-89 is gone */
     qp_harness_tick(1500);
-    TEST_ASSERT_EQUAL_UINT32(2, seen.lost);
+    TEST_ASSERT_EQUAL_UINT32(2, qp_spy.lost);
     acc->addr = BOARD_ADDR_LSM303D;
     gyro->addr = BOARD_ADDR_L3GD20;
     qp_harness_tick(1000);
-    TEST_ASSERT_EQUAL_UINT32(2, seen.back);
+    TEST_ASSERT_EQUAL_UINT32(2, qp_spy.back);
     TEST_ASSERT_EQUAL_UINT32(250, seen.runs[IMU_ACCEL]);
     TEST_ASSERT_EQUAL_UINT32(0, seen.missed[IMU_ACCEL]);
 }

@@ -20,7 +20,7 @@
 
 #include "button.h"
 #include "journal.h"
-#include "monitor.h"
+#include "sensors.h"
 #include "os.h"
 #include "sched.h"
 #include "settings.h"
@@ -29,13 +29,12 @@
 /* What the product commands act on. */
 typedef struct {
     settings_t *settings;
-    monitor_t *monitor;     /* reset after arming or a mode change */
     w25q_t *flash;          /* NULL: settings are not stored */
     journal_t *journal;
     sched_t *sched;
     const snapshot_t *snapshot;
     sensors_t *sensors;
-    const events_t *events;
+    const volatile uint32_t *events_dropped; /* events lost on the way to the journal */
     const button_t *button; /* NULL: no button counters in stats */
     /* LR4: held while a command uses the flash, so the journal writer (another
      * task) starts nothing in between. NULL: nobody else uses the flash. */

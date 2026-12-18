@@ -3,8 +3,9 @@
  * consumers (log line, journal). FR-13: no RTC, an event is stamped with the
  * boot number and the time since that boot.
  *
- * LR4: the queue is a kernel queue (os.h). The IMU, barometer and recovery
- * tasks put events in, the events task waits on it.
+ * LR5: the queue is a plain ring that belongs to the Controller AO alone: the
+ * detectors put the events in during one run-to-completion step and the
+ * Controller takes them out again before the step ends. No other task touches it.
  */
 #ifndef APP_EVENTS_H
 #define APP_EVENTS_H
@@ -12,8 +13,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#include "os.h"
 
 #define EVENTS_CAPACITY 16U
 
@@ -39,7 +38,8 @@ typedef struct {
 } event_t;
 
 typedef struct {
-    os_queue_t queue; /* EVENTS_CAPACITY items of event_t */
+    event_t items[EVENTS_CAPACITY];
+    size_t head, count;
     uint32_t boot;
     uint32_t dropped; /* events lost because the queue was full */
     /* Called for every event that got into the queue (may be NULL). */
@@ -47,7 +47,7 @@ typedef struct {
     void *on_push_ctx;
 } events_t;
 
-/* A new, empty queue; clears the counters and the on_push hook. */
+/* An empty queue; clears the counters and the on_push hook. */
 void events_init(events_t *q, uint32_t boot);
 
 void events_on_push(events_t *q, void (*fn)(void *ctx, const event_t *e), void *ctx);
@@ -58,13 +58,13 @@ bool events_push(events_t *q, event_type_t type, uint64_t t_us, int32_t value);
 /* The oldest event, without waiting. */
 bool events_pop(events_t *q, event_t *out);
 
-/* Blocks until an event is waiting (it stays in the queue). False on timeout. */
-bool events_wait(events_t *q, uint32_t timeout_ms);
-
 /* Events waiting now. */
 size_t events_pending(events_t *q);
 
 const char *event_name(event_type_t type);
+
+/* Sensor loss and return are logged but are no reason for a picture. */
+bool event_is_incident(event_type_t type);
 
 /* Microseconds as a plain decimal number; newlib-nano cannot print 64 bits. */
 void event_format_time(char *buf, size_t size, uint64_t us);

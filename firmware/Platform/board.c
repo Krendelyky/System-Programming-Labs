@@ -231,6 +231,16 @@ void board_console_lines_to(QActive *ao, QSignal sig)
 /* B1: the handler App/ registered; read by the interrupt only. */
 static board_button_fn_t button_fn;
 static void *button_ctx;
+static QActive *volatile button_ao; /* NULL: nobody is told */
+static QSignal button_sig;
+static volatile uint32_t button_lost;
+
+/* LR5: an accepted press is posted to the Controller as it is: the time of the
+ * edge is the start of the reaction metric. A press leaves some events and queue
+ * entries to the samples, which are published without a margin: under overload
+ * the press is lost and counted, the samples are not. */
+#define BUTTON_POOL_MARGIN  4U
+#define BUTTON_QUEUE_MARGIN 4U
 
 void BOARD_BUTTON_IRQHandler(void)
 {
@@ -240,9 +250,23 @@ void BOARD_BUTTON_IRQHandler(void)
     __HAL_GPIO_EXTI_CLEAR_IT(BOARD_BUTTON_PIN);
     const uint64_t t_us = board_micros();
     const bool pressed = HAL_GPIO_ReadPin(BOARD_BUTTON_PORT, BOARD_BUTTON_PIN) == GPIO_PIN_RESET;
-    if (button_fn != NULL) {
-        button_fn(button_ctx, t_us, pressed);
+    if (button_fn == NULL || !button_fn(button_ctx, t_us, pressed)) {
+        return;
     }
+    QActive *const ao = button_ao;
+    board_button_evt_t *e;
+    Q_NEW_X_FROM_ISR(e, board_button_evt_t, BUTTON_POOL_MARGIN, (enum_t)button_sig);
+    if (e == NULL) {
+        button_lost++;
+        return;
+    }
+    e->t_us = t_us;
+    BaseType_t woken = pdFALSE;
+    /* On failure the port recycles the event itself. */
+    if (!QACTIVE_POST_X_FROM_ISR(ao, &e->super, BUTTON_QUEUE_MARGIN, &woken, NULL)) {
+        button_lost++;
+    }
+    portYIELD_FROM_ISR(woken);
 }
 
 static void button_init(void)
@@ -256,6 +280,19 @@ static void button_init(void)
     };
     HAL_GPIO_Init(BOARD_BUTTON_PORT, &pin);
     HAL_NVIC_SetPriority(BOARD_BUTTON_IRQn, BOARD_BUTTON_IRQ_PRIORITY, 0);
+}
+
+void board_button_to(QActive *ao, QSignal sig)
+{
+    taskENTER_CRITICAL();
+    button_sig = sig;
+    button_ao = ao;
+    taskEXIT_CRITICAL();
+}
+
+uint32_t board_button_lost(void)
+{
+    return button_lost;
 }
 
 void board_button_on_edge(board_button_fn_t fn, void *ctx)

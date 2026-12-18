@@ -9,17 +9,14 @@
 #ifndef APP_EXPERIMENTS_H
 #define APP_EXPERIMENTS_H
 
-#include "events.h"
-
 /* The experiment tasks start this long after the boot: the product is up and
  * the run logger has sent stats_reset by then. */
 #define EXP_START_DELAY_MS 5000U
 
 /*
- * Called by app_start() once the event queue exists. Prints "EXP,<name>,build"
- * and creates the tasks of the experiment of this build. Without EXP it does
- * nothing.
+ * Called by app_start(). Prints "EXP,<name>,build" and creates the tasks of the
+ * experiment of this build. Without EXP it does nothing.
  */
-void experiments_start(events_t *events);
+void experiments_start(void);
 
 #endif /* APP_EXPERIMENTS_H */
