@@ -55,10 +55,10 @@ static int rx_peeked = -1;        /* byte taken by board_console_wait(), reader 
 /*
  * LR5: once an AO takes the lines (board_console_lines_to), the interrupt edits
  * the bytes itself and posts each complete line as one event, so the AO never
- * waits for a byte. Margins keep the last free events and queue entries for
- * the posts that must not fail (TX_DONE, the prints of other AOs).
+ * waits for a byte. A line may take the last free event (the prints leave
+ * two for it); it leaves two queue entries for TX_DONE, which has no margin.
  */
-#define LINE_POOL_MARGIN  2U
+#define LINE_POOL_MARGIN  0U
 #define LINE_QUEUE_MARGIN 2U
 
 _Static_assert(BOARD_CONSOLE_LINE_MAX == LINE_EDIT_MAX, "line event and line editor differ");
