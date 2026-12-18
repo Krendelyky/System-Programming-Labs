@@ -145,19 +145,25 @@ static void test_a_device_is_lost_and_comes_back(void)
     TEST_ASSERT_TRUE(seen.spent[IMU_ACCEL] > accel_runs);
 }
 
-/* Neither device answers: lost state, no periods, only the probes. */
-static void test_without_devices_only_probes_run(void)
+/* Neither device answers: lost state. The periods go on without reads, as the
+ * LR4 task did, and only the probes touch the bus; with no reading there is
+ * nothing to publish. */
+static void test_without_devices_periods_go_on_without_reads(void)
 {
     start(); /* both inits NACK: lost, and no event for a device missing at boot */
     TEST_ASSERT_EQUAL_UINT32(0, qp_spy.lost);
+    const size_t exchanges = i2c.count;
     qp_harness_tick(200);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.runs[IMU_ACCEL]);
+    TEST_ASSERT_EQUAL_UINT32(20, seen.runs[IMU_ACCEL]);
+    TEST_ASSERT_EQUAL_UINT32(0, seen.missed[IMU_ACCEL]);
+    TEST_ASSERT_EQUAL_UINT32(0, seen.spent[IMU_ACCEL]);
     TEST_ASSERT_EQUAL_UINT32(0, qp_spy.imu);
+    TEST_ASSERT_EQUAL_size_t(exchanges, i2c.count);
 
     add_devices();
     qp_harness_tick(IMU_RETRY_MS);
     TEST_ASSERT_EQUAL_UINT32(2, qp_spy.back);
-    TEST_ASSERT_TRUE(qp_spy.imu > 0U); /* periods run again since the probe */
+    TEST_ASSERT_TRUE(qp_spy.imu > 0U); /* periods read again since the probe */
 }
 
 /* A stale accelerometer sample is a run without work, as in LR4. */
@@ -172,6 +178,24 @@ static void test_a_stale_accel_sample_is_no_work(void)
     TEST_ASSERT_EQUAL_UINT32(1, qp_spy.gyro);
 }
 
+/* Both devices fail and come back (the stand test of GY-89 unplugged): every
+ * period is still counted, nothing goes to missed. */
+static void test_a_failure_keeps_the_period(void)
+{
+    add_devices();
+    start();
+    acc->addr = 0x7E;
+    gyro->addr = 0x7F; /* the whole GY-89 is gone */
+    qp_harness_tick(1500);
+    TEST_ASSERT_EQUAL_UINT32(2, qp_spy.lost);
+    acc->addr = BOARD_ADDR_LSM303D;
+    gyro->addr = BOARD_ADDR_L3GD20;
+    qp_harness_tick(1000);
+    TEST_ASSERT_EQUAL_UINT32(2, qp_spy.back);
+    TEST_ASSERT_EQUAL_UINT32(250, seen.runs[IMU_ACCEL]);
+    TEST_ASSERT_EQUAL_UINT32(0, seen.missed[IMU_ACCEL]);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -179,7 +203,8 @@ int main(void)
     RUN_TEST(test_every_period_reads_accel_and_gyro);
     RUN_TEST(test_a_long_stop_counts_missed_periods);
     RUN_TEST(test_a_device_is_lost_and_comes_back);
-    RUN_TEST(test_without_devices_only_probes_run);
+    RUN_TEST(test_without_devices_periods_go_on_without_reads);
+    RUN_TEST(test_a_failure_keeps_the_period);
     RUN_TEST(test_a_stale_accel_sample_is_no_work);
     return UNITY_END();
 }
