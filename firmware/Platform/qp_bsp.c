@@ -46,6 +46,9 @@ Q_NORETURN Q_onError(char const * const module, int_t const id)
     __disable_irq();
     char buf[64];
     (void)snprintf(buf, sizeof buf, "\r\nFATAL qp %s:%d\r\n", module, (int)id);
+    /* With interrupts off, an empty write sends what is still in the Console
+     * transmit ring by polling: the lines before the error are kept. */
+    board_console_write(buf, 0U);
     raw_write(buf);
     NVIC_SystemReset();
     for (;;) {
