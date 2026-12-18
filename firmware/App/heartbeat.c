@@ -9,7 +9,7 @@
 
 typedef struct {
     QActive super; /* base class: always the first member */
-    QTimeEvt tick; /* periodic, every HEARTBEAT_HALF_PERIOD_MS */
+    QTimeEvt tick; /* one-shot, re-armed on every TICK */
     const gpio_line_t *led;
 } Heartbeat;
 
@@ -29,11 +29,22 @@ void Heartbeat_ctor(const gpio_line_t *led)
     me->led = led;
 }
 
+/*
+ * One-shot, re-armed in the handler, not periodic: a periodic time event keeps
+ * posting while the AO cannot run. Found on the stand: the LR4 console task
+ * (priority 2) busy-waits in HAL_UART_Transmit for seconds while it prints a
+ * snap frame, Heartbeat (1) gets no CPU, and its periodic TICK filled the queue
+ * (FATAL qp qf_port:630). Re-armed, there is never more than one TICK queued.
+ */
+static void arm(Heartbeat * const me)
+{
+    QTimeEvt_armX(&me->tick, board_ms_to_ticks(HEARTBEAT_HALF_PERIOD_MS), 0U);
+}
+
 static QState Heartbeat_initial(Heartbeat * const me, void const * const par)
 {
     Q_UNUSED_PAR(par);
-    const uint32_t half = board_ms_to_ticks(HEARTBEAT_HALF_PERIOD_MS);
-    QTimeEvt_armX(&me->tick, half, half);
+    arm(me);
     return Q_TRAN(&Heartbeat_off);
 }
 
@@ -44,6 +55,7 @@ static QState Heartbeat_off(Heartbeat * const me, QEvt const * const e)
         me->led->write(me->led->ctx, 0);
         return Q_HANDLED();
     case HEARTBEAT_TICK_SIG:
+        arm(me);
         return Q_TRAN(&Heartbeat_on);
     default:
         return Q_SUPER(&QHsm_top);
@@ -57,6 +69,7 @@ static QState Heartbeat_on(Heartbeat * const me, QEvt const * const e)
         me->led->write(me->led->ctx, 1);
         return Q_HANDLED();
     case HEARTBEAT_TICK_SIG:
+        arm(me);
         return Q_TRAN(&Heartbeat_off);
     default:
         return Q_SUPER(&QHsm_top);
