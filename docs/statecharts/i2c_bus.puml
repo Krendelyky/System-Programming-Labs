@@ -1,0 +1,22 @@
+@startuml I2cBus
+' firmware/App/i2c_bus.c
+title I2cBus (owner of I2C1)
+[*] --> starting : [startup != NULL]
+[*] --> serving : [startup == NULL]
+
+starting : I2C_REQ / reply BUS_ERR_BUSY
+starting : I2C_CMD / "i2c busy, command dropped"
+starting --> serving : I2C_START / start-up (reset, scan, self-test), I2C_READY to replyTo
+
+serving : I2C_REQ [OK or failures < I2C_BUS_FAILURES] / exchange, I2C_DONE
+serving : I2C_CMD / run_command (reply lines kept, sent on credits)
+serving : PRINT_NEXT, I2C_RESEND / send_line
+serving --> fault : I2C_REQ [failures reach I2C_BUS_FAILURES] / I2C_DONE with error
+
+fault : entry / board_i2c_sensors_reset(), arm recover
+fault : exit / disarm recover
+fault : I2C_REQ / reply BUS_ERR_BUSY
+fault : I2C_CMD / "i2c busy, command dropped"
+fault : PRINT_NEXT, I2C_RESEND / send_line
+fault --> serving : I2C_RECOVER
+@enduml

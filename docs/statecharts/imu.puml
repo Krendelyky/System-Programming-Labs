@@ -1,0 +1,18 @@
+@startuml Imu
+' firmware/App/imu.c
+title Imu
+[*] --> starting
+starting --> running : IMU_START / arm retry, ACC_INIT and GYRO_INIT to I2cBus
+
+state active {
+  active : entry / arm tick (period)
+  active : exit / disarm tick
+  active : IMU_TICK / on_tick (reads due)
+  active : IMU_RETRY / INIT again for a device that is not ok
+
+  running : I2C_DONE / on_done, IMU_SAMPLE when a cycle is complete
+  lost : I2C_DONE / on_done, IMU_SAMPLE when a cycle is complete
+  running --> lost : I2C_DONE [nothing outstanding and no device ok]
+  lost --> running : I2C_DONE [a device ok]
+}
+@enduml

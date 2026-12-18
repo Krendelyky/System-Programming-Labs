@@ -1,0 +1,9 @@
+@startuml Heartbeat
+' firmware/App/heartbeat.c
+title Heartbeat
+[*] --> off
+off : entry / LED off
+on : entry / LED on
+off --> on : HEARTBEAT_TICK / arm()
+on --> off : HEARTBEAT_TICK / arm()
+@enduml

@@ -1,0 +1,39 @@
+@startuml Journal
+' firmware/App/journal_ao.c
+title Journal (owner of SPI2 and the W25Q32)
+[*] --> opening : [startup != NULL]
+[*] --> idle : [startup == NULL]
+
+opening : LOG_REQ, INCIDENT / take
+opening : FLASH_REQ / defer
+opening --> idle : JOURNAL_START [nothing to write] / open, JOURNAL_READY
+opening --> busy : JOURNAL_START [a slot to erase] / open, JOURNAL_READY, step
+
+idle : entry / recall a deferred FLASH_REQ
+idle --> busy : LOG_REQ, INCIDENT [taken] / step
+idle --> answering : FLASH_REQ [reply has lines] / first line
+
+state busy {
+  busy : exit / disarm poll
+  busy : JOURNAL_POLL / step
+  busy : LOG_REQ, INCIDENT / take
+  busy : FLASH_REQ / defer
+  state erasing
+  state programming
+}
+busy --> idle : step [journal idle]
+busy --> retry : step [flash failed]
+
+retry : entry / arm retry
+retry : exit / disarm retry
+retry : LOG_REQ, INCIDENT / take
+retry : FLASH_REQ / defer
+retry --> busy : JOURNAL_RETRY / step
+
+answering : exit / disarm resend
+answering : PRINT_NEXT, JOURNAL_RESEND [more lines] / send_line
+answering : LOG_REQ, INCIDENT / take
+answering : FLASH_REQ / defer
+answering --> idle : PRINT_NEXT, JOURNAL_RESEND [reply out, nothing to write]
+answering --> busy : PRINT_NEXT, JOURNAL_RESEND [reply out, a record waits] / step
+@enduml
