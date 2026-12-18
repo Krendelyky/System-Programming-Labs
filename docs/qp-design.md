@@ -126,7 +126,7 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 | `Controller` | `starting`, `operating` ⊃ { `disarmed`, `armed` ⊃ { `cargo`, `site` } } | так: `CMD` (`status`, `seal`), `BUTTON`, `SENSOR_*` обробляє `operating` один раз для всіх підстанів; детектори режиму — у `cargo` / `site`; у `starting` відліки й кнопка ігноруються |
 | `I2cBus` | `starting`, `serving`, `fault` | ні; `I2C_REQ` у `starting` відкладаються до `serving` |
 | `Journal` | `opening`, `idle`, `busy` ⊃ { `programming`, `erasing`, `dumping` }, `retry` | так: `LOG_REQ` / `STORE_REQ` у `opening` і `busy` відкладаються (`QActive_defer`, черга 8), повертаються в entry `idle` |
-| `Imu` | `starting`, `active` ⊃ { `running`, `lost` } | так: відповіді `I2cBus` і `RETRY` (перевірка втрачених пристроїв раз на секунду) обробляє `active` для обох підстанів; `tick` перезапускається в кожному кроці до наступної межі 10 мс |
+| `Imu` | `starting`, `active` ⊃ { `running`, `lost` } | так: 10-мс такт (`TICK`), відповіді `I2cBus` і `RETRY` (перевірка втрачених пристроїв раз на секунду) обробляє `active` для обох підстанів; у `lost` періоди йдуть без читань, як задача `imu` ЛР4 без датчиків, тож `jit_max_us` і `missed` порівнянні під час відмови; `tick` перезапускається в кожному кроці до наступної межі 10 мс |
 | `Env` | `idle`, `converting`, `lost` | ні |
 | `Camera` | `idle`, `waiting_frame`, `capturing`, `storing` | ні |
 | `Console` | `idle`, `sending` | ні; `PRINT` без місця в буфері передачі відкладаються (`QActive_defer`) в обох станах, `LINE` розбирається в обох станах; `sending` — поки буфер не порожній |
