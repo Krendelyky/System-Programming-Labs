@@ -7,6 +7,7 @@
 #include "fake_board.h"
 #include "i2c_bus.h"
 #include "qp_harness.h"
+#include "sensor_fixtures.h"
 #include "signals.h"
 #include "unity.h"
 
@@ -146,6 +147,55 @@ static void test_a_success_clears_the_failures(void)
     TEST_ASSERT_EQUAL_UINT(0, fake_board_i2c_resets);
 }
 
+/* BMP180: three exchanges. The bus never waits for the conversion: the reply
+ * says how long the client must wait before it asks again. */
+static void test_a_barometer_measurement_takes_three_exchanges(void)
+{
+    (void)fixture_bmp180(&i2c);
+    request(I2C_BUS_BARO_INIT);
+    TEST_ASSERT_EQUAL_UINT8(BUS_OK, last()->status);
+
+    request(I2C_BUS_BARO_START);
+    TEST_ASSERT_EQUAL_UINT8(BUS_OK, last()->status);
+    TEST_ASSERT_FALSE(last()->done);
+    TEST_ASSERT_TRUE(last()->wait_ms > 0U); /* temperature: 5 ms */
+    fake_board_clock.now_ms += last()->wait_ms;
+
+    request(I2C_BUS_BARO_COLLECT);
+    TEST_ASSERT_EQUAL_UINT8(BUS_OK, last()->status);
+    TEST_ASSERT_FALSE(last()->done); /* the pressure conversion runs now */
+    TEST_ASSERT_TRUE(last()->wait_ms > 0U);
+    fake_board_clock.now_ms += last()->wait_ms;
+
+    request(I2C_BUS_BARO_COLLECT);
+    TEST_ASSERT_EQUAL_UINT8(BUS_OK, last()->status);
+    TEST_ASSERT_TRUE(last()->done);
+    TEST_ASSERT_EQUAL_UINT32(0, last()->wait_ms);
+    TEST_ASSERT_EQUAL_INT32(150, last()->air.temperature_dc);
+}
+
+/* Asked too early, the BMP180 is not touched and the reply says how long is left. */
+static void test_collecting_too_early_waits_again(void)
+{
+    (void)fixture_bmp180(&i2c);
+    request(I2C_BUS_BARO_INIT);
+    request(I2C_BUS_BARO_START);
+    const size_t exchanges = i2c.count;
+    request(I2C_BUS_BARO_COLLECT);
+    TEST_ASSERT_EQUAL_UINT8(BUS_OK, last()->status);
+    TEST_ASSERT_FALSE(last()->done);
+    TEST_ASSERT_TRUE(last()->wait_ms > 0U);
+    TEST_ASSERT_EQUAL_size_t(exchanges, i2c.count);
+}
+
+static void test_collecting_without_a_start_is_a_parameter_error(void)
+{
+    (void)fixture_bmp180(&i2c);
+    request(I2C_BUS_BARO_INIT);
+    request(I2C_BUS_BARO_COLLECT);
+    TEST_ASSERT_EQUAL_UINT8(BUS_ERR_PARAM, last()->status);
+}
+
 static void test_an_unknown_operation_is_a_parameter_error(void)
 {
     request(I2C_BUS_OP_COUNT);
@@ -159,6 +209,9 @@ int main(void)
     RUN_TEST(test_requests_are_served_in_order);
     RUN_TEST(test_failures_in_a_row_reset_the_bus);
     RUN_TEST(test_a_success_clears_the_failures);
+    RUN_TEST(test_a_barometer_measurement_takes_three_exchanges);
+    RUN_TEST(test_collecting_too_early_waits_again);
+    RUN_TEST(test_collecting_without_a_start_is_a_parameter_error);
     RUN_TEST(test_an_unknown_operation_is_a_parameter_error);
     return UNITY_END();
 }

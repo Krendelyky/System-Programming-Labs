@@ -15,6 +15,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "bmp180.h"
 #include "bus.h"
 #include "l3gd20.h"
 #include "lsm303d.h"
@@ -30,6 +31,9 @@ typedef enum {
     I2C_BUS_ACCEL,        /* LSM303D accelerometer, mg, only a new sample */
     I2C_BUS_MAG,          /* LSM303D magnetometer, mgauss              */
     I2C_BUS_GYRO,         /* L3GD20 angular rate, mdps                 */
+    I2C_BUS_BARO_INIT,    /* BMP180: ID check, calibration, 8 samples  */
+    I2C_BUS_BARO_START,   /* BMP180: start the temperature conversion  */
+    I2C_BUS_BARO_COLLECT, /* BMP180: collect the finished step         */
     I2C_BUS_OP_COUNT
 } i2c_bus_op_t;
 
@@ -46,6 +50,9 @@ typedef struct {
     uint8_t status; /* bus_status_t */
     bool fresh;     /* I2C_BUS_ACCEL: the sample is new */
     vec3_t v;       /* the sample of a read */
+    bool done;      /* I2C_BUS_BARO_COLLECT: the measurement is complete, air is valid */
+    uint32_t wait_ms; /* BMP180: time until the next collect can succeed (0: now) */
+    bmp180_data_t air;
     uint32_t bus_us; /* time of the exchange itself */
     uint64_t req_us; /* copied from the request */
 } I2cDoneEvt;

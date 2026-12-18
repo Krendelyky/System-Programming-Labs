@@ -9,6 +9,7 @@
 #include "bmp180.h"
 #include "console.h"
 #include "crc32.h"
+#include "env.h"
 #include "marker.h"
 #include "metrics.h"
 #include "os.h"
@@ -532,9 +533,7 @@ static void cmd_selftest(void)
     wait_for_flash();
     const selftest_env_t e = env();
     (void)selftest_run(&e);
-    if (product.sensors != NULL) {
-        sensors_restart_baro(product.sensors); /* the self-test measured too */
-    }
+    env_restart(); /* the self-test measured too: the BMP180 result is not ours */
 }
 
 void cli_exec(const char *s)
