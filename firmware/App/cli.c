@@ -6,24 +6,15 @@
 #include <string.h>
 
 #include "board.h"
-#include "bmp180.h"
 #include "console.h"
 #include "controller.h"
-#include "env.h"
 #include "flash_cmd.h"
+#include "i2c_bus.h"
 #include "journal_ao.h"
 #include "marker.h"
 #include "metrics.h"
-#include "ov7670.h"
-#include "selftest.h"
 
 #define LINE_MAX BOARD_CONSOLE_LINE_MAX
-
-#define BMP180_REG_CALIB 0xAAU
-#define BMP180_CALIB_LEN 22U
-
-/* No device answers here (docs/pinout.md): used to show a NACK on purpose. */
-#define BAD_I2C_ADDR 0x50U
 
 /* SPI2 dividers (APB1 42 MHz): 4 -> 10.5 MHz, 32 -> 1.3125 MHz for the analyzer. */
 #define SPI_DIV_FAST 4U
@@ -65,26 +56,6 @@ static void print_line(void *ctx, const char *line)
     out("%s", line);
 }
 
-static selftest_env_t env(void)
-{
-    return (selftest_env_t){
-        .i2c = board_i2c_sensors(),
-        .flash = board_spi_flash(),
-        .clk = board_clock(),
-        .print = print_line,
-        .print_ctx = NULL,
-    };
-}
-
-/* "A0A1..." for CAP lines. buf must hold 2 * n + 1 bytes. */
-static void hex(char *buf, const uint8_t *data, size_t n)
-{
-    for (size_t i = 0; i < n; i++) {
-        (void)snprintf(&buf[2 * i], 3, "%02X", data[i]);
-    }
-    buf[2 * n] = '\0';
-}
-
 static const char *cap_status(bus_status_t st)
 {
     return st == BUS_OK ? "OK" : "FAIL";
@@ -99,6 +70,15 @@ static void flash_command(flash_cmd_op_t op, const char *arg)
     }
 }
 
+/* LR5 step 8: I2C1 belongs to the I2cBus AO: the same for the commands that
+ * use the bus (i2c_cmd.h). */
+static void i2c_command(i2c_cmd_op_t op, uint8_t arg)
+{
+    if (!i2c_bus_command(op, arg)) {
+        out("i2c busy, command dropped");
+    }
+}
+
 /* ---------------------------------------------------------------- commands */
 static void cmd_help(void)
 {
@@ -108,35 +88,6 @@ static void cmd_help(void)
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
     out("          log, dump <n>, stats, stats_reset, mem, tasks, trace, swcost, tickcost");
-}
-
-/* IDs of the GY-89 sensors, then a multi-byte read: the 22 BMP180 calibration bytes. */
-static void cmd_i2c(void)
-{
-    const selftest_env_t e = env();
-    (void)selftest_ids(&e, SELFTEST_ID_GY89);
-
-    uint8_t cal[BMP180_CALIB_LEN] = { 0 };
-    bus_status_t st = i2c_read_regs(e.i2c, BOARD_ADDR_BMP180, BMP180_REG_CALIB, cal, sizeof cal);
-    char data[2 * BMP180_CALIB_LEN + 1];
-    hex(data, cal, sizeof cal);
-    out("CAP,bmp180_calib,%s,data=%s", cap_status(st), data);
-}
-
-static void cmd_sccb(void)
-{
-    const selftest_env_t e = env();
-    (void)selftest_ids(&e, SELFTEST_ID_CAMERA);
-}
-
-/* Deliberate anomaly: an address with no device on the bus -> NACK. */
-static void cmd_bad_addr(void)
-{
-    const i2c_bus_t *bus = board_i2c_sensors();
-    const uint8_t dummy = 0x00;
-    bus_status_t st = bus->write(bus->ctx, BAD_I2C_ADDR, &dummy, 1);
-    out("CAP,i2c_bad_addr,%s,addr=0x%02X,err=%s", st == BUS_OK ? "UNEXPECTED_ACK" : "NACK",
-        BAD_I2C_ADDR, bus_status_str(st));
 }
 
 static void cmd_spi_speed(uint16_t div)
@@ -150,33 +101,11 @@ static void cmd_cam_clk(const char *arg)
 {
     char *end = NULL;
     unsigned long n = strtoul(arg, &end, 0);
-    if (end == arg || *end != '\0' || n > 0x3FUL) {
+    if (end == arg || *end != '\0' || n > I2C_CMD_CLKRC_MAX) {
         out("CAP,ov7670_clkrc,FAIL,err=%s", bus_status_str(BUS_ERR_PARAM));
         return;
     }
-    ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
-    uint8_t v = 0;
-    bus_status_t st = ov7670_write_reg(&cam, OV7670_REG_CLKRC, (uint8_t)n);
-    if (st == BUS_OK) {
-        st = ov7670_read_reg(&cam, OV7670_REG_CLKRC, &v);
-    }
-    if (st == BUS_OK && v != (uint8_t)n) {
-        st = BUS_ERR_DATA;
-    }
-    out("CAP,ov7670_clkrc,%s,clkrc=0x%02X", cap_status(st), v);
-}
-
-/* Exposure and gain of the automatic control: their product grows as the
- * scene gets darker (FR-08). */
-static void cmd_cam_exp(void)
-{
-    const ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
-    ov7670_exposure_t e = { 0 };
-    const bus_status_t st = ov7670_read_exposure(&cam, &e);
-    const uint32_t gain = ov7670_gain_x16(e.gain);
-    out("CAP,cam_exp,%s,exposure=%u,gain=0x%03X,gain_x16=%lu,product=%lu", cap_status(st),
-        (unsigned)e.exposure, (unsigned)e.gain, (unsigned long)gain,
-        (unsigned long)((uint32_t)e.exposure * gain));
+    i2c_command(I2C_CMD_CAM_CLK, (uint8_t)n);
 }
 
 /* One 160x120 frame, as the snapshot of an incident stores it, dumped as
@@ -294,19 +223,6 @@ void cli_bind(const cli_product_t *p)
     flash_cmd_bind(&f);
 }
 
-/* LR5: the I2C part here, the w25q32 line and the summary from the Journal,
- * the owner of the flash (a JEDEC read during an erase would fail). */
-static void cmd_selftest(void)
-{
-    const selftest_env_t e = env();
-    selftest_count_t c = { 0U, 0U };
-    selftest_run_i2c(&e, &c);
-    char counts[24];
-    (void)snprintf(counts, sizeof counts, "%u %u", c.pass, c.fail);
-    flash_command(FLASH_CMD_SELFTEST, counts);
-    env_restart(); /* the self-test measured too: the BMP180 result is not ours */
-}
-
 void cli_exec(const char *s)
 {
     marker_hold();
@@ -314,17 +230,19 @@ void cli_exec(const char *s)
     if (strcmp(s, "help") == 0) {
         cmd_help();
     } else if (strcmp(s, "selftest") == 0) {
-        cmd_selftest();
+        /* The I2C part in the I2cBus, then the w25q32 line and the summary
+         * from the Journal (a JEDEC read during an erase would fail). */
+        i2c_command(I2C_CMD_SELFTEST, 0U);
     } else if (strcmp(s, "i2c") == 0) {
-        cmd_i2c();
+        i2c_command(I2C_CMD_IDS, 0U);
     } else if (strcmp(s, "sccb") == 0) {
-        cmd_sccb();
+        i2c_command(I2C_CMD_SCCB, 0U);
     } else if (strcmp(s, "spi_id") == 0) {
         flash_command(FLASH_CMD_SPI_ID, NULL);
     } else if (strcmp(s, "spi_write") == 0) {
         flash_command(FLASH_CMD_SPI_WRITE, NULL);
     } else if (strcmp(s, "bad_addr") == 0) {
-        cmd_bad_addr();
+        i2c_command(I2C_CMD_BAD_ADDR, 0U);
     } else if (strcmp(s, "spi_slow") == 0) {
         cmd_spi_speed(SPI_DIV_SLOW);
     } else if (strcmp(s, "spi_fast") == 0) {
@@ -334,7 +252,7 @@ void cli_exec(const char *s)
     } else if (strcmp(s, "snap") == 0) {
         cmd_snap();
     } else if (strcmp(s, "cam_exp") == 0) {
-        cmd_cam_exp();
+        i2c_command(I2C_CMD_CAM_EXP, 0U);
     } else if (strcmp(s, "uart") == 0) {
         out("CAP,uart,OK,text=UART 0123456789 ABCDEF");
     } else if (strcmp(s, "mem") == 0) {

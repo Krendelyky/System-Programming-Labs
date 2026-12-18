@@ -58,7 +58,9 @@ _Static_assert(sizeof(SmallEvt) < sizeof(PrintEvt), "the pools must grow in bloc
 
 static QEvtPtr heartbeat_queue[4];
 static uint32_t heartbeat_stack[HEARTBEAT_STACK_BYTES / sizeof(uint32_t)];
-static QEvtPtr i2c_bus_queue[8];
+/* Requests of Imu (3 reads, 2 probes), Env and Camera, a console command and
+ * the PRINT_NEXT of its reply (static, posted without a margin). */
+static QEvtPtr i2c_bus_queue[12];
 static uint32_t i2c_bus_stack[I2C_BUS_STACK_BYTES / sizeof(uint32_t)];
 static QEvtPtr imu_queue[8];
 static uint32_t imu_stack[IMU_STACK_BYTES / sizeof(uint32_t)];

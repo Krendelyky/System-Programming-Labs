@@ -3,6 +3,8 @@
  * I2C_BUS_FAILURES failed exchanges in a row, resets the bus and answers at
  * once with BUS_ERR_BUSY until its recover time event.
  */
+#include <string.h>
+
 #include "board.h"
 #include "fake_board.h"
 #include "i2c_bus.h"
@@ -263,6 +265,42 @@ static void test_the_camera_exposure_is_read(void)
     TEST_ASSERT_TRUE(last()->darkness > 0U);
 }
 
+/* LR5 step 8: a console command runs in one step of the bus; its reply goes
+ * to the console line by line, each on the credit of the previous one. */
+static void command(uint8_t op, uint8_t arg)
+{
+    I2cCmdEvt *c = Q_NEW(I2cCmdEvt, I2C_CMD_SIG);
+    c->op = op;
+    c->arg = arg;
+    QACTIVE_POST(AO_I2cBus, &c->super, (void *)0);
+    (void)qp_harness_run();
+}
+
+static void test_a_console_command_runs_in_the_bus(void)
+{
+    command(I2C_CMD_BAD_ADDR, 0U);
+    TEST_ASSERT_EQUAL_STRING("CAP,i2c_bad_addr,NACK,addr=0x50,err=NACK\r\n", fake_board_console);
+}
+
+static void test_a_reply_of_several_lines_goes_out_whole(void)
+{
+    command(I2C_CMD_SCCB, 0U); /* no camera: both ID lines fail */
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "ov7670_pid"));
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "ov7670_ver"));
+    command(I2C_CMD_BAD_ADDR, 0U); /* the reply is over: the next command runs */
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CAP,i2c_bad_addr"));
+    TEST_ASSERT_NULL(strstr(fake_board_console, "busy"));
+}
+
+static void test_a_command_in_fault_is_refused(void)
+{
+    for (unsigned i = 0; i < I2C_BUS_FAILURES; i++) {
+        request(I2C_BUS_ACCEL); /* no device: every exchange fails */
+    }
+    command(I2C_CMD_CAM_EXP, 0U);
+    TEST_ASSERT_EQUAL_STRING("i2c busy, command dropped\r\n", fake_board_console);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -276,5 +314,8 @@ int main(void)
     RUN_TEST(test_an_unknown_operation_is_a_parameter_error);
     RUN_TEST(test_the_start_up_runs_once_then_the_bus_serves);
     RUN_TEST(test_the_camera_exposure_is_read);
+    RUN_TEST(test_a_console_command_runs_in_the_bus);
+    RUN_TEST(test_a_reply_of_several_lines_goes_out_whole);
+    RUN_TEST(test_a_command_in_fault_is_refused);
     return UNITY_END();
 }
