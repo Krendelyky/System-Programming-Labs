@@ -72,6 +72,14 @@ void sched_use_kernel_time(sched_t *s, uint64_t (*cpu_us)(void), uint64_t (*idle
  * tasks start. */
 bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_t group);
 
+/* LR5: an active object runs the work of an entry itself (no group); these
+ * record it as sched_run_group would. The entry called name, NULL if none. */
+sched_task_t *sched_find(sched_t *s, const char *name);
+/* A period of t started at start_us; missed periods gone since the last one. */
+void sched_note_start(sched_t *s, sched_task_t *t, uint64_t start_us, uint32_t missed);
+/* A run of t did work and took spent_us. */
+void sched_note_spent(sched_t *s, sched_task_t *t, uint32_t spent_us);
+
 /* Starts the measurements anew (the schedule is not touched). */
 void sched_reset_stats(sched_t *s);
 

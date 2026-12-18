@@ -2,14 +2,20 @@
 
 #include <stdint.h>
 
+#include "app.h"
 #include "board.h"
 #include "console.h"
 #include "heartbeat.h"
+#include "i2c_bus.h"
+#include "imu.h"
 #include "signals.h"
 
 /* Stack sizes in bytes. uint32_t keeps the 4-byte alignment the port needs
- * without the FreeRTOS StackType_t in App/. */
+ * without the FreeRTOS StackType_t in App/. First guesses, to be cut down to
+ * the high-water marks of `tasks` after the S3 runs. */
 #define HEARTBEAT_STACK_BYTES 512U
+#define I2C_BUS_STACK_BYTES   1024U /* drivers and the HAL I2C calls */
+#define IMU_STACK_BYTES       1536U /* the LR4 detectors run here until step 5 */
 /* The Console runs the console commands for now, with the stack of the LR4
  * console task (3072 B; at most 1152 B used in the LR4 logs of docs/metrics). */
 #define CONSOLE_STACK_BYTES 3072U
@@ -22,8 +28,16 @@ static QF_MPOOL_EL(PrintEvt) large_pool[LARGE_POOL_LEN];
 
 static QSubscrList subscr_sto[MAX_PUB_SIG];
 
+/* Pool 1: requests and replies of I2cBus, the largest of them sets the block.
+ * At most 3 reads and 2 probes of Imu in flight, each a request and a reply. */
+static QF_MPOOL_EL(I2cDoneEvt) small_pool[16];
+
 static QEvtPtr heartbeat_queue[4];
 static uint32_t heartbeat_stack[HEARTBEAT_STACK_BYTES / sizeof(uint32_t)];
+static QEvtPtr i2c_bus_queue[8];
+static uint32_t i2c_bus_stack[I2C_BUS_STACK_BYTES / sizeof(uint32_t)];
+static QEvtPtr imu_queue[8];
+static uint32_t imu_stack[IMU_STACK_BYTES / sizeof(uint32_t)];
 
 /* Lines from the interrupt, PRINTs of every task, TX_DONE and the start. */
 static QEvtPtr console_queue[16];
@@ -31,8 +45,19 @@ static uint32_t console_stack[CONSOLE_STACK_BYTES / sizeof(uint32_t)];
 
 void aos_start(void)
 {
+    QF_poolInit(small_pool, sizeof small_pool, sizeof small_pool[0]);
     QActive_psInit(subscr_sto, Q_DIM(subscr_sto));
     QF_poolInit(large_pool, sizeof large_pool, sizeof large_pool[0]);
+
+    I2cBus_ctor(board_i2c_sensors());
+    QActive_setAttr(AO_I2cBus, TASK_NAME_ATTR, "i2cbus");
+    QActive_start(AO_I2cBus, I2C_BUS_PRIO, i2c_bus_queue, Q_DIM(i2c_bus_queue), i2c_bus_stack,
+                  sizeof i2c_bus_stack, (void *)0);
+
+    Imu_ctor(AO_I2cBus, app_imu_sink());
+    QActive_setAttr(AO_Imu, TASK_NAME_ATTR, "imu");
+    QActive_start(AO_Imu, IMU_PRIO, imu_queue, Q_DIM(imu_queue), imu_stack, sizeof imu_stack,
+                  (void *)0);
 
     Heartbeat_ctor(board_status_led());
     QActive_setAttr(AO_Heartbeat, TASK_NAME_ATTR, "heartbeat");
@@ -43,4 +68,10 @@ void aos_start(void)
     QActive_setAttr(AO_Console, TASK_NAME_ATTR, "console");
     QActive_start(AO_Console, CONSOLE_PRIO, console_queue, Q_DIM(console_queue), console_stack,
                   sizeof console_stack, (void *)0);
+}
+
+void aos_go(void)
+{
+    static const QEvt start = QEVT_INITIALIZER(IMU_START_SIG);
+    QACTIVE_POST(AO_Imu, &start, (void *)0);
 }

@@ -173,6 +173,24 @@ static void test_dead_barometer_is_lost_too(void)
     TEST_ASSERT_FALSE(s.baro_ok);
 }
 
+/* LR5: with the IMU devices owned by the Imu AO, recovery leaves them alone. */
+static void test_recovery_skips_the_imu_devices_it_does_not_own(void)
+{
+    (void)fixture_bmp180(&i2c); /* no LSM303D, no L3GD20 */
+    sensors_init(&s, &i2c.bus, &clk.clock);
+    TEST_ASSERT_FALSE(s.acc_ok);
+    s.imu_owned = true;
+    TEST_ASSERT_FALSE(sensors_recover(&s)); /* the barometer works: nothing to do */
+    s.baro_ok = false;
+    const size_t before = i2c.count;
+    TEST_ASSERT_TRUE(sensors_recover(&s));
+    for (size_t i = before; i < i2c.count; i++) {
+        TEST_ASSERT_NOT_EQUAL(BOARD_ADDR_LSM303D, i2c.journal[i].addr);
+        TEST_ASSERT_NOT_EQUAL(BOARD_ADDR_L3GD20, i2c.journal[i].addr);
+    }
+    TEST_ASSERT_TRUE(s.baro_ok);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -183,5 +201,6 @@ int main(void)
     RUN_TEST(test_lost_device_is_probed_and_taken_back);
     RUN_TEST(test_occasional_errors_do_not_lose_a_device);
     RUN_TEST(test_dead_barometer_is_lost_too);
+    RUN_TEST(test_recovery_skips_the_imu_devices_it_does_not_own);
     return UNITY_END();
 }

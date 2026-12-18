@@ -246,7 +246,8 @@ static void test_button_press_is_logged_with_latency(void)
 }
 
 /* LR4: the product runs in the tasks of docs/rtos-design.md, all released at the
- * end of the start (one notification each). */
+ * end of the start (one notification each). LR5: imu is the Imu AO now
+ * (App/imu.c, started in App/aos.c), no OS task of App/. */
 static void test_start_creates_the_tasks(void)
 {
     app_run(); /* LR4: only the start, then the OS tasks run the product */
@@ -254,9 +255,10 @@ static void test_start_creates_the_tasks(void)
         const char *name;
         unsigned priority;
     } want[] = {
-        { "imu", 6 },      { "baro", 4 },    { "events", 3 }, { "logger", 2 },
+        { "baro", 4 },     { "events", 3 }, { "logger", 2 },
         { "recovery", 2 }, { "button", 5 }, { "camera", 1 },
     };
+    TEST_ASSERT_NULL(fake_os_task("imu"));
     for (size_t i = 0; i < sizeof want / sizeof want[0]; i++) {
         const os_task_t t = fake_os_task(want[i].name);
         TEST_ASSERT_NOT_NULL_MESSAGE(t, want[i].name);
@@ -268,14 +270,55 @@ static void test_start_creates_the_tasks(void)
 }
 
 /* LR4: no super loop is left, so an entry outside every OS task (group 0)
- * would never run on the board. */
+ * would never run on the board. LR5: the rows of the Imu AO are the exception,
+ * Imu records them itself (app_imu_sink). */
+static bool run_by_imu(const char *name)
+{
+    static const char *const rows[] = { "accel", "gyro", "mag", "i2c_wait" };
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        if (strcmp(rows[i], name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void test_every_entry_has_an_os_task(void)
 {
     app_start();
     const sched_t *s = app_sched();
     for (size_t i = 0; i < s->count; i++) {
-        TEST_ASSERT_NOT_EQUAL_MESSAGE(0, s->tasks[i].group, s->tasks[i].name);
+        const bool imu = run_by_imu(s->tasks[i].name);
+        TEST_ASSERT_EQUAL_MESSAGE(imu, s->tasks[i].group == 0, s->tasks[i].name);
     }
+}
+
+/* LR5: what Imu reports lands where the LR4 rows and detectors expect it. */
+static void test_imu_sink_feeds_the_lr4_rows(void)
+{
+    app_start();
+    const imu_sink_t *k = app_imu_sink();
+    sched_t *s = app_sched();
+    sched_task_t *accel = sched_find(s, "accel");
+    TEST_ASSERT_NOT_NULL(accel);
+    k->started(k->ctx, IMU_ACCEL, 1000, 2, true);
+    k->spent(k->ctx, IMU_ACCEL, 940);
+    TEST_ASSERT_EQUAL_UINT32(2, accel->missed);
+    TEST_ASSERT_EQUAL_UINT32(1, accel->runs);
+    TEST_ASSERT_EQUAL_UINT32(940, accel->time.max_us);
+    const uint32_t count = app_sensors()->accel_count;
+    const vec3_t v = { 1, 2, 1000 };
+    k->sample(k->ctx, IMU_ACCEL, &v);
+    k->sample(k->ctx, IMU_GYRO, &v);
+    k->sample(k->ctx, IMU_MAG, &v);
+    k->sample(k->ctx, IMU_BUS_WAIT, &v); /* not a sample: ignored */
+    TEST_ASSERT_EQUAL_UINT32(count + 1U, app_sensors()->accel_count);
+    TEST_ASSERT_EQUAL_INT32(1000, app_sensors()->rate_mdps.z);
+    TEST_ASSERT_EQUAL_INT32(1000, app_sensors()->mag_mgauss.z);
+    k->cycle(k->ctx); /* the detectors run */
+    k->sensor(k->ctx, BOARD_ADDR_LSM303D, true);
+    k->sensor(k->ctx, BOARD_ADDR_LSM303D, false);
+    TEST_ASSERT_EQUAL_size_t(2, events_pending(app_events()));
 }
 
 /* LR4: a queued record wakes the journal writer. */
@@ -312,5 +355,6 @@ int main(void)
     RUN_TEST(test_start_creates_the_tasks);
     RUN_TEST(test_every_entry_has_an_os_task);
     RUN_TEST(test_event_wakes_the_logger);
+    RUN_TEST(test_imu_sink_feeds_the_lr4_rows);
     return UNITY_END();
 }
