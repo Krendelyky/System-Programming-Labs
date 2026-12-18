@@ -250,6 +250,19 @@ static void test_the_start_up_runs_once_then_the_bus_serves(void)
     TEST_ASSERT_EQUAL(BUS_OK, last()->status);
 }
 
+/* LR5 step 7: the light of the camera is one SCCB exchange of the bus. */
+static void test_the_camera_exposure_is_read(void)
+{
+    fake_i2c_device_t *cam = fake_i2c_add(&i2c, BOARD_ADDR_OV7670);
+    cam->regs[0x00] = 0x00; /* GAIN: x1 */
+    cam->regs[0x04] = 0x01; /* COM1: AEC[1:0] */
+    cam->regs[0x10] = 0x20; /* AECH */
+    cam->regs[0x07] = 0x00; /* AECHH */
+    request(I2C_BUS_CAM_EXPOSURE);
+    TEST_ASSERT_EQUAL(BUS_OK, last()->status);
+    TEST_ASSERT_TRUE(last()->darkness > 0U);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -262,5 +275,6 @@ int main(void)
     RUN_TEST(test_collecting_without_a_start_is_a_parameter_error);
     RUN_TEST(test_an_unknown_operation_is_a_parameter_error);
     RUN_TEST(test_the_start_up_runs_once_then_the_bus_serves);
+    RUN_TEST(test_the_camera_exposure_is_read);
     return UNITY_END();
 }

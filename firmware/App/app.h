@@ -14,8 +14,8 @@
 #include "sensors.h"
 #include "snapshot.h"
 
-/* LR5: what needs no bus and no waiting: the task table, the camera task (it
- * waits for the end of the start-up), the console commands. Called in main()
+/* LR5: what needs no bus and no waiting: the task table and the console
+ * commands. Called in main()
  * before the scheduler runs. The start-up itself runs in the AOs (the hooks
  * below and the Controller, docs/qp-design.md "Старт"). */
 void app_init(void);
@@ -39,6 +39,7 @@ sched_t *app_sched(void);
 /* LR5: where the AOs count their work in the rows of the task table (STAT
  * lines), and where the Controller hands its events until Journal and Camera
  * take INCIDENT themselves (docs/qp-design.md). */
+#include "camera.h"
 #include "controller.h"
 #include "env.h"
 #include "i2c_bus.h"
@@ -48,6 +49,8 @@ const imu_meter_t *app_imu_meter(void);
 const env_meter_t *app_env_meter(void);
 const controller_out_t *app_controller_out(void);
 const journal_meter_t *app_journal_meter(void);
+const camera_meter_t *app_camera_meter(void);
+snapshot_t *app_camera_snapshot(void); /* the frame buffer of the Camera */
 /* The start-ups the owners of the buses run in their starting states. */
 const i2c_bus_startup_t *app_i2c_startup(void);
 const journal_startup_t *app_journal_startup(void);

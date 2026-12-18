@@ -19,6 +19,7 @@ static QState Spy_initial(QActive * const me, void const * const par)
     QActive_subscribe(me, LIGHT_SAMPLE_SIG);
     QActive_subscribe(me, SENSOR_LOST_SIG);
     QActive_subscribe(me, SENSOR_BACK_SIG);
+    QActive_subscribe(me, INCIDENT_SIG);
     return Q_TRAN(&Spy_running);
 }
 
@@ -40,6 +41,11 @@ static QState Spy_running(QActive * const me, QEvt const * const e)
         return Q_HANDLED();
     case LIGHT_SAMPLE_SIG:
         qp_spy.light++;
+        qp_spy.last_light = *Q_EVT_CAST(LightSampleEvt);
+        return Q_HANDLED();
+    case INCIDENT_SIG:
+        qp_spy.incidents++;
+        qp_spy.last_incident = *Q_EVT_CAST(IncidentEvt);
         return Q_HANDLED();
     case SENSOR_LOST_SIG:
         qp_spy.lost++;

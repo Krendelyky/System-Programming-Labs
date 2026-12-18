@@ -16,6 +16,7 @@ typedef struct {
     lsm303d_t acc;
     l3gd20_t gyro;
     bmp180_t baro;
+    ov7670_t cam;
     uint8_t failures; /* failed exchanges in a row */
     const i2c_bus_startup_t *startup;
 } I2cBus;
@@ -35,6 +36,7 @@ void I2cBus_ctor(const i2c_bus_t *bus, const i2c_bus_startup_t *startup)
     QActive_ctor(&me->super, Q_STATE_CAST(&I2cBus_initial));
     QTimeEvt_ctorX(&me->recover, &me->super, I2C_RECOVER_SIG, 0U);
     me->bus = bus;
+    me->cam = (ov7670_t){ .bus = bus, .addr = BOARD_ADDR_OV7670 };
     me->failures = 0U;
     me->startup = startup;
 }
@@ -65,6 +67,18 @@ static bus_status_t baro_step(I2cBus * const me, I2cDoneEvt * const d, bus_statu
     return st;
 }
 
+/* OV7670: the exposure and the gain its automatic exposure chose; their
+ * product is the darkness of the scene (FR-08). */
+static bus_status_t cam_exposure(I2cBus * const me, I2cDoneEvt * const d)
+{
+    ov7670_exposure_t e;
+    const bus_status_t st = ov7670_read_exposure(&me->cam, &e);
+    if (st == BUS_OK) {
+        d->darkness = (uint32_t)e.exposure * ov7670_gain_x16(e.gain);
+    }
+    return st;
+}
+
 static bus_status_t baro_collect(I2cBus * const me, I2cDoneEvt * const d)
 {
     return baro_step(me, d, bmp180_poll(&me->baro, &d->air, &d->done));
@@ -90,6 +104,8 @@ static bus_status_t exchange(I2cBus * const me, uint8_t op, I2cDoneEvt * const d
         return baro_step(me, d, bmp180_start(&me->baro));
     case I2C_BUS_BARO_COLLECT:
         return baro_collect(me, d);
+    case I2C_BUS_CAM_EXPOSURE:
+        return cam_exposure(me, d);
     default:
         return BUS_ERR_PARAM;
     }
@@ -114,6 +130,7 @@ static I2cDoneEvt *new_done(void)
     d->wait_ms = 0U;
     d->v = (vec3_t){ 0, 0, 0 };
     d->air = (bmp180_data_t){ 0, 0 };
+    d->darkness = 0U;
     return d;
 }
 

@@ -1,69 +1,48 @@
-#include "fake_board.h"
-#include "fake_flash.h"
+/*
+ * FR-09: at most one picture every 3 s (LR5: the Camera AO takes the frame
+ * itself, test_camera.c; snapshot.c keeps the limit and the counters).
+ */
 #include "snapshot.h"
 #include "unity.h"
 
 static snapshot_t s;
-static journal_t j;
-static fake_flash_t chip;
 
 void setUp(void)
 {
-    fake_board_reset();
-    fake_flash_init(&chip);
-    TEST_ASSERT_EQUAL(BUS_OK, journal_init(&j, &chip.dev, board_clock()));
     snapshot_init(&s);
 }
 
 void tearDown(void) {}
 
-/* The marker frames the capture: high just before, low right after. */
-static void test_capture_is_framed_by_the_marker(void)
+static void test_the_first_picture_is_allowed(void)
 {
-    const uint8_t *frame = snapshot_take(&s, false, 100);
-    TEST_ASSERT_EQUAL_PTR(s.frame, frame);
-    TEST_ASSERT_EQUAL_HEX8(0x80, frame[SNAPSHOT_SIZE - 1U]);
-    TEST_ASSERT_EQUAL(2, fake_board_marker.writes);
-    TEST_ASSERT_EQUAL(1, fake_board_marker.log[0]);
-    TEST_ASSERT_EQUAL(0, fake_board_marker.log[1]);
+    TEST_ASSERT_TRUE(snapshot_allowed(&s, 123456U));
+    TEST_ASSERT_EQUAL_UINT32(0, s.limited);
 }
 
-/* FR-09: not more often than once in 3 s. */
 static void test_rate_limit(void)
 {
-    TEST_ASSERT_NOT_NULL(snapshot_take(&s, false, 0));
-    TEST_ASSERT_NULL(snapshot_take(&s, false, 2999));
+    TEST_ASSERT_TRUE(snapshot_allowed(&s, 0));
+    TEST_ASSERT_FALSE(snapshot_allowed(&s, 2999));
     TEST_ASSERT_EQUAL_UINT32(1, s.limited);
-    TEST_ASSERT_EQUAL(1, fake_board_captures);
-    TEST_ASSERT_NOT_NULL(snapshot_take(&s, false, 3000));
-    TEST_ASSERT_EQUAL_UINT32(2, s.taken);
+    TEST_ASSERT_TRUE(snapshot_allowed(&s, 3000));
+    TEST_ASSERT_FALSE(snapshot_allowed(&s, 3001));
+    TEST_ASSERT_EQUAL_UINT32(2, s.limited);
 }
 
-static void test_buffer_in_use_by_the_journal_is_not_overwritten(void)
+/* The millisecond counter wraps after 49 days; the difference still works. */
+static void test_rate_limit_across_the_wrap(void)
 {
-    TEST_ASSERT_NOT_NULL(snapshot_take(&s, false, 0));
-    TEST_ASSERT_NULL(snapshot_take(&s, true, 5000));
-    TEST_ASSERT_EQUAL_UINT32(1, s.busy);
-    TEST_ASSERT_EQUAL(1, fake_board_captures);
-}
-
-static void test_camera_failure_gives_no_frame(void)
-{
-    fake_board_camera_status = BUS_ERR_TIMEOUT;
-    TEST_ASSERT_NULL(snapshot_take(&s, false, 0));
-    TEST_ASSERT_EQUAL_UINT32(1, s.failed);
-    TEST_ASSERT_EQUAL(0, fake_board_marker.level);
-    /* A failing camera is not retried in a burst either. */
-    TEST_ASSERT_NULL(snapshot_take(&s, false, 100));
-    TEST_ASSERT_EQUAL(1, fake_board_captures);
+    TEST_ASSERT_TRUE(snapshot_allowed(&s, 0xFFFFFF00U));
+    TEST_ASSERT_FALSE(snapshot_allowed(&s, 0x00000100U));
+    TEST_ASSERT_TRUE(snapshot_allowed(&s, 0x00000C00U));
 }
 
 int main(void)
 {
     UNITY_BEGIN();
-    RUN_TEST(test_capture_is_framed_by_the_marker);
+    RUN_TEST(test_the_first_picture_is_allowed);
     RUN_TEST(test_rate_limit);
-    RUN_TEST(test_buffer_in_use_by_the_journal_is_not_overwritten);
-    RUN_TEST(test_camera_failure_gives_no_frame);
+    RUN_TEST(test_rate_limit_across_the_wrap);
     return UNITY_END();
 }

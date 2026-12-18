@@ -60,6 +60,9 @@ void fake_gpio_init(fake_gpio_t *fake, int level, const fake_clock_t *clock)
 
 void fake_board_reset(void)
 {
+    fake_board_frame_ao = NULL;
+    fake_board_frame_waiting = false;
+    fake_board_frame_status = BUS_OK;
     fake_i2c_init(&fake_board_i2c);
     fake_spi_init(&fake_board_spi);
     fake_clock_init(&fake_board_clock);
@@ -222,6 +225,48 @@ bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
                                           .bytes_min = 1280, .bytes_max = 1280 };
     }
     return fake_board_camera_status;
+}
+
+/* LR5: the frame start of the VSYNC interrupt, raised by the tests. */
+QActive *fake_board_frame_ao;
+QSignal fake_board_frame_sig;
+bool fake_board_frame_waiting;
+bus_status_t fake_board_frame_status; /* of the next board_camera_read_started() */
+
+void board_camera_frame_start_to(QActive *ao, QSignal sig)
+{
+    fake_board_frame_ao = ao;
+    fake_board_frame_sig = sig;
+}
+
+void board_camera_wait_frame(bool on)
+{
+    fake_board_frame_waiting = on;
+}
+
+bool fake_board_frame_start(void)
+{
+    static QEvt start;
+    static const QEvt proto = QEVT_INITIALIZER(0U);
+    if (!fake_board_frame_waiting || fake_board_frame_ao == NULL) {
+        return false;
+    }
+    fake_board_frame_waiting = false;
+    start = proto;
+    start.sig = fake_board_frame_sig;
+    QACTIVE_POST(fake_board_frame_ao, &start, (void *)0);
+    return true;
+}
+
+bus_status_t board_camera_read_started(uint8_t *frame, size_t len, unsigned scale,
+                                       board_cam_frame_info_t *info)
+{
+    const bus_status_t forced = fake_board_frame_status;
+    fake_board_frame_status = BUS_OK;
+    if (forced == BUS_ERR_BUSY) {
+        return BUS_ERR_BUSY;
+    }
+    return board_camera_read(frame, len, scale, info);
 }
 
 const gpio_line_t *board_cam_reset(void)

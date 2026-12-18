@@ -14,6 +14,7 @@
 
 #include "bmp180.h"
 #include "config.h"
+#include "events.h"
 #include "qpc.h"
 #include "vec3.h"
 
@@ -21,9 +22,10 @@ enum AppSignals {
     /* ---------------------------------------------------------- published */
     IMU_SAMPLE_SIG = Q_USER_SIG, /* Imu -> Controller: ImuSampleEvt */
     ENV_SAMPLE_SIG,              /* Env -> Controller: EnvSampleEvt */
-    LIGHT_SAMPLE_SIG,            /* camera -> Controller: LightSampleEvt */
+    LIGHT_SAMPLE_SIG,            /* Camera -> Controller: LightSampleEvt */
     SENSOR_LOST_SIG,             /* Imu, Env -> Controller: SensorEvt */
     SENSOR_BACK_SIG,             /* Imu, Env -> Controller: SensorEvt */
+    INCIDENT_SIG,                /* Controller -> Camera, Journal: IncidentEvt */
     MAX_PUB_SIG,
 
     /* ------------------------------------------------- posted to one AO */
@@ -48,6 +50,11 @@ enum AppSignals {
     I2C_READY_SIG,                    /* I2cBus -> Controller: done (ReadyEvt) */
     JOURNAL_START_SIG,                /* Controller -> Journal: the start-up (StartEvt) */
     JOURNAL_READY_SIG,                /* Journal -> Controller: done (ReadyEvt) */
+    CAMERA_START_SIG,                 /* start-up over: Camera may use the bus (static) */
+    CAMERA_LIGHT_SIG,                 /* time event of Camera: next light sample */
+    CAMERA_FRAME_SIG,                 /* ISR VSYNC -> Camera: a frame starts (static) */
+    CAMERA_TIMEOUT_SIG,               /* time event of Camera: no frame came */
+    STORE_DONE_SIG,                   /* Journal -> Camera: the frame is written (static) */
     CONFIG_SIG,                       /* console -> Controller: ConfigEvt */
     BUTTON_SIG,                       /* ISR EXTI15_10 -> Controller: board_button_evt_t */
     LOG_REQ_SIG,                      /* product -> Journal: LogReqEvt */
@@ -87,6 +94,13 @@ typedef struct {
     uint64_t t_us;
     uint32_t darkness;
 } LightSampleEvt;
+
+/* INCIDENT: an event the detectors raised (and a sensor lost or back): the
+ * Journal records it, the Camera takes the picture of an incident. */
+typedef struct {
+    QEvt super;
+    event_t event;
+} IncidentEvt;
 
 /* SENSOR_LOST and SENSOR_BACK: a device given up, or answering again. */
 typedef struct {

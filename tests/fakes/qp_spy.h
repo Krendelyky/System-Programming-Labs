@@ -10,11 +10,13 @@
 #include "signals.h"
 
 typedef struct {
-    uint32_t imu, env, light, lost, back; /* events seen, by signal */
+    uint32_t imu, env, light, lost, back, incidents; /* events seen, by signal */
     uint32_t accel, gyro, mag;            /* readings in the IMU_SAMPLEs */
     ImuSampleEvt last_imu;
     EnvSampleEvt last_env;
     SensorEvt last_sensor;
+    LightSampleEvt last_light;
+    IncidentEvt last_incident;
 } qp_spy_t;
 
 extern qp_spy_t qp_spy;

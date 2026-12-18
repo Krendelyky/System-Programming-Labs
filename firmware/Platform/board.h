@@ -94,6 +94,25 @@ bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
 /** One 160 x 120 grayscale frame (19200 bytes): board_camera_read() with scale 4. */
 bus_status_t board_camera_capture(uint8_t *frame, size_t len);
 
+/**
+ * LR5: the start of a frame as an event, so the Camera AO never waits for VSYNC.
+ * board_camera_frame_start_to() names who gets sig (a static event); then each
+ * board_camera_wait_frame(true) lets the VSYNC interrupt post exactly one frame
+ * start: the falling edge of a VSYNC pulse at least 300 us long. false stops
+ * waiting (the interrupt is off outside a wait).
+ */
+void board_camera_frame_start_to(QActive *ao, QSignal sig);
+void board_camera_wait_frame(bool on);
+
+/**
+ * Reads the frame whose start was just posted, as board_camera_read() does
+ * after its wait (the scheduler is suspended for the frame, 0.39 s).
+ * BUS_ERR_BUSY: the frame started too long ago (the AO got the CPU after the
+ * first lines), nothing was read; wait for the next one.
+ */
+bus_status_t board_camera_read_started(uint8_t *frame, size_t len, unsigned scale,
+                                       board_cam_frame_info_t *info);
+
 /** LR5: green LED LD2 (PA5), 1 = on. */
 const gpio_line_t *board_status_led(void);
 

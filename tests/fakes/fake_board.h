@@ -63,6 +63,15 @@ bool fake_board_button_enabled(void);
 /* The fake UART has sent every pending byte (the ring is empty again). */
 void fake_board_tx_drain(void);
 
+/* LR5 step 7: the VSYNC interrupt. While the Camera waits for a frame,
+ * fake_board_frame_start() posts the start (false if nobody waits);
+ * fake_board_frame_status makes the next read return BUS_ERR_BUSY (too late)
+ * once. The frame itself is board_camera_read(): fake_board_camera_status. */
+extern QActive *fake_board_frame_ao; /* who gets the frame start */
+extern bool fake_board_frame_waiting;
+extern bus_status_t fake_board_frame_status;
+bool fake_board_frame_start(void);
+
 /* Fresh fakes, empty console. Call from setUp(). */
 void fake_board_reset(void);
 

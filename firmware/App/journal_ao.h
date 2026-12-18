@@ -4,9 +4,13 @@
  * It replaces the logger task of LR4, the journal lock and the SPI lock.
  *
  * Input:
- *  - LOG_REQ: one record with or without a picture (LogReqEvt), from the
- *    product (journal_log, journal_store). Any task or AO may send one; none of
- *    them ever waits for the flash.
+ *  - INCIDENT (published by the Controller): a sensor lost or back is
+ *    recorded at once; an incident is the Camera's, which records it with its
+ *    picture.
+ *  - LOG_REQ: one record with or without a picture (LogReqEvt, journal_log,
+ *    journal_store). Nobody ever waits for the flash. A record with the frame
+ *    of the Camera is answered with STORE_DONE once it is written (or dropped):
+ *    the frame buffer is the Camera's again.
  *  - FLASH_REQ: a console command that uses the flash (journal_command):
  *    log, dump <n>, spi_id, spi_write, the settings commands (flash_cmd.h).
  *  - PRINT_NEXT: the Console took the last line of a reply, the next may go.
@@ -21,9 +25,6 @@
  * prints its reply, one line per PRINT_NEXT). A command waits (deferred) while
  * the flash works; records that come meanwhile only join the queue of journal.c.
  *
- * The picture: the camera has one frame buffer. journal_store() marks it busy,
- * and the Journal frees it once the record that reads it is written or
- * dropped; until then the camera takes no new frame (journal_frame_busy).
  */
 #ifndef APP_JOURNAL_AO_H
 #define APP_JOURNAL_AO_H
@@ -54,6 +55,7 @@ typedef struct {
     event_t event;
     const uint8_t *image;
     uint32_t len;
+    QActive *reply_to; /* with an image: gets STORE_DONE */
 } LogReqEvt;
 
 /* One console command for the flash. */
@@ -87,17 +89,15 @@ void Journal_ctor(journal_t *j, const journal_meter_t *meter, const journal_star
  *  the record is lost (counted in journal_requests_lost). */
 bool journal_log(const event_t *e);
 
-/** A record with the frame of the camera (image may be NULL: no picture). The
- *  frame stays busy until the record is written or dropped. */
-bool journal_store(const event_t *e, const uint8_t *image, size_t len);
+/** A record with the frame of the Camera (image may be NULL: no picture). With
+ *  a frame, owner gets STORE_DONE (static) once the record no longer reads it;
+ *  until then the frame must stay untouched. False: not sent, no STORE_DONE. */
+bool journal_store(const event_t *e, const uint8_t *image, size_t len, QActive *owner);
 
 /** A console command for the flash; arg may be NULL. Its reply comes later,
  *  from the Journal. Before the Journal runs (host tests) the command runs at
  *  once in the caller. False if it could not be sent (nothing will answer). */
 bool journal_command(flash_cmd_op_t op, const char *arg);
-
-/** The frame buffer is still read by a record waiting to be written. */
-bool journal_frame_busy(void);
 
 /** Records that never reached the Journal. */
 uint32_t journal_requests_lost(void);

@@ -15,6 +15,7 @@
 #define ENV_PRIO       5U
 #define HEARTBEAT_PRIO 1U
 #define CONSOLE_PRIO   3U
+#define CAMERA_PRIO    2U
 
 /** Call after QF_init() and before QF_run(). */
 void aos_start(void);

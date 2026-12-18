@@ -30,6 +30,27 @@ static void ran(void *ctx, uint64_t start_us, uint32_t spent_us)
 
 static const journal_meter_t meter = { ran, NULL };
 
+/* The owner of the frame (the Camera on the board): counts STORE_DONE. */
+static QActive owner;
+static unsigned store_done;
+
+static QState Owner_idle(QActive * const me, QEvt const * const e)
+{
+    (void)me;
+    if (e->sig == STORE_DONE_SIG) {
+        store_done++;
+        return Q_HANDLED();
+    }
+    return Q_SUPER(&QHsm_top);
+}
+
+static QState Owner_initial(QActive * const me, void const * const par)
+{
+    (void)me;
+    (void)par;
+    return Q_TRAN(&Owner_idle);
+}
+
 void setUp(void)
 {
     fake_board_reset();
@@ -43,6 +64,9 @@ void setUp(void)
     flash_cmd_bind(&product);
     Journal_ctor(&j, &meter, NULL);
     qp_harness_start(AO_Journal, 7U, 16U);
+    store_done = 0U;
+    QActive_ctor(&owner, Q_STATE_CAST(&Owner_initial));
+    qp_harness_start(&owner, 2U, 4U);
     for (size_t i = 0; i < sizeof frame; i++) {
         frame[i] = (uint8_t)i;
     }
@@ -82,17 +106,16 @@ static void test_a_record_is_written_and_the_journal_rests(void)
     TEST_ASSERT_EQUAL_UINT(steps, seen.steps);
 }
 
-/* The camera may not take a new frame while a record still reads the old one. */
-static void test_the_frame_is_busy_until_its_record_is_written(void)
+/* The frame goes back to the Camera (STORE_DONE) only once its record is
+ * written: until then no new frame may be taken over it. */
+static void test_the_frame_comes_back_when_its_record_is_written(void)
 {
-    TEST_ASSERT_FALSE(journal_frame_busy());
     const event_t e = event(EVENT_SHOCK, 3500);
-    TEST_ASSERT_TRUE(journal_store(&e, frame, sizeof frame));
-    TEST_ASSERT_TRUE(journal_frame_busy());
+    TEST_ASSERT_TRUE(journal_store(&e, frame, sizeof frame, &owner));
     qp_harness_tick(10);
-    TEST_ASSERT_TRUE(journal_frame_busy());
+    TEST_ASSERT_EQUAL_UINT(0, store_done);
     settle(5000);
-    TEST_ASSERT_FALSE(journal_frame_busy());
+    TEST_ASSERT_EQUAL_UINT(1, store_done);
     journal_record_t r;
     TEST_ASSERT_EQUAL(BUS_OK, journal_get(&j, 0, &r));
     TEST_ASSERT_EQUAL_UINT32(sizeof frame, r.image_len);
@@ -105,9 +128,9 @@ static void test_the_frame_is_busy_until_its_record_is_written(void)
 static void test_a_record_without_a_picture_leaves_the_frame_free(void)
 {
     const event_t e = event(EVENT_SHOCK, 3500);
-    TEST_ASSERT_TRUE(journal_store(&e, NULL, 0U));
-    TEST_ASSERT_FALSE(journal_frame_busy());
+    TEST_ASSERT_TRUE(journal_store(&e, NULL, 0U, &owner));
     settle(500);
+    TEST_ASSERT_EQUAL_UINT(0, store_done);
     TEST_ASSERT_EQUAL_UINT32(1, journal_count(&j));
 }
 
@@ -121,10 +144,10 @@ static void test_a_full_queue_drops_and_frees_the_frame(void)
     }
     (void)qp_harness_run();
     const event_t e = event(EVENT_SHOCK, 3500);
-    TEST_ASSERT_TRUE(journal_store(&e, frame, sizeof frame));
+    TEST_ASSERT_TRUE(journal_store(&e, frame, sizeof frame, &owner));
     (void)qp_harness_run();
     TEST_ASSERT_EQUAL_UINT32(1, j.dropped);
-    TEST_ASSERT_FALSE(journal_frame_busy());
+    TEST_ASSERT_EQUAL_UINT(1, store_done); /* dropped: back at once */
     settle(5000);
     TEST_ASSERT_EQUAL_UINT32(JOURNAL_PENDING, j.written);
 }
@@ -160,7 +183,7 @@ static size_t count(const char *what)
 static void test_a_dump_answers_line_by_line(void)
 {
     const event_t e = event(EVENT_SHOCK, 3500);
-    TEST_ASSERT_TRUE(journal_store(&e, frame, sizeof frame));
+    TEST_ASSERT_TRUE(journal_store(&e, frame, sizeof frame, &owner));
     settle(5000);
     fake_board_reset();
     TEST_ASSERT_TRUE(journal_command(FLASH_CMD_DUMP, "0"));
@@ -272,11 +295,28 @@ static void test_the_start_up_opens_the_journal(void)
     TEST_ASSERT_TRUE(journal_idle(&j));
 }
 
+/* INCIDENT: a sensor lost or back is the Journal's to record; an incident is
+ * left to the Camera, which records it with its picture. */
+static void test_incidents_are_left_to_the_camera(void)
+{
+    IncidentEvt *i = Q_NEW(IncidentEvt, INCIDENT_SIG);
+    i->event = event(EVENT_SENSOR_LOST, 0x1D);
+    QACTIVE_PUBLISH(&i->super, (void *)0);
+    i = Q_NEW(IncidentEvt, INCIDENT_SIG);
+    i->event = event(EVENT_SHOCK, 3500);
+    QACTIVE_PUBLISH(&i->super, (void *)0);
+    settle(5000);
+    TEST_ASSERT_EQUAL_UINT32(1, j.written);
+    journal_record_t r;
+    TEST_ASSERT_EQUAL(BUS_OK, journal_get(&j, 0, &r));
+    TEST_ASSERT_EQUAL(EVENT_SENSOR_LOST, r.event.type);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_a_record_is_written_and_the_journal_rests);
-    RUN_TEST(test_the_frame_is_busy_until_its_record_is_written);
+    RUN_TEST(test_the_frame_comes_back_when_its_record_is_written);
     RUN_TEST(test_a_record_without_a_picture_leaves_the_frame_free);
     RUN_TEST(test_a_full_queue_drops_and_frees_the_frame);
     RUN_TEST(test_a_flash_error_is_retried_later);
@@ -285,5 +325,6 @@ int main(void)
     RUN_TEST(test_a_setting_is_stored);
     RUN_TEST(test_a_record_during_a_reply_is_written_after);
     RUN_TEST(test_the_start_up_opens_the_journal);
+    RUN_TEST(test_incidents_are_left_to_the_camera);
     return UNITY_END();
 }

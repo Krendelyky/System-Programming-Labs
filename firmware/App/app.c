@@ -12,6 +12,7 @@
 #include "experiments.h"
 #include "journal.h"
 #include "journal_ao.h"
+#include "camera.h"
 #include "light.h"
 #include "os.h"
 #include "ov7670.h"
@@ -38,10 +39,8 @@ static settings_t settings;
 static journal_t journal;
 static snapshot_t snapshot;
 static w25q_t settings_flash;
-static light_sensor_t light;
 static button_t button;
 
-static os_queue_t incidents; /* Controller -> camera: incidents waiting for a picture */
 
 /* LR5: the line the Console AO got, run as the "console" entry of the table so
  * the STAT console line keeps measuring the commands. */
@@ -85,92 +84,11 @@ static bool task_mag(void *ctx)
     return sensors_read_mag(ctx);
 }
 
-/* The camera task reads the exposure; a new brightness goes to the Controller. */
-static bool task_light(void *ctx)
-{
-    light_sensor_t *l = ctx;
-    const bool worked = light_sensor_read(l);
-    if (worked) {
-        controller_light(l->darkness);
-    }
-    return worked;
-}
-
 /* A row that only carries measurements: nobody runs it on the board. */
 static bool task_none(void *ctx)
 {
     (void)ctx;
     return false;
-}
-
-static void log_mark(const char *name)
-{
-    char t[24], line[96];
-    event_format_time(t, sizeof t, board_micros());
-    (void)snprintf(line, sizeof line, "EVT t_us=%s name=%s", t, name);
-    console_line(NULL, line);
-}
-
-/*
- * LR5, temporary until Camera is an AO (step 7, docs/qp-design.md): where the
- * Controller hands an event until Camera takes INCIDENT itself. The Controller
- * never waits. A sensor lost or back goes to the Journal at once (LOG_REQ, no
- * picture). An incident goes to the camera task through its queue, and the
- * camera task sends it to the Journal with the picture (FR-09); a full queue
- * sends it at once without a picture, counted as a limited one. A record that
- * cannot be sent is dropped and counted.
- *
- * DBG_MARKER (PB0) for FR-09 on the logic analyzer: every incident holds the
- * marker from the moment it is raised until its snapshot is done (or refused:
- * rate limit, busy buffer, full queue). The first VSYNC edge inside the pulse
- * starts the frame. LR4: the console holds the same pin around a command
- * (marker.h); an overlap makes the pulse longer, never shorter, so FR-09 is
- * measured with the console quiet.
- */
-static volatile uint32_t events_dropped;
-
-static void controller_event(void *ctx, const event_t *e)
-{
-    (void)ctx;
-    if (!event_is_incident(e->type)) {
-        if (!journal_log(e)) {
-            events_dropped++;
-        }
-        return;
-    }
-    marker_hold();
-    if (os_queue_send(incidents, e, 0U)) {
-        return;
-    }
-    snapshot.limited++;
-    marker_release();
-    if (!journal_log(e)) {
-        events_dropped++;
-    }
-}
-
-/*
- * Camera task: one incident from the queue -> picture -> record. The frame
- * buffer is the Journal's while a record reads it (journal_frame_busy): no new
- * frame is taken over it, the incident is recorded without one (snap_busy).
- */
-static bool task_snapshot(void *ctx)
-{
-    event_t e;
-    if (!os_queue_receive(*(os_queue_t *)ctx, &e, 0U)) {
-        return false;
-    }
-    const uint32_t taken = snapshot.taken;
-    const uint8_t *frame = snapshot_take(&snapshot, journal_frame_busy(),
-                                         board_clock()->now_ms(board_clock()->ctx));
-    marker_release();
-    if (snapshot.taken != taken) {
-        log_mark("capture_done");
-    }
-    if (!journal_store(&e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U)) {
-        events_dropped++;
-    }
-    return true;
 }
 
 /* The task table (LR3: the super loop). LR4: every entry is run by the OS task
@@ -182,11 +100,12 @@ static sched_task_t tasks[] = {
     /* LR5: the rows of the barometer only carry the measurements of the Env AO. */
     { .name = "baro", .period_ms = ENV_PERIOD_MS, .run = task_none },
     { .name = "baro_poll", .run = task_none },
-    { .name = "light", .period_ms = LIGHT_PERIOD_MS, .run = task_light, .ctx = &light },
+    /* LR5: the rows of the Camera only carry its measurements. */
+    { .name = "light", .period_ms = LIGHT_PERIOD_MS, .run = task_none },
     /* LR5: the rows of the Controller only carry its measurements. */
     { .name = "monitor", .run = task_none },
     { .name = "events", .run = task_none },
-    { .name = "snapshot", .run = task_snapshot, .ctx = &incidents },
+    { .name = "snapshot", .run = task_none },
     { .name = "button", .run = task_none },
     /* LR5: the row of the Journal AO only carries its measurements. */
     { .name = "journal", .run = task_none },
@@ -202,81 +121,6 @@ static void assign(const char *name, uint8_t group)
     (void)sched_set_group(tasks, TASK_COUNT, name, group);
 }
 
-/*
- * LR4: OS tasks are created where their part of the product is set up, but each
- * first waits for one notification, sent once the start-up is over
- * (start_tasks). Until then they cannot see half-initialised data.
- */
-#define APP_MAX_TASKS 8U
-
-static os_task_t spawned[APP_MAX_TASKS];
-static size_t spawned_count;
-
-static os_task_t spawn(void (*fn)(void *), const char *name, uint32_t stack_words,
-                       unsigned priority)
-{
-    os_task_t t = os_task_create(fn, name, stack_words, priority, NULL);
-    if (spawned_count < APP_MAX_TASKS) {
-        spawned[spawned_count++] = t;
-    }
-    return t;
-}
-
-static void start_tasks(void)
-{
-    for (size_t i = 0; i < spawned_count; i++) {
-        os_notify(spawned[i]);
-    }
-}
-
-/* The task bodies never return, so the host tests cannot call them. */
-/* LCOV_EXCL_START */
-static void wait_for_start(void)
-{
-    while (!os_notify_wait(OS_WAIT_FOREVER)) {
-    }
-}
-
-/* Camera, at the lowest priority (FR-08, FR-09): the picture of an incident and
- * the light sample once a second. A frame holds the CPU for 0.4-0.8 s, so every
- * other task must be able to run while this one waits for VSYNC (O-2). */
-#define GROUP_CAMERA            8U
-#define CAMERA_TASK_PRIORITY    1U
-#define CAMERA_TASK_STACK_WORDS 512U
-#define INCIDENT_QUEUE_LEN      8U
-
-/* Time to the next periodic run of the camera group (the light sample). */
-static uint32_t camera_idle_ms(void)
-{
-    const uint32_t now = os_now_ms();
-    uint32_t wait = LIGHT_PERIOD_MS;
-    for (size_t i = 0; i < sizeof tasks / sizeof tasks[0]; i++) {
-        const sched_task_t *t = &tasks[i];
-        if (t->group == GROUP_CAMERA && t->period_ms != 0U) {
-            const int32_t left = (int32_t)(t->next_ms - now);
-            if (left <= 0) {
-                return 0U;
-            }
-            if ((uint32_t)left < wait) {
-                wait = (uint32_t)left;
-            }
-        }
-    }
-    return wait;
-}
-
-static void camera_task(void *arg)
-{
-    (void)arg;
-    wait_for_start();
-    for (;;) {
-        event_t e;
-        (void)os_queue_peek(incidents, &e, camera_idle_ms());
-        (void)sched_run_group(&sched, GROUP_CAMERA);
-    }
-}
-/* LCOV_EXCL_STOP */
-
 /* ------------------------------------------- LR5: the measurement rows */
 /* The AOs count what they do in the rows of the task table (STAT lines); the
  * work itself is theirs, no OS task of the table runs it. */
@@ -284,6 +128,7 @@ static sched_task_t *imu_row[IMU_KIND_COUNT];
 static sched_task_t *env_row[ENV_KIND_COUNT];
 static sched_task_t *ctl_row[CONTROLLER_KIND_COUNT];
 static sched_task_t *journal_row;
+static sched_task_t *camera_row[CAMERA_KIND_COUNT];
 
 static void rows(void)
 {
@@ -300,6 +145,8 @@ static void rows(void)
         ctl_row[k] = sched_find(&sched, ctl_names[k]);
     }
     journal_row = sched_find(&sched, "journal");
+    camera_row[CAMERA_SNAPSHOT] = sched_find(&sched, "snapshot");
+    camera_row[CAMERA_LIGHT] = sched_find(&sched, "light");
 }
 
 static void imu_started(void *ctx, imu_kind_t kind, uint64_t start_us, uint32_t missed, bool ran)
@@ -363,7 +210,6 @@ static void started(void *ctx);
 
 static const controller_out_t controller_out = {
     .ran = controller_ran,
-    .event = controller_event,
     .started = started,
     .ctx = NULL,
 };
@@ -388,6 +234,25 @@ static const journal_meter_t journal_meter = {
 const journal_meter_t *app_journal_meter(void)
 {
     return &journal_meter;
+}
+
+static void camera_ran(void *ctx, camera_kind_t kind, uint64_t start_us, uint32_t spent_us)
+{
+    (void)ctx;
+    sched_note_start(&sched, camera_row[kind], start_us, 0U);
+    sched_note_spent(&sched, camera_row[kind], spent_us);
+}
+
+static const camera_meter_t camera_meter = { .ran = camera_ran, .ctx = NULL };
+
+const camera_meter_t *app_camera_meter(void)
+{
+    return &camera_meter;
+}
+
+snapshot_t *app_camera_snapshot(void)
+{
+    return &snapshot;
 }
 
 /* ------------------------------------------------ LR5: the start-up */
@@ -458,7 +323,6 @@ static void started(void *ctx)
     experiments_start(); /* nothing unless built with EXP=<name> */
     static const console_hooks_t console_hooks = { .start = cli_start, .line = app_console_line };
     console_start(&console_hooks); /* banner, then the typed lines run */
-    start_tasks();
     /* B1: the interrupt debounces, the Controller gets every accepted press as
      * BUTTON. Only now: a press before the start is no start signal. */
     board_button_to(AO_Controller, BUTTON_SIG);
@@ -467,11 +331,15 @@ static void started(void *ctx)
      * tests, is not told). */
     static const QEvt imu_start = QEVT_INITIALIZER(IMU_START_SIG);
     static const QEvt env_start = QEVT_INITIALIZER(ENV_START_SIG);
+    static const QEvt camera_start = QEVT_INITIALIZER(CAMERA_START_SIG);
     if (AO_Imu->prio != 0U) {
         QACTIVE_POST(AO_Imu, &imu_start, (void *)0);
     }
     if (AO_Env->prio != 0U) {
         QACTIVE_POST(AO_Env, &env_start, (void *)0);
+    }
+    if (AO_Camera->prio != 0U) {
+        QACTIVE_POST(AO_Camera, &camera_start, (void *)0);
     }
 }
 
@@ -490,14 +358,8 @@ const journal_startup_t *app_journal_startup(void)
 
 void app_init(void)
 {
-    spawned_count = 0;
     marker_init();
     snapshot_init(&snapshot);
-    light_sensor_init(&light, board_i2c_sensors(), BOARD_ADDR_OV7670);
-    incidents = os_queue_create(INCIDENT_QUEUE_LEN, sizeof(event_t));
-    assign("snapshot", GROUP_CAMERA);
-    assign("light", GROUP_CAMERA);
-    spawn(camera_task, "camera", CAMERA_TASK_STACK_WORDS, CAMERA_TASK_PRIORITY);
     /* LR5: accel, gyro, mag, baro, baro_poll, monitor, events, button and
      * journal have no group: the AOs do that work and count it in their rows
      * (rows()). */
@@ -508,7 +370,7 @@ void app_init(void)
         .sched = &sched,
         .snapshot = &snapshot,
         .sensors = &sensors,
-        .events_dropped = &events_dropped,
+        .events_dropped = controller_events_lost(),
         .button = &button,
     };
     cli_bind(&product);

@@ -24,6 +24,12 @@
  * still run between lines, but no task switch happens for 0.39 s. The wait for
  * VSYNC (up to 0.4 s) stays preemptible. CAM_FRAME_LOCK=0 keeps the frame
  * preemptible, for the comparison in docs/rtos-design.md.
+ *
+ * LR5: the Camera AO does not wait for VSYNC at all. The VSYNC interrupt (both
+ * edges of PC8) posts the frame start, and the AO reads the lines that follow
+ * (board_camera_read_started). The vertical back porch, from the end of VSYNC
+ * to the first line, is 17 lines (13 ms at 2 MHz PCLK): an AO that gets the CPU
+ * later has missed lines and waits for the next frame instead.
  */
 #pragma GCC optimize("O2") /* the PCLK polling loop: -Og loses bytes above 1.33 MHz */
 #include <string.h>
@@ -33,6 +39,7 @@
 
 #include "board.h"
 #include "board_config.h"
+#include "qpc.h"
 
 #ifndef CAM_FRAME_LOCK
 #define CAM_FRAME_LOCK 1
@@ -47,6 +54,10 @@
  * that stays high this long starts a frame; shorter ones are counted as glitches.
  * Inside the frame VSYNC is not trusted at all: the frame ends after 480 HREF lines. */
 #define VSYNC_MIN_US 300u
+
+/* Longest delay from the frame start to the read: well inside the 13 ms of
+ * the vertical back porch. */
+#define FRAME_LATE_US 8000u
 
 /* A frame lasts 0.1 s * (CLKRC + 1): 0.4 s at BOARD_CAM_CLKRC. One second covers
  * a whole frame period plus the pulse, and bounds the stall of the main loop
@@ -110,50 +121,18 @@ static int vsync_pulse(uint16_t *glitches)
     return 1;
 }
 
-bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
-                               board_cam_frame_info_t *info)
+/* The 480 lines of a frame that has just started (VSYNC fell at t_wait or
+ * was waited for since t_wait), averaged into frame. */
+static bus_status_t read_lines(uint8_t *frame, unsigned scale, unsigned out_w, unsigned out_h,
+                               board_cam_frame_info_t *info, uint32_t t_wait)
 {
-    board_cam_frame_info_t local;
-    if (info == NULL) {
-        info = &local;
-    }
-    memset(info, 0, sizeof *info);
-    if (frame == NULL || (scale != 2u && scale != 4u)) {
-        return BUS_ERR_PARAM;
-    }
-    const unsigned out_w = CAM_W / scale;
-    const unsigned out_h = CAM_LINES / scale;
-    if (len < (size_t)out_w * out_h) {
-        return BUS_ERR_PARAM;
-    }
-    /* byte index n -> output column: pixel n/2, then /scale */
-    const unsigned col_shift = (scale == 2u) ? 2u : 3u;
-    const unsigned avg_shift = (scale == 2u) ? 2u : 4u; /* / (scale * scale) */
-
-    info->bytes_min = 0xFFFFu;
-    memset(acc, 0, sizeof acc);
-
-    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-
-    /* Frame start = falling edge of a real VSYNC pulse. */
-    const uint32_t t_wait = DWT->CYCCNT;
-    for (;;) {
-        if (DWT->CYCCNT - t_wait > FRAME_WAIT_MS * cycles_per_ms()) {
-            info->bytes_min = 0;
-            return BUS_ERR_TIMEOUT;
-        }
-        if (WAIT_FOR(VSYNC_HIGH(), 100u) && vsync_pulse(&info->vsync_glitches)) {
-            break;
-        }
-    }
-    if (!WAIT_FOR(!VSYNC_HIGH(), 100u)) {
-        info->bytes_min = 0;
-        return BUS_ERR_TIMEOUT;
-    }
     const bool locked = frame_lock();
     const uint32_t t_start = DWT->CYCCNT;
     info->wait_us = (t_start - t_wait) / (SystemCoreClock / 1000000u);
+    const unsigned col_shift = (scale == 2u) ? 2u : 3u;
+    const unsigned avg_shift = (scale == 2u) ? 2u : 4u; /* / (scale * scale) */
+    info->bytes_min = 0xFFFFu;
+    memset(acc, 0, sizeof acc);
     unsigned row = 0;
 
     for (unsigned line = 0; line < CAM_LINES; line++) {
@@ -220,7 +199,136 @@ bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
                                                                             : BUS_ERR_DATA;
 }
 
+
+bus_status_t board_camera_read(uint8_t *frame, size_t len, unsigned scale,
+                               board_cam_frame_info_t *info)
+{
+    board_cam_frame_info_t local;
+    if (info == NULL) {
+        info = &local;
+    }
+    memset(info, 0, sizeof *info);
+    if (frame == NULL || (scale != 2u && scale != 4u)) {
+        return BUS_ERR_PARAM;
+    }
+    const unsigned out_w = CAM_W / scale;
+    const unsigned out_h = CAM_LINES / scale;
+    if (len < (size_t)out_w * out_h) {
+        return BUS_ERR_PARAM;
+    }
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+
+    /* Frame start = falling edge of a real VSYNC pulse. */
+    const uint32_t t_wait = DWT->CYCCNT;
+    for (;;) {
+        if (DWT->CYCCNT - t_wait > FRAME_WAIT_MS * cycles_per_ms()) {
+            info->bytes_min = 0;
+            return BUS_ERR_TIMEOUT;
+        }
+        if (WAIT_FOR(VSYNC_HIGH(), 100u) && vsync_pulse(&info->vsync_glitches)) {
+            break;
+        }
+    }
+    if (!WAIT_FOR(!VSYNC_HIGH(), 100u)) {
+        info->bytes_min = 0;
+        return BUS_ERR_TIMEOUT;
+    }
+    return read_lines(frame, scale, out_w, out_h, info, t_wait);
+}
+
 bus_status_t board_camera_capture(uint8_t *frame, size_t len)
 {
     return board_camera_read(frame, len, 4u, NULL);
+}
+
+/* ------------------------------------------------ LR5: frame start event */
+static QActive *volatile start_ao;
+static QEvt start_evt; /* static event: QP never frees it */
+static volatile bool waiting;
+static volatile uint32_t rise_cycles; /* DWT at the rising edge of VSYNC */
+static volatile uint32_t fall_cycles; /* DWT at the posted frame start  */
+static volatile uint16_t start_glitches;
+
+void board_camera_frame_start_to(QActive *ao, QSignal sig)
+{
+    CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+    HAL_NVIC_DisableIRQ(BOARD_CAM_VSYNC_IRQn);
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    GPIO_InitTypeDef pin = {
+        .Pin = BOARD_CAM_VSYNC_PIN,
+        .Mode = GPIO_MODE_IT_RISING_FALLING, /* also routes EXTI8 to port C */
+        .Pull = GPIO_NOPULL,
+        .Speed = GPIO_SPEED_FREQ_LOW,
+    };
+    HAL_GPIO_Init(BOARD_CAM_VSYNC_PORT, &pin);
+    HAL_NVIC_SetPriority(BOARD_CAM_VSYNC_IRQn, BOARD_CAM_VSYNC_IRQ_PRIORITY, 0);
+    static const QEvt proto = QEVT_INITIALIZER(0U);
+    start_evt = proto;
+    start_evt.sig = sig;
+    start_ao = ao;
+}
+
+void board_camera_wait_frame(bool on)
+{
+    HAL_NVIC_DisableIRQ(BOARD_CAM_VSYNC_IRQn);
+    waiting = on;
+    if (on) {
+        rise_cycles = 0u;
+        __HAL_GPIO_EXTI_CLEAR_IT(BOARD_CAM_VSYNC_PIN); /* no edge from before */
+        HAL_NVIC_EnableIRQ(BOARD_CAM_VSYNC_IRQn);
+    }
+}
+
+void BOARD_CAM_VSYNC_IRQHandler(void)
+{
+    if (__HAL_GPIO_EXTI_GET_IT(BOARD_CAM_VSYNC_PIN) == 0U) {
+        return;
+    }
+    __HAL_GPIO_EXTI_CLEAR_IT(BOARD_CAM_VSYNC_PIN);
+    const uint32_t now = DWT->CYCCNT;
+    if (VSYNC_HIGH()) {
+        rise_cycles = now;
+        return;
+    }
+    const uint32_t high_us = (now - rise_cycles) / (SystemCoreClock / 1000000u);
+    if (!waiting || rise_cycles == 0u) {
+        return;
+    }
+    if (high_us < VSYNC_MIN_US) {
+        start_glitches++;
+        return;
+    }
+    waiting = false;
+    HAL_NVIC_DisableIRQ(BOARD_CAM_VSYNC_IRQn);
+    fall_cycles = now;
+    BaseType_t woken = pdFALSE;
+    QACTIVE_POST_FROM_ISR(start_ao, &start_evt, &woken, NULL);
+    portYIELD_FROM_ISR(woken);
+}
+
+bus_status_t board_camera_read_started(uint8_t *frame, size_t len, unsigned scale,
+                                       board_cam_frame_info_t *info)
+{
+    board_cam_frame_info_t local;
+    if (info == NULL) {
+        info = &local;
+    }
+    memset(info, 0, sizeof *info);
+    if (frame == NULL || (scale != 2u && scale != 4u)) {
+        return BUS_ERR_PARAM;
+    }
+    const unsigned out_w = CAM_W / scale;
+    const unsigned out_h = CAM_LINES / scale;
+    if (len < (size_t)out_w * out_h) {
+        return BUS_ERR_PARAM;
+    }
+    const uint32_t t_fall = fall_cycles;
+    if ((DWT->CYCCNT - t_fall) / (SystemCoreClock / 1000000u) > FRAME_LATE_US || HREF_HIGH()) {
+        return BUS_ERR_BUSY;
+    }
+    info->vsync_glitches = start_glitches;
+    start_glitches = 0u;
+    return read_lines(frame, scale, out_w, out_h, info, t_fall);
 }
