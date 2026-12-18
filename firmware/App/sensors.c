@@ -77,13 +77,16 @@ static void probe(sensors_t *s, bool *ok, bool (*init)(sensors_t *), uint8_t add
 
 bool sensors_recover(sensors_t *s)
 {
-    if (s->acc_ok && s->gyro_ok && s->baro_ok) {
+    const bool imu_lost = !s->imu_owned && (!s->acc_ok || !s->gyro_ok);
+    if (!imu_lost && s->baro_ok) {
         return false;
     }
     /* A slave may hold the bus, and the peripheral may be stuck in "busy". */
     (void)board_i2c_sensors_reset();
-    probe(s, &s->acc_ok, init_acc, BOARD_ADDR_LSM303D);
-    probe(s, &s->gyro_ok, init_gyro, BOARD_ADDR_L3GD20);
+    if (!s->imu_owned) {
+        probe(s, &s->acc_ok, init_acc, BOARD_ADDR_LSM303D);
+        probe(s, &s->gyro_ok, init_gyro, BOARD_ADDR_L3GD20);
+    }
     probe(s, &s->baro_ok, init_baro, BOARD_ADDR_BMP180);
     return true;
 }

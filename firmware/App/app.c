@@ -117,6 +117,13 @@ static bool task_light(void *ctx)
     return light_sensor_read(ctx);
 }
 
+/* A row that only carries measurements: nobody runs it on the board. */
+static bool task_none(void *ctx)
+{
+    (void)ctx;
+    return false;
+}
+
 static bool task_monitor(void *ctx)
 {
     return monitor_run(ctx, &sensors, board_micros());
@@ -264,6 +271,8 @@ static sched_task_t tasks[] = {
     { .name = "button", .run = task_button, .ctx = &button },
     { .name = "journal", .run = task_journal, .ctx = &journal },
     { .name = "console", .run = task_console },
+    /* LR5: from I2C_REQ to I2C_DONE, the wait for the bus (was the I2C mutex). */
+    { .name = "i2c_wait", .run = task_none },
 };
 
 #define TASK_COUNT (sizeof tasks / sizeof tasks[0])
@@ -308,22 +317,10 @@ static void wait_for_start(void)
     }
 }
 
-/* Accelerometer, gyro, magnetometer and the detectors, every 10 ms (FR-01..07). */
-#define GROUP_IMU            1U
-#define IMU_TASK_PRIORITY    6U
-#define IMU_TASK_STACK_WORDS 384U
+/* LR5: the detectors (monitor), run by the Imu AO once the reads of a period
+ * are back (imu_cycle below); the reads themselves are Imu's (App/imu.c). */
+#define GROUP_IMU 1U
 
-static void imu_task(void *arg)
-{
-    (void)arg;
-    wait_for_start();
-    os_period_t period;
-    os_period_start(&period);
-    for (;;) {
-        os_period_wait(&period, SENSORS_ACCEL_PERIOD_MS);
-        (void)sched_run_group(&sched, GROUP_IMU);
-    }
-}
 /* Barometer, once a second (FR-04, FR-05): starts a conversion, then sleeps
  * until each of its two steps can be collected instead of polling. */
 #define GROUP_BARO            2U
@@ -477,6 +474,79 @@ static void on_button_edge(void *ctx, uint64_t t_us, bool pressed)
     }
 }
 
+/* ------------------------------------------------ LR5: the Imu AO's sink */
+static sched_task_t *imu_row[IMU_KIND_COUNT];
+
+static void imu_rows(void)
+{
+    static const char *const names[IMU_KIND_COUNT] = { "accel", "gyro", "mag", "i2c_wait" };
+    for (size_t k = 0; k < IMU_KIND_COUNT; k++) {
+        imu_row[k] = sched_find(&sched, names[k]);
+    }
+}
+
+static void imu_started(void *ctx, imu_kind_t kind, uint64_t start_us, uint32_t missed, bool ran)
+{
+    (void)ctx;
+    (void)ran; /* a lost device counts a run that did no work, as in LR4 */
+    sched_note_start(&sched, imu_row[kind], start_us, missed);
+}
+
+static void imu_spent(void *ctx, imu_kind_t kind, uint32_t spent_us)
+{
+    (void)ctx;
+    sched_note_spent(&sched, imu_row[kind], spent_us);
+}
+
+/* The detectors read sensors_t (App/monitor.c), as they did in LR4. */
+static void imu_sample(void *ctx, imu_kind_t kind, const vec3_t *v)
+{
+    (void)ctx;
+    switch (kind) {
+    case IMU_ACCEL:
+        sensors.accel_mg = *v;
+        sensors.accel_count++;
+        break;
+    case IMU_GYRO:
+        sensors.rate_mdps = *v;
+        sensors.rate_count++;
+        break;
+    case IMU_MAG:
+        sensors.mag_mgauss = *v;
+        sensors.mag_count++;
+        break;
+    default:
+        break;
+    }
+}
+
+static void imu_cycle(void *ctx)
+{
+    (void)ctx;
+    (void)sched_run_group(&sched, GROUP_IMU);
+}
+
+static void imu_sensor(void *ctx, uint8_t addr7, bool lost)
+{
+    (void)ctx;
+    (void)events_push(&events, lost ? EVENT_SENSOR_LOST : EVENT_SENSOR_BACK, board_micros(),
+                      addr7);
+}
+
+static const imu_sink_t imu_sink = {
+    .started = imu_started,
+    .spent = imu_spent,
+    .sample = imu_sample,
+    .cycle = imu_cycle,
+    .sensor = imu_sensor,
+    .ctx = NULL,
+};
+
+const imu_sink_t *app_imu_sink(void)
+{
+    return &imu_sink;
+}
+
 void app_start(void)
 {
     spawned_count = 0;
@@ -501,6 +571,9 @@ void app_start(void)
     const ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
     (void)ov7670_write_reg(&cam, OV7670_REG_CLKRC, BOARD_CAM_CLKRC);
     sensors_init(&sensors, board_i2c_sensors(), board_clock());
+    /* LR5, until Env (step 4): the recovery task probes only the barometer;
+     * the LSM303D and the L3GD20 belong to the Imu AO, which probes them itself. */
+    sensors.imu_owned = true;
     assign("baro", GROUP_BARO);
     assign("baro_poll", GROUP_BARO);
     spawn(baro_task, "baro", BARO_TASK_STACK_WORDS, BARO_TASK_PRIORITY);
@@ -536,11 +609,9 @@ void app_start(void)
     assign("snapshot", GROUP_CAMERA);
     assign("light", GROUP_CAMERA);
     spawn(camera_task, "camera", CAMERA_TASK_STACK_WORDS, CAMERA_TASK_PRIORITY);
-    assign("accel", GROUP_IMU);
-    assign("gyro", GROUP_IMU);
-    assign("mag", GROUP_IMU);
+    /* LR5: accel, gyro and mag have no group: the Imu AO reads them and records
+     * their STAT lines (imu_started, imu_spent). */
     assign("monitor", GROUP_IMU);
-    spawn(imu_task, "imu", IMU_TASK_STACK_WORDS, IMU_TASK_PRIORITY);
     const cli_product_t product = {
         .settings = &settings,
         .monitor = &monitor,
@@ -564,6 +635,7 @@ void app_start(void)
     /* Periods on the kernel clock: a task woken on a tick is never "early". */
     sched_init(&sched, tasks, TASK_COUNT, os_clock(), board_micros);
     sched_use_kernel_time(&sched, os_task_cpu_us, os_idle_us);
+    imu_rows(); /* after sched_init(): the rows are looked up in the table */
     start_tasks();
     /* Only now: a press before the start would be taken for the start signal. */
     board_button_on_edge(on_button_edge, &button);

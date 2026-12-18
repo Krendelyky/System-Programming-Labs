@@ -517,6 +517,11 @@ const gpio_line_t *board_status_led(void)
     return &status_led;
 }
 
+uint32_t board_ticks(void)
+{
+    return (uint32_t)xTaskGetTickCount();
+}
+
 uint32_t board_ms_to_ticks(uint32_t ms)
 {
     const uint64_t t = ((uint64_t)ms * configTICK_RATE_HZ + 999U) / 1000U;

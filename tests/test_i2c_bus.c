@@ -1,0 +1,164 @@
+/*
+ * I2cBus AO (LR5): the owner of I2C1 serves requests one by one and, after
+ * I2C_BUS_FAILURES failed exchanges in a row, resets the bus and answers at
+ * once with BUS_ERR_BUSY until its recover time event.
+ */
+#include "board.h"
+#include "fake_board.h"
+#include "i2c_bus.h"
+#include "qp_harness.h"
+#include "signals.h"
+#include "unity.h"
+
+#define i2c fake_board_i2c
+
+/* A client that keeps the replies it gets. */
+typedef struct {
+    QActive super;
+    I2cDoneEvt done[8];
+    size_t count;
+} Client;
+
+static Client client;
+
+static QState Client_on(Client * const me, QEvt const * const e)
+{
+    if (e->sig == I2C_DONE_SIG) {
+        me->done[me->count % 8U] = *Q_EVT_CAST(I2cDoneEvt);
+        me->count++;
+        return Q_HANDLED();
+    }
+    return Q_SUPER(&QHsm_top);
+}
+
+static QState Client_initial(Client * const me, void const * const par)
+{
+    Q_UNUSED_PAR(me);
+    Q_UNUSED_PAR(par);
+    return Q_TRAN(&Client_on);
+}
+
+static const I2cDoneEvt *last(void)
+{
+    TEST_ASSERT_TRUE(client.count > 0U);
+    return &client.done[(client.count - 1U) % 8U];
+}
+
+static void request(uint8_t op)
+{
+    I2cReqEvt *r = Q_NEW(I2cReqEvt, I2C_REQ_SIG);
+    r->reply_to = &client.super;
+    r->op = op;
+    r->req_us = 1234U;
+    QACTIVE_POST(AO_I2cBus, &r->super, (void *)0);
+    (void)qp_harness_run();
+}
+
+static void add_lsm303d(void)
+{
+    fake_i2c_device_t *acc = fake_i2c_add(&i2c, BOARD_ADDR_LSM303D);
+    acc->st_auto_increment = true;
+    acc->regs[0x0F] = LSM303D_WHO_AM_I;
+    static const uint8_t one_g_on_z[] = { 0x00, 0x00, 0x00, 0x00, 0x02, 0x10 };
+    fake_i2c_set(acc, 0x28, one_g_on_z, sizeof one_g_on_z);
+    acc->regs[0x27] = 0x08; /* STATUS_A: a new sample is ready */
+}
+
+void setUp(void)
+{
+    fake_board_reset();
+    qp_harness_reset();
+    I2cBus_ctor(&i2c.bus);
+    qp_harness_start(AO_I2cBus, 9U, 8U);
+    client.count = 0;
+    QActive_ctor(&client.super, Q_STATE_CAST(&Client_initial));
+    qp_harness_start(&client.super, 1U, 8U);
+}
+
+void tearDown(void) {}
+
+static void test_a_read_comes_back_with_the_sample(void)
+{
+    add_lsm303d();
+    request(I2C_BUS_ACC_INIT);
+    TEST_ASSERT_EQUAL_UINT8(BUS_OK, last()->status);
+    request(I2C_BUS_ACCEL);
+    const I2cDoneEvt *d = last();
+    TEST_ASSERT_EQUAL_UINT8(I2C_BUS_ACCEL, d->op);
+    TEST_ASSERT_EQUAL_UINT8(BUS_OK, d->status);
+    TEST_ASSERT_TRUE(d->fresh);
+    TEST_ASSERT_EQUAL_INT32(1000, d->v.z);
+    TEST_ASSERT_EQUAL_UINT64(1234U, d->req_us); /* echoed for the wait metric */
+}
+
+/* Requests are served in the order they came, each with its own reply. */
+static void test_requests_are_served_in_order(void)
+{
+    add_lsm303d();
+    request(I2C_BUS_ACC_INIT);
+    I2cReqEvt *a = Q_NEW(I2cReqEvt, I2C_REQ_SIG);
+    a->reply_to = &client.super;
+    a->op = I2C_BUS_ACCEL;
+    I2cReqEvt *m = Q_NEW(I2cReqEvt, I2C_REQ_SIG);
+    m->reply_to = &client.super;
+    m->op = I2C_BUS_MAG;
+    QACTIVE_POST(AO_I2cBus, &a->super, (void *)0);
+    QACTIVE_POST(AO_I2cBus, &m->super, (void *)0);
+    (void)qp_harness_run();
+    TEST_ASSERT_EQUAL_UINT32(3, client.count);
+    TEST_ASSERT_EQUAL_UINT8(I2C_BUS_ACCEL, client.done[1].op);
+    TEST_ASSERT_EQUAL_UINT8(I2C_BUS_MAG, client.done[2].op);
+}
+
+/* Three NACKs in a row: reset, then every request is refused at once without
+ * touching the bus, until the recover time event brings serving back. */
+static void test_failures_in_a_row_reset_the_bus(void)
+{
+    request(I2C_BUS_ACC_INIT); /* nobody answers: NACK */
+    request(I2C_BUS_ACC_INIT);
+    TEST_ASSERT_EQUAL_UINT(0, fake_board_i2c_resets);
+    request(I2C_BUS_ACC_INIT);
+    TEST_ASSERT_EQUAL_UINT8(BUS_ERR_NACK, last()->status);
+    TEST_ASSERT_EQUAL_UINT(1, fake_board_i2c_resets);
+
+    const size_t exchanges = i2c.count;
+    request(I2C_BUS_GYRO);
+    TEST_ASSERT_EQUAL_UINT8(BUS_ERR_BUSY, last()->status);
+    TEST_ASSERT_EQUAL_size_t(exchanges, i2c.count);
+
+    qp_harness_tick(I2C_BUS_RECOVER_MS);
+    add_lsm303d();
+    request(I2C_BUS_ACC_INIT);
+    TEST_ASSERT_EQUAL_UINT8(BUS_OK, last()->status);
+    TEST_ASSERT_TRUE(i2c.count > exchanges);
+}
+
+/* A success in between clears the count: an absent device among working ones
+ * does not reset the bus. */
+static void test_a_success_clears_the_failures(void)
+{
+    add_lsm303d();
+    request(I2C_BUS_GYRO_INIT); /* no L3GD20: NACK */
+    request(I2C_BUS_GYRO_INIT);
+    request(I2C_BUS_ACC_INIT);
+    request(I2C_BUS_GYRO_INIT);
+    request(I2C_BUS_GYRO_INIT);
+    TEST_ASSERT_EQUAL_UINT(0, fake_board_i2c_resets);
+}
+
+static void test_an_unknown_operation_is_a_parameter_error(void)
+{
+    request(I2C_BUS_OP_COUNT);
+    TEST_ASSERT_EQUAL_UINT8(BUS_ERR_PARAM, last()->status);
+}
+
+int main(void)
+{
+    UNITY_BEGIN();
+    RUN_TEST(test_a_read_comes_back_with_the_sample);
+    RUN_TEST(test_requests_are_served_in_order);
+    RUN_TEST(test_failures_in_a_row_reset_the_bus);
+    RUN_TEST(test_a_success_clears_the_failures);
+    RUN_TEST(test_an_unknown_operation_is_a_parameter_error);
+    return UNITY_END();
+}

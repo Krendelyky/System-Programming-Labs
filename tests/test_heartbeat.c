@@ -1,54 +1,66 @@
 /*
- * Heartbeat AO (LR5) on the host. QP/C is built with its POSIX-QV port; the
- * state machine is driven directly with QASM_INIT / QASM_DISPATCH, without
- * QF_run(), so every step is one RTC step under the control of the test.
+ * Heartbeat AO (LR5) on the host: QP/C with its POSIX-QV port, driven by the
+ * harness (fakes/qp_harness.c), one tick of the kernel at a time.
  */
-#include "unity.h"
-
 #include "fake_board.h"
 #include "heartbeat.h"
+#include "qp_harness.h"
 #include "signals.h"
-
-static const QEvt tick = QEVT_INITIALIZER(HEARTBEAT_TICK_SIG);
+#include "unity.h"
 
 static int led(void)
 {
     return fake_board_led.level;
 }
 
-static void step(QEvt const *e)
-{
-    QASM_DISPATCH(&AO_Heartbeat->super, e, 0U);
-}
-
 void setUp(void)
 {
     fake_board_reset();
+    qp_harness_reset();
+    Heartbeat_ctor(board_status_led());
+    qp_harness_start(AO_Heartbeat, 1U, 4U);
 }
 
 void tearDown(void)
 {
 }
 
-/* One test: the constructor arms the periodic time event in the initial
- * transition, and arming it twice is a broken QP contract (qf_time). */
 static void test_led_follows_the_tick(void)
 {
-    QF_init();
-    Heartbeat_ctor(board_status_led());
-    QASM_INIT(&AO_Heartbeat->super, (void *)0, 0U);
     TEST_ASSERT_EQUAL_INT(0, led()); /* starts in off */
-
-    step(&tick);
+    qp_harness_tick(HEARTBEAT_HALF_PERIOD_MS - 1U);
+    TEST_ASSERT_EQUAL_INT(0, led());
+    qp_harness_tick(1);
     TEST_ASSERT_EQUAL_INT(1, led()); /* off -> on */
-    step(&tick);
+    qp_harness_tick(HEARTBEAT_HALF_PERIOD_MS);
     TEST_ASSERT_EQUAL_INT(0, led()); /* on -> off */
-    step(&tick);
+    qp_harness_tick(HEARTBEAT_HALF_PERIOD_MS);
     TEST_ASSERT_EQUAL_INT(1, led());
+}
 
-    /* A signal the AO does not know is ignored by both states. */
+/* Starved for seconds (found on the stand: FATAL qp qf_port:630): a one-shot
+ * time event leaves one TICK in the queue, not one per half period. */
+static void test_starved_heartbeat_keeps_one_tick_queued(void)
+{
+    for (unsigned i = 0; i < 10U * HEARTBEAT_HALF_PERIOD_MS; i++) {
+        fake_board_clock.now_ms++;
+        QTIMEEVT_TICK_X(0U, (void *)0); /* nothing dispatched */
+    }
+    TEST_ASSERT_EQUAL_UINT16(1, QEQueue_getUse(&AO_Heartbeat->eQueue));
+    (void)qp_harness_run();
+    TEST_ASSERT_EQUAL_INT(1, led());
+}
+
+/* A signal the AO does not know is ignored by both states. */
+static void test_unknown_signal_is_ignored(void)
+{
     static const QEvt other = QEVT_INITIALIZER(MAX_SIG);
-    step(&other);
+    QACTIVE_POST(AO_Heartbeat, &other, (void *)0);
+    (void)qp_harness_run();
+    TEST_ASSERT_EQUAL_INT(0, led());
+    qp_harness_tick(HEARTBEAT_HALF_PERIOD_MS);
+    QACTIVE_POST(AO_Heartbeat, &other, (void *)0);
+    (void)qp_harness_run();
     TEST_ASSERT_EQUAL_INT(1, led());
 }
 
@@ -56,5 +68,7 @@ int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_led_follows_the_tick);
+    RUN_TEST(test_starved_heartbeat_keeps_one_tick_queued);
+    RUN_TEST(test_unknown_signal_is_ignored);
     return UNITY_END();
 }

@@ -39,4 +39,9 @@ sched_t *app_sched(void);
  * the start task ends; the OS tasks run the product from then on (LR4, 3.15). */
 void app_run(void);
 
+/* LR5: what the Imu AO hands its samples and measurements to, until the
+ * Controller AO exists (docs/qp-design.md, migration step 5). */
+#include "imu.h"
+const imu_sink_t *app_imu_sink(void);
+
 #endif /* APP_APP_H */

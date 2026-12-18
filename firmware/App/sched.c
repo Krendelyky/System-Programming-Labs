@@ -145,6 +145,32 @@ void sched_run_all(sched_t *s)
     close_load_window(s, s->micros());
 }
 
+sched_task_t *sched_find(sched_t *s, const char *name)
+{
+    for (size_t i = 0; i < s->count; i++) {
+        if (strcmp(s->tasks[i].name, name) == 0) {
+            return &s->tasks[i];
+        }
+    }
+    return NULL;
+}
+
+void sched_note_start(sched_t *s, sched_task_t *t, uint64_t start_us, uint32_t missed)
+{
+    (void)s;
+    t->missed += missed;
+    note_start(t, start_us);
+    t->runs++;
+}
+
+void sched_note_spent(sched_t *s, sched_task_t *t, uint32_t spent_us)
+{
+    perf_add(&t->time, spent_us);
+    os_critical_enter();
+    s->busy_us += spent_us;
+    os_critical_exit();
+}
+
 bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_t group)
 {
     for (size_t i = 0; i < count; i++) {

@@ -101,6 +101,10 @@ const gpio_line_t *board_status_led(void);
  *  events (QTimeEvt_armX counts ticks of configTICK_RATE_HZ). */
 uint32_t board_ms_to_ticks(uint32_t ms);
 
+/** LR5: kernel ticks since the start of the scheduler (the clock of the QP
+ *  time events), for periods on a grid of ticks. */
+uint32_t board_ticks(void);
+
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 

@@ -29,6 +29,9 @@ typedef struct {
     l3gd20_t gyro;
     bmp180_t baro;
     bool acc_ok, gyro_ok, baro_ok; /* device initialised */
+    /* LR5: the Imu AO owns the LSM303D and the L3GD20 and probes them itself;
+     * sensors_recover() then looks after the barometer only. */
+    bool imu_owned;
     uint8_t acc_failures, gyro_failures, baro_failures; /* in a row */
     const i2c_bus_t *bus;
     const sys_clock_t *clk;
