@@ -14,6 +14,7 @@ typedef struct {
     const i2c_bus_t *bus;
     lsm303d_t acc;
     l3gd20_t gyro;
+    bmp180_t baro;
     uint8_t failures; /* failed exchanges in a row */
 } I2cBus;
 
@@ -41,6 +42,31 @@ static QState I2cBus_initial(I2cBus * const me, void const * const par)
     return Q_TRAN(&I2cBus_serving);
 }
 
+/* BMP180: the three exchanges of a measurement. The conversion time is not
+ * waited for here: the reply tells the client how long to wait (wait_ms) and
+ * the client asks again with a time event, so the bus stays free meanwhile. */
+static bus_status_t baro_init(I2cBus * const me)
+{
+    const bus_status_t st = bmp180_init(&me->baro, me->bus, BOARD_ADDR_BMP180, board_clock());
+    if (st == BUS_OK) {
+        /* Eight samples per measurement: about 0.25 m of noise for the 5 m of FR-04.
+         * The longer conversion costs nothing, it is not waited for. */
+        me->baro.oss = BMP180_OSS_8;
+    }
+    return st;
+}
+
+static bus_status_t baro_step(I2cBus * const me, I2cDoneEvt * const d, bus_status_t st)
+{
+    d->wait_ms = st == BUS_OK ? bmp180_remaining_ms(&me->baro) : 0U;
+    return st;
+}
+
+static bus_status_t baro_collect(I2cBus * const me, I2cDoneEvt * const d)
+{
+    return baro_step(me, d, bmp180_poll(&me->baro, &d->air, &d->done));
+}
+
 /* One exchange of a driver: the RTC step of the owner (≈ 0.9 ms at 100 kHz). */
 static bus_status_t exchange(I2cBus * const me, uint8_t op, I2cDoneEvt * const d)
 {
@@ -55,6 +81,12 @@ static bus_status_t exchange(I2cBus * const me, uint8_t op, I2cDoneEvt * const d
         return lsm303d_read_mag_mgauss(&me->acc, &d->v);
     case I2C_BUS_GYRO:
         return l3gd20_read_mdps(&me->gyro, &d->v);
+    case I2C_BUS_BARO_INIT:
+        return baro_init(me);
+    case I2C_BUS_BARO_START:
+        return baro_step(me, d, bmp180_start(&me->baro));
+    case I2C_BUS_BARO_COLLECT:
+        return baro_collect(me, d);
     default:
         return BUS_ERR_PARAM;
     }
@@ -75,7 +107,10 @@ static I2cDoneEvt *new_done(void)
 {
     I2cDoneEvt * const d = Q_NEW(I2cDoneEvt, I2C_DONE_SIG);
     d->fresh = false;
+    d->done = false;
+    d->wait_ms = 0U;
     d->v = (vec3_t){ 0, 0, 0 };
+    d->air = (bmp180_data_t){ 0, 0 };
     return d;
 }
 
