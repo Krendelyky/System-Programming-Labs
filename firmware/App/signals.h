@@ -27,6 +27,11 @@ enum AppSignals {
     IMU_START_SIG,                    /* start-up over: Imu may use the bus */
     IMU_TICK_SIG,                     /* time event of Imu: next 10 ms period */
     IMU_RETRY_SIG,                    /* time event of Imu: probe lost devices */
+    ENV_START_SIG,                    /* start-up over: Env may use the bus */
+    ENV_TICK_SIG,                     /* time event of Env: next measurement */
+    ENV_READY_SIG,                    /* time event of Env: the conversion is done */
+    ENV_RETRY_SIG,                    /* time event of Env: probe the lost BMP180 */
+    ENV_RESTART_SIG,                  /* console -> Env: forget the measurement (static) */
 
     MAX_SIG
 };

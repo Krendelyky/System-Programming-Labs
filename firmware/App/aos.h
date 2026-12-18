@@ -10,6 +10,7 @@
  *  resource runs above all its clients (docs/qp-design.md). */
 #define I2C_BUS_PRIO   9U
 #define IMU_PRIO       8U
+#define ENV_PRIO       5U
 #define HEARTBEAT_PRIO 1U
 #define CONSOLE_PRIO   3U
 
@@ -17,7 +18,7 @@
 void aos_start(void);
 
 /** LR5, until the start-up moves into the AOs (step 6): the start-up of LR4
- *  (self-test, sensors_init) is over, the AOs may use the buses. Called from
+ *  (self-test, sensors_init) is over, Imu and Env may use the buses. Called from
  *  the start-up task once app_run() returns. */
 void aos_go(void);
 
