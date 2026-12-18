@@ -18,9 +18,10 @@
 
 #define LINE_MAX BOARD_CONSOLE_LINE_MAX
 
-/* SPI2 dividers (APB1 42 MHz): 4 -> 10.5 MHz, 32 -> 1.3125 MHz for the analyzer. */
-#define SPI_DIV_FAST 4U
-#define SPI_DIV_SLOW 32U
+/* SPI2 dividers (APB1 42 MHz): 4 -> 10.5 MHz, 32 -> 1.3125 MHz for the analyzer.
+ * LR5 step 8: set by the Journal, the owner of SPI2, between its flash steps. */
+#define SPI_DIV_FAST "4"
+#define SPI_DIV_SLOW "32"
 
 static cli_product_t product;
 
@@ -90,12 +91,6 @@ static void cmd_help(void)
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
     out("          log, dump <n>, stats, stats_reset, mem, tasks, trace, swcost, tickcost");
-}
-
-static void cmd_spi_speed(uint16_t div)
-{
-    bus_status_t st = board_spi_flash_set_clock_div(div);
-    out("CAP,spi2_speed,%s,prescaler=%u", cap_status(st), (unsigned)div);
 }
 
 /* OV7670 CLKRC: internal clock = XCLK / (n + 1); slows PCLK for the analyzer. */
@@ -265,9 +260,9 @@ void cli_exec(const char *s)
     } else if (strcmp(s, "bad_addr") == 0) {
         i2c_command(I2C_CMD_BAD_ADDR, 0U);
     } else if (strcmp(s, "spi_slow") == 0) {
-        cmd_spi_speed(SPI_DIV_SLOW);
+        flash_command(FLASH_CMD_SPI_SPEED, SPI_DIV_SLOW);
     } else if (strcmp(s, "spi_fast") == 0) {
-        cmd_spi_speed(SPI_DIV_FAST);
+        flash_command(FLASH_CMD_SPI_SPEED, SPI_DIV_FAST);
     } else if (strncmp(s, "cam_clk ", 8) == 0) {
         cmd_cam_clk(s + 8);
     } else if (strcmp(s, "snap") == 0) {
