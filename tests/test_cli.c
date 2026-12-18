@@ -366,67 +366,34 @@ static void test_unknown_and_empty(void)
     TEST_ASSERT_EQUAL_STRING("unknown command: reboot (try help)\r\n", out());
 }
 
-static void poll_all(void)
-{
-    for (int i = 0; i < 64; i++) {
-        cli_poll();
-    }
-}
-
 static void test_start_prints_prompt(void)
 {
     cli_start();
     TEST_ASSERT_EQUAL_STRING("\r\nconsole ready, type help\r\n> ", out());
 }
 
-/* CR LF counts once; backspace edits; the line is echoed only on Enter. */
-static void test_poll_line_editing(void)
+/* LR5: the line comes edited from the USART2 interrupt (test_line_edit.c); it
+ * is echoed whole, run, and a new prompt follows. */
+static void test_line_is_echoed_and_run(void)
 {
-    cli_start();
-    fake_board_reset();
-    fake_board_type("uarx\bt\r\n");
-    poll_all();
+    cli_line("uart", false);
     TEST_ASSERT_EQUAL_STRING("uart\r\nCAP,uart,OK,text=UART 0123456789 ABCDEF\r\n> ", out());
-}
-
-static void test_poll_ignores_control_bytes_and_overflow(void)
-{
-    cli_start();
-    fake_board_reset();
-    fake_board_type("\x01\x7f");
-    fake_board_type("0123456789012345678901234567890123456789\r");
-    poll_all();
-    /* The buffer takes 31 characters: a longer line is not run at all. */
-    TEST_ASSERT_EQUAL_STRING("line too long, ignored\r\n> ", out());
-
-    /* Erased back to a fitting length, it runs again. */
-    fake_board_reset();
-    fake_board_type("uart                             "); /* 33 characters */
-    for (int i = 0; i < 29; i++) {
-        fake_board_type("\b");
-    }
-    fake_board_type("\r");
-    poll_all();
-    TEST_ASSERT_NOT_NULL(strstr(out(), "CAP,uart,OK"));
-}
-
-static void test_poll_without_input_does_not_wait(void)
-{
-    TEST_ASSERT_FALSE(cli_poll());
-    TEST_ASSERT_EQUAL_STRING("", out());
-    TEST_ASSERT_EQUAL_UINT32(0, fake_board_clock.now_ms);
-}
-
-/* Two typed lines: the second one waits for the next pass of the main loop. */
-static void test_poll_runs_one_command_per_pass(void)
-{
-    cli_start();
-    fake_board_reset();
-    fake_board_type("uart\ruart\r");
-    TEST_ASSERT_TRUE(cli_poll());
     TEST_ASSERT_EQUAL(2, fake_board_marker.writes);
-    TEST_ASSERT_TRUE(cli_poll());
-    TEST_ASSERT_EQUAL(4, fake_board_marker.writes);
+}
+
+/* Only the start of a longer line arrived: not run, not echoed. */
+static void test_too_long_line_is_not_run(void)
+{
+    cli_line("0123456789012345678901234567890", true);
+    TEST_ASSERT_EQUAL_STRING("line too long, ignored\r\n> ", out());
+    TEST_ASSERT_EQUAL(0, fake_board_marker.writes);
+}
+
+/* An empty line only gets a new prompt. */
+static void test_empty_line_prompts_again(void)
+{
+    cli_line("", false);
+    TEST_ASSERT_EQUAL_STRING("\r\n> ", out());
 }
 
 static void clear(void)
@@ -516,13 +483,9 @@ static void test_seal_blocks_changes_until_the_right_password(void)
 static void test_passwords_are_not_echoed(void)
 {
     bind_product();
-    cli_start();
+    cli_line("seal topsecret", false);
     clear();
-    fake_board_type("seal topsecret\r");
-    poll_all();
-    clear();
-    fake_board_type("unseal topsecret\r");
-    poll_all();
+    cli_line("unseal topsecret", false);
     TEST_ASSERT_NOT_NULL(strstr(out(), "unseal ****\r\n"));
     TEST_ASSERT_NULL(strstr(out(), "topsecret"));
 }
@@ -589,7 +552,7 @@ static void test_stats_and_reset(void)
     cli_exec("stats");
     TEST_ASSERT_NULL(strstr(out(), "name=loop")); /* LR4: no super loop */
     TEST_ASSERT_NOT_NULL(strstr(out(), "LOAD pct=0 max_pct=0\r\n"));
-    TEST_ASSERT_NOT_NULL(strstr(out(), "COUNT sensor_errors=0 events_dropped=0 rx_lost=3\r\n"));
+    TEST_ASSERT_NOT_NULL(strstr(out(), "COUNT sensor_errors=0 events_dropped=0 rx_lost=3 print_lost=0\r\n"));
     TEST_ASSERT_NOT_NULL(strstr(out(), "COUNT snap_taken=0 "));
     clear();
     cli_exec("stats_reset");
@@ -685,10 +648,9 @@ int main(void)
     RUN_TEST(test_cam_exp_silent_camera);
     RUN_TEST(test_unknown_and_empty);
     RUN_TEST(test_start_prints_prompt);
-    RUN_TEST(test_poll_line_editing);
-    RUN_TEST(test_poll_ignores_control_bytes_and_overflow);
-    RUN_TEST(test_poll_without_input_does_not_wait);
-    RUN_TEST(test_poll_runs_one_command_per_pass);
+    RUN_TEST(test_line_is_echoed_and_run);
+    RUN_TEST(test_too_long_line_is_not_run);
+    RUN_TEST(test_empty_line_prompts_again);
     RUN_TEST(test_product_commands_need_the_application);
     RUN_TEST(test_config_lists_state_and_thresholds);
     RUN_TEST(test_changes_are_applied_and_stored);

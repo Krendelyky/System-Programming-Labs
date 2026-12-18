@@ -51,13 +51,11 @@ static void test_start_ends_with_console_prompt(void)
     TEST_ASSERT_EQUAL_STRING(tail, fake_board_console + fake_board_console_len - strlen(tail));
 }
 
-/* The main loop serves the console: one typed line runs one command. */
-static void test_tick_serves_the_console(void)
+/* LR5: a line from the Console AO runs one command, as the "console" entry of
+ * the task table. */
+static void test_console_line_runs_one_command(void)
 {
-    fake_board_type("uart\r");
-    for (int i = 0; i < 6; i++) {
-        app_tick();
-    }
+    app_console_line("uart", false);
     TEST_ASSERT_EQUAL_STRING("uart\r\nCAP,uart,OK,text=UART 0123456789 ABCDEF\r\n> ",
                              fake_board_console);
 }
@@ -297,7 +295,7 @@ int main(void)
     RUN_TEST(test_start_prints_banner_selftest_and_summary);
     RUN_TEST(test_start_resets_camera_first);
     RUN_TEST(test_start_ends_with_console_prompt);
-    RUN_TEST(test_tick_serves_the_console);
+    RUN_TEST(test_console_line_runs_one_command);
     RUN_TEST(test_tick_logs_queued_events);
     RUN_TEST(test_events_reach_the_journal);
     RUN_TEST(test_marker_spans_incident_to_snapshot);

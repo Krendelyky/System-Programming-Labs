@@ -11,7 +11,7 @@
  *           seal <password>, unseal <password>. Replies start with CFG,.
  * Reports:  log (journal, newest first), dump <n> (snapshot of record n as hex),
  *           stats (STAT, LOAD and COUNT lines), stats_reset, mem (RAM use,
- *           MEM line). A dump blocks the loop for seconds at 115200 baud.
+ *           MEM line). A dump holds up the Console AO for seconds at 115200 baud.
  */
 #ifndef APP_CLI_H
 #define APP_CLI_H
@@ -45,12 +45,12 @@ typedef struct {
 /* Connects the product commands; without it they answer err=UNAVAILABLE. */
 void cli_bind(const cli_product_t *product);
 
-/* Empties the line buffer and prints the "console ready" banner and prompt. */
+/* Prints the "console ready" banner and prompt. */
 void cli_start(void);
 
-/* Takes the console bytes that have arrived, without waiting: editing, echo on
- * Enter, execution of at most one command, new prompt. True if any byte came. */
-bool cli_poll(void);
+/* LR5: one typed line from the Console AO (edited by the USART2 interrupt):
+ * echo, the command, new prompt. A too long line is refused, not run. */
+void cli_line(const char *text, bool too_long);
 
 /* Runs one command line (no terminator). Unknown commands print a hint. */
 void cli_exec(const char *line);

@@ -5,6 +5,8 @@
 #ifndef APP_APP_H
 #define APP_APP_H
 
+#include <stdbool.h>
+
 #include "button.h"
 #include "events.h"
 #include "journal.h"
@@ -19,6 +21,10 @@ void app_start(void);
 /* Host tests: every due task of the table in app.c runs once, in table order.
  * On the board the OS tasks run their groups themselves. */
 void app_tick(void);
+
+/* LR5: one typed line, from the Console AO (or a host test): runs it as the
+ * "console" entry of the task table, so stats keep its STAT line. */
+void app_console_line(const char *text, bool too_long);
 
 /* The event queue of the running application (valid after app_start()). */
 events_t *app_events(void);

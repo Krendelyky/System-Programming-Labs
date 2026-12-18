@@ -330,14 +330,14 @@ void board_mem_read(board_mem_t *m)
 }
 
 /* LR4: the buses App/ gets are the HAL ones behind a mutex per transaction
- * (several tasks share them); the console has a mutex per write. */
+ * (several tasks share them). LR5: the console has no mutex any more, its one
+ * writer is the Console AO (board_console_tx_put). */
 static i2c_bus_t i2c_sensors_hal, i2c_sensors;
 static spi_dev_t spi_flash_hal, spi_flash;
 static bus_lock_i2c_t i2c_sensors_lock = { .inner = &i2c_sensors_hal,
                                            .timeout_ms = BOARD_BUS_LOCK_TIMEOUT_MS };
 static bus_lock_spi_t spi_flash_lock = { .inner = &spi_flash_hal,
                                          .timeout_ms = BOARD_BUS_LOCK_TIMEOUT_MS };
-static os_mutex_t console_lock;
 static sys_clock_t clock_ms;
 static gpio_line_t cam_reset;
 static gpio_line_t cam_pwdn;
@@ -358,7 +358,6 @@ void board_init(void)
      * not block (os.h). */
     i2c_sensors_lock.lock = os_mutex_create();
     spi_flash_lock.lock = os_mutex_create();
-    console_lock = os_mutex_create();
     bus_lock_i2c_bind(&i2c_sensors, &i2c_sensors_lock);
     bus_lock_spi_bind(&spi_flash, &spi_flash_lock);
     bus_hal_clock_bind(&clock_ms);
@@ -535,28 +534,26 @@ uint32_t board_ms_to_ticks(uint32_t ms)
     return t == 0U ? 1U : (uint32_t)t;
 }
 
-/* A fatal hook writes with interrupts off or from an exception: no mutex can
- * be waited for there, and whoever held it will never run again anyway. */
-static bool console_can_lock(void)
-{
-    return console_lock != NULL && __get_IPSR() == 0U && __get_PRIMASK() == 0U;
-}
-
+/*
+ * LR5: only before the Console prints (the RTOS,OK line of the start task) and
+ * in the fatal handlers, with interrupts off. A fatal write first sends what is
+ * still in the transmit ring, by polling, so the lines before it are kept.
+ */
 void board_console_write(const char *buf, size_t len)
 {
     if (__get_IPSR() != 0U || __get_PRIMASK() != 0U) {
         tx_drain_polling();
+    } else {
+        while (tx_active) {
+            board_console_tx_wait();
+        }
     }
-    const bool locked = console_can_lock() && os_mutex_take(console_lock, OS_WAIT_FOREVER);
     /* Long writes go out in chunks: the HAL length is 16-bit. */
     while (len > 0U) {
         uint16_t chunk = len > UINT16_MAX ? UINT16_MAX : (uint16_t)len;
         (void)HAL_UART_Transmit(BOARD_CONSOLE_UART, (const uint8_t *)buf, chunk, HAL_MAX_DELAY);
         buf += chunk;
         len -= chunk;
-    }
-    if (locked) {
-        os_mutex_give(console_lock);
     }
 }
 

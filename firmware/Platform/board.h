@@ -104,9 +104,10 @@ uint32_t board_ms_to_ticks(uint32_t ms);
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 
-/** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1).
- *  LR4: one call goes out whole, never mixed with the output of another task:
- *  write a line together with its CR LF. Blocks while another task writes. */
+/** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1),
+ *  waiting until they are sent. LR5: not for the product, which prints through
+ *  the Console AO; only before the Console prints (the start task) and in the
+ *  fatal handlers with interrupts off (sends the transmit ring first). */
 void board_console_write(const char *buf, size_t len);
 
 /** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1.

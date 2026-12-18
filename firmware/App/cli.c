@@ -7,6 +7,7 @@
 
 #include "board.h"
 #include "bmp180.h"
+#include "console.h"
 #include "crc32.h"
 #include "marker.h"
 #include "metrics.h"
@@ -15,7 +16,7 @@
 #include "selftest.h"
 #include "w25q.h"
 
-#define LINE_MAX 32U
+#define LINE_MAX BOARD_CONSOLE_LINE_MAX
 
 /* Last 4 KiB sector of the W25Q32: the only place the console ever erases. */
 #define FLASH_TEST_ADDR  0x3FF000UL
@@ -32,18 +33,18 @@
 #define SPI_DIV_FAST 4U
 #define SPI_DIV_SLOW 32U
 
-static char line_buf[LINE_MAX];
-static unsigned line_len;
-static size_t line_excess; /* characters that did not fit */
 static cli_product_t product;
 
+/* LR5: the commands run in the Console AO, the only writer of the transmit
+ * ring: their output goes straight in, waiting while the ring is full. The
+ * PRINTs of other tasks wait in the Console queue meanwhile, so a reply is
+ * never split by them. */
 static void out_raw(const char *s)
 {
-    board_console_write(s, strlen(s));
+    console_reply(s, strlen(s));
 }
 
-/* The line and its CR LF in one write: under the OS other tasks print too, and
- * the console mutex keeps one write together (LR4). */
+/* The line and its CR LF in one piece. */
 __attribute__((format(printf, 1, 2)))
 static void out(const char *fmt, ...)
 {
@@ -416,9 +417,9 @@ static void cmd_dump(const char *arg)
 static void cmd_stats(void)
 {
     sched_report(product.sched, print_line, NULL);
-    out("COUNT sensor_errors=%lu events_dropped=%lu rx_lost=%lu",
+    out("COUNT sensor_errors=%lu events_dropped=%lu rx_lost=%lu print_lost=%lu",
         (unsigned long)product.sensors->errors, (unsigned long)product.events->dropped,
-        (unsigned long)board_console_overflows());
+        (unsigned long)board_console_overflows(), (unsigned long)console_print_lost());
     out("COUNT journal_written=%lu journal_dropped=%lu journal_errors=%lu",
         (unsigned long)product.journal->written, (unsigned long)product.journal->dropped,
         (unsigned long)product.journal->errors);
@@ -587,8 +588,6 @@ void cli_exec(const char *s)
 
 void cli_start(void)
 {
-    line_len = 0;
-    line_excess = 0;
     out_raw("\r\n");
     out("console ready, type help");
     out_raw("> ");
@@ -606,55 +605,15 @@ static void echo(const char *s)
     }
 }
 
-/* Returns true when the byte completed a line and a command ran. */
-static bool take_byte(int c)
+void cli_line(const char *text, bool too_long)
 {
-    if (c == '\r' || c == '\n') {
-        if (line_len == 0U && c == '\n') {
-            return false; /* second half of CR LF */
-        }
-        line_buf[line_len] = '\0';
-        if (line_excess != 0U) {
-            /* Running the part that fitted would do something else than asked.
-             * Not echoed: it may be a password. */
-            out("line too long, ignored");
-        } else {
-            echo(line_buf); /* the whole line: per-char echo loses RX bytes at 115200 */
-            cli_exec(line_buf);
-        }
-        line_len = 0;
-        line_excess = 0;
-        out_raw("> ");
-        return true;
+    if (too_long) {
+        /* Running the part that fitted would do something else than asked.
+         * Not echoed: it may be a password. */
+        out("line too long, ignored");
+    } else {
+        echo(text); /* the whole line: per-char echo loses RX bytes at 115200 */
+        cli_exec(text);
     }
-    if (c == 8 || c == 127) {
-        if (line_excess != 0U) {
-            line_excess--;
-        } else if (line_len > 0U) {
-            line_len--;
-        }
-    } else if (c >= 32 && c < 127) {
-        if (line_len < LINE_MAX - 1U) {
-            line_buf[line_len++] = (char)c;
-        } else {
-            line_excess++;
-        }
-    }
-    return false;
-}
-
-bool cli_poll(void)
-{
-    bool received = false;
-    for (unsigned i = 0; i < LINE_MAX; i++) {
-        int c = board_console_getc(0);
-        if (c < 0) {
-            break;
-        }
-        received = true;
-        if (take_byte(c)) {
-            break; /* one command per pass: the other tasks get their turn */
-        }
-    }
-    return received;
+    out_raw("> ");
 }

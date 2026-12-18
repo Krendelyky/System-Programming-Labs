@@ -12,11 +12,12 @@
 #include <string.h>
 
 #include "board.h"
+#include "console.h"
 #include "os.h"
 
 static events_t *exp_events;
 
-/* "EXP,<name>,..." in one console write. */
+/* "EXP,<name>,..." as one console line. */
 __attribute__((format(printf, 1, 2)))
 static void exp_line(const char *fmt, ...)
 {
@@ -27,15 +28,9 @@ static void exp_line(const char *fmt, ...)
     }
     va_list args;
     va_start(args, fmt);
-    const int m = vsnprintf(&buf[n], sizeof buf - 2U - (size_t)n, fmt, args);
+    (void)vsnprintf(&buf[n], sizeof buf - 2U - (size_t)n, fmt, args);
     va_end(args);
-    size_t len = (size_t)n + (m < 0 ? 0U : (size_t)m);
-    if (len > sizeof buf - 3U) {
-        len = sizeof buf - 3U;
-    }
-    buf[len] = '\r';
-    buf[len + 1U] = '\n';
-    board_console_write(buf, len + 2U);
+    console_print(buf); /* LR5: a PRINT event, cut to CONSOLE_PRINT_MAX */
 }
 
 /* Keeps the CPU for us microseconds without blocking (work, not waiting). */
