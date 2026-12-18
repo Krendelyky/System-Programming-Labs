@@ -15,6 +15,7 @@
 #include <stdbool.h>
 
 #include "bus.h"
+#include "qpc.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -119,6 +120,27 @@ bool board_console_wait(uint32_t timeout_ms);
 
 /** Console bytes lost since boot: receive buffer full or UART overrun. */
 uint32_t board_console_overflows(void);
+
+/** LR5: longest command line with its NUL (Platform/line_edit.h). */
+#define BOARD_CONSOLE_LINE_MAX 32U
+
+/** LR5: a typed command line, posted by the USART2 interrupt. A dynamic event
+ *  from the QP pools (Q_NEW_X_FROM_ISR): the receiver lets QP recycle it. */
+typedef struct {
+    QEvt super;
+    uint8_t len;   /* characters in text, without the NUL */
+    bool too_long; /* only the start of a longer line: not to be run */
+    char text[BOARD_CONSOLE_LINE_MAX];
+} board_line_evt_t;
+
+/**
+ * LR5: from now on the interrupt edits the received bytes into lines itself and
+ * posts every complete line to ao as a board_line_evt_t with signal sig, instead
+ * of handing the bytes to board_console_getc(). Call once, from a task. A line
+ * that finds no free event or no room in the queue of ao is lost: its bytes and
+ * the line end are added to board_console_overflows().
+ */
+void board_console_lines_to(QActive *ao, QSignal sig);
 
 /**
  * Change the SPI2 clock divider of the flash bus (APB1 42 MHz / div).

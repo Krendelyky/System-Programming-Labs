@@ -10,8 +10,11 @@
 #include "board_config.h"
 #include "bus_hal.h"
 #include "bus_lock.h"
+#include "line_edit.h"
 #include "mem_scan.h"
 #include "os.h"
+
+#include <string.h>
 
 /* An interrupt that calls ...FromISR() must not be above the kernel's limit
  * (numerically smaller), or the port's configASSERT stops the firmware. */
@@ -49,6 +52,44 @@ static StreamBufferHandle_t rx_stream;
 static volatile uint32_t rx_lost; /* buffer full, hardware overrun or no kernel yet */
 static int rx_peeked = -1;        /* byte taken by board_console_wait(), reader only */
 
+/*
+ * LR5: once an AO takes the lines (board_console_lines_to), the interrupt edits
+ * the bytes itself and posts each complete line as one event, so the AO never
+ * waits for a byte. Margins keep the last free events and queue entries for
+ * the posts that must not fail (TX_DONE, the prints of other AOs).
+ */
+#define LINE_POOL_MARGIN  2U
+#define LINE_QUEUE_MARGIN 2U
+
+_Static_assert(BOARD_CONSOLE_LINE_MAX == LINE_EDIT_MAX, "line event and line editor differ");
+
+static line_edit_t rx_line;      /* the interrupt only */
+static QActive *volatile line_ao; /* NULL: bytes go to rx_stream (LR4) */
+static QSignal line_sig;
+
+static void rx_line_byte(uint8_t byte, BaseType_t *woken)
+{
+    if (!line_edit_put(&rx_line, byte)) {
+        return;
+    }
+    const uint32_t bytes = (uint32_t)rx_line.len + 1U; /* with the line end */
+    board_line_evt_t *e;
+    Q_NEW_X_FROM_ISR(e, board_line_evt_t, LINE_POOL_MARGIN, (enum_t)line_sig);
+    if (e == NULL) {
+        rx_lost += bytes;
+    } else {
+        e->len = rx_line.len;
+        e->too_long = line_edit_too_long(&rx_line);
+        memcpy(e->text, rx_line.text, (size_t)rx_line.len + 1U);
+        /* On failure the port recycles the event itself. */
+        QActive *const ao = line_ao;
+        if (!QACTIVE_POST_X_FROM_ISR(ao, &e->super, LINE_QUEUE_MARGIN, woken, NULL)) {
+            rx_lost += bytes;
+        }
+    }
+    line_edit_clear(&rx_line);
+}
+
 void BOARD_CONSOLE_IRQHandler(void)
 {
     USART_TypeDef *uart = BOARD_CONSOLE_UART->Instance;
@@ -64,11 +105,23 @@ void BOARD_CONSOLE_IRQHandler(void)
         return;
     }
     BaseType_t woken = pdFALSE;
-    if (rx_stream == NULL || xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED ||
-        xStreamBufferSendFromISR(rx_stream, &byte, 1, &woken) != 1U) {
+    if (xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED) {
+        rx_lost++; /* no ...FromISR() call before the kernel runs */
+    } else if (line_ao != NULL) {
+        rx_line_byte(byte, &woken);
+    } else if (rx_stream == NULL || xStreamBufferSendFromISR(rx_stream, &byte, 1, &woken) != 1U) {
         rx_lost++;
     }
     portYIELD_FROM_ISR(woken);
+}
+
+void board_console_lines_to(QActive *ao, QSignal sig)
+{
+    taskENTER_CRITICAL();
+    line_edit_clear(&rx_line);
+    line_sig = sig;
+    line_ao = ao;
+    taskEXIT_CRITICAL();
 }
 
 /* B1: the handler App/ registered; read by the interrupt only. */
