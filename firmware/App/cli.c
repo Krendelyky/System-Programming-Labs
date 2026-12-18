@@ -6,12 +6,14 @@
 #include <string.h>
 
 #include "board.h"
+#include "camera.h"
 #include "console.h"
 #include "controller.h"
 #include "flash_cmd.h"
 #include "i2c_bus.h"
 #include "journal_ao.h"
 #include "marker.h"
+#include "signals.h"
 #include "metrics.h"
 
 #define LINE_MAX BOARD_CONSOLE_LINE_MAX
@@ -109,27 +111,23 @@ static void cmd_cam_clk(const char *arg)
 }
 
 /* One 160x120 frame, as the snapshot of an incident stores it, dumped as
- * IMG,<w>,<h> + one hex line per row + IMG_END (tools/cam_snap.py makes a PNG).
- * Blocks the loop for the frame (up to 0.8 s) and ~5 s of UART output. */
-static uint8_t snap_buf[SNAPSHOT_SIZE];
-
-static void cmd_snap(void)
+ * IMG,<w>,<h> + one hex line per row + IMG_END (tools/cam_snap.py makes a PNG):
+ * ~5 s of UART output. */
+static void print_snap(bus_status_t st, const board_cam_frame_info_t *info, const uint8_t *frame)
 {
-    board_cam_frame_info_t info;
-    const bus_status_t st = board_camera_read(snap_buf, sizeof snap_buf, 4U, &info);
     out("CAP,cam_snap,%s,w=%u,h=%u,wait_us=%lu,frame_us=%lu,lines=%u,bytes_min=%u,"
         "bytes_max=%u,vsync_glitch=%u,err=%s",
-        cap_status(st), SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT, (unsigned long)info.wait_us,
-        (unsigned long)info.frame_us, (unsigned)info.lines, (unsigned)info.bytes_min,
-        (unsigned)info.bytes_max, (unsigned)info.vsync_glitches, bus_status_str(st));
-    if (st != BUS_OK) {
+        cap_status(st), SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT, (unsigned long)info->wait_us,
+        (unsigned long)info->frame_us, (unsigned)info->lines, (unsigned)info->bytes_min,
+        (unsigned)info->bytes_max, (unsigned)info->vsync_glitches, bus_status_str(st));
+    if (st != BUS_OK || frame == NULL) {
         return;
     }
     static const char hex[] = "0123456789ABCDEF";
     char row[SNAPSHOT_WIDTH * 2U + 3U];
     out("IMG,%u,%u", SNAPSHOT_WIDTH, SNAPSHOT_HEIGHT);
     for (unsigned r = 0; r < SNAPSHOT_HEIGHT; r++) {
-        const uint8_t *p = &snap_buf[r * SNAPSHOT_WIDTH];
+        const uint8_t *p = &frame[r * SNAPSHOT_WIDTH];
         for (unsigned i = 0; i < SNAPSHOT_WIDTH; i++) {
             row[2U * i] = hex[p[i] >> 4];
             row[2U * i + 1U] = hex[p[i] & 0x0FU];
@@ -140,6 +138,29 @@ static void cmd_snap(void)
         out_raw(row);
     }
     out("IMG_END");
+}
+
+/* LR5 step 8: the frame pins and the frame buffer belong to the Camera AO: it
+ * takes the frame and lends the buffer (SNAP_DONE, cli_event); the Console
+ * prints it and gives it back. Without the Camera (host tests) the frame is
+ * read here into the snapshot buffer. */
+static void cmd_snap(void)
+{
+    if (camera_snap()) {
+        return;
+    }
+    if (AO_Camera->prio != 0U) {
+        out("camera busy, command dropped");
+        return;
+    }
+    if (product.snapshot == NULL) {
+        out("CFG,FAIL,err=UNAVAILABLE");
+        return;
+    }
+    board_cam_frame_info_t info;
+    const bus_status_t st =
+        board_camera_read(product.snapshot->frame, sizeof product.snapshot->frame, 4U, &info);
+    print_snap(st, &info, product.snapshot->frame);
 }
 
 /* ------------------------------------------------------- product commands */
@@ -271,6 +292,18 @@ void cli_exec(const char *s)
     }
 
     marker_release();
+}
+
+void cli_event(QEvt const *e)
+{
+    if (e->sig != SNAP_DONE_SIG) {
+        return;
+    }
+    const SnapDoneEvt *d = (const SnapDoneEvt *)e;
+    print_snap((bus_status_t)d->status, &d->info, d->frame);
+    if (d->frame != NULL) {
+        camera_snap_done(); /* printed: the buffer is the Camera's again */
+    }
 }
 
 void cli_start(void)

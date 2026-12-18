@@ -22,6 +22,7 @@ typedef struct {
     snapshot_t *snap;
     const camera_meter_t *meter;
     event_t pending; /* the incident whose picture is under way */
+    bool for_console; /* the frame under way is the snap command's */
 } Camera;
 
 static Camera l_camera;
@@ -44,6 +45,39 @@ void Camera_ctor(QActive *bus, snapshot_t *snap, const camera_meter_t *meter)
     me->bus = bus;
     me->snap = snap;
     me->meter = meter;
+    me->for_console = false;
+}
+
+bool camera_snap(void)
+{
+    static const QEvt snap = QEVT_INITIALIZER(CAMERA_SNAP_SIG);
+    if (l_camera.super.prio == 0U) {
+        return false;
+    }
+    return QACTIVE_POST_X(AO_Camera, &snap, 1U, (void *)0);
+}
+
+void camera_snap_done(void)
+{
+    static const QEvt done = QEVT_INITIALIZER(STORE_DONE_SIG);
+    QACTIVE_POST(AO_Camera, &done, (void *)0);
+}
+
+/* The answer to snap; true if the frame went with it (the Console has it). */
+static bool snap_done(Camera * const me, bus_status_t st, const board_cam_frame_info_t *info,
+                      const uint8_t *frame)
+{
+    SnapDoneEvt * const d = Q_NEW_X(SnapDoneEvt, 1U, SNAP_DONE_SIG);
+    if (d == NULL) {
+        return false;
+    }
+    d->status = (uint8_t)st;
+    d->info = info != NULL ? *info : (board_cam_frame_info_t){ 0 };
+    d->frame = st == BUS_OK ? frame : NULL;
+    if (!QACTIVE_POST_X(AO_Console, &d->super, 2U, &me->super)) {
+        return false; /* recycled by QP */
+    }
+    return d->frame != NULL;
 }
 
 /* ---------------------------------------------------------------- actions */
@@ -148,6 +182,9 @@ static QState Camera_active(Camera * const me, QEvt const * const e)
             record_without_picture(me, &Q_EVT_CAST(IncidentEvt)->event);
         }
         return Q_HANDLED();
+    case CAMERA_SNAP_SIG: /* a picture is under way: no frame for the console */
+        (void)snap_done(me, BUS_ERR_BUSY, NULL, NULL);
+        return Q_HANDLED();
     default:
         return Q_SUPER(&QHsm_top);
     }
@@ -157,6 +194,12 @@ static QState Camera_active(Camera * const me, QEvt const * const e)
 static QState Camera_idle(Camera * const me, QEvt const * const e)
 {
     switch (e->sig) {
+    case Q_ENTRY_SIG:
+        me->for_console = false;
+        return Q_HANDLED();
+    case CAMERA_SNAP_SIG: /* no rate limit and no record: a frame to look at */
+        me->for_console = true;
+        return Q_TRAN(&Camera_waiting);
     case INCIDENT_SIG: {
         if (!is_incident(e)) {
             return Q_HANDLED();
@@ -189,11 +232,16 @@ static QState Camera_waiting(Camera * const me, QEvt const * const e)
         return Q_HANDLED();
     case CAMERA_FRAME_SIG: {
         const uint64_t start_us = board_micros();
+        board_cam_frame_info_t info;
         const bus_status_t st =
-            board_camera_read_started(me->snap->frame, sizeof me->snap->frame, 4U, (void *)0);
+            board_camera_read_started(me->snap->frame, sizeof me->snap->frame, 4U, &info);
         if (st == BUS_ERR_BUSY) { /* got the CPU too late: the next frame */
             board_camera_wait_frame(true);
             return Q_HANDLED();
+        }
+        if (me->for_console) {
+            return snap_done(me, st, &info, me->snap->frame) ? Q_TRAN(&Camera_storing)
+                                                             : Q_TRAN(&Camera_idle);
         }
         ran(me, CAMERA_SNAPSHOT, start_us);
         if (st != BUS_OK) {
@@ -216,6 +264,10 @@ static QState Camera_waiting(Camera * const me, QEvt const * const e)
         }
         return Q_HANDLED();
     case CAMERA_TIMEOUT_SIG:
+        if (me->for_console) {
+            (void)snap_done(me, BUS_ERR_TIMEOUT, NULL, NULL);
+            return Q_TRAN(&Camera_idle);
+        }
         me->snap->failed++;
         record_without_picture(me, &me->pending);
         return Q_TRAN(&Camera_idle);
@@ -224,7 +276,8 @@ static QState Camera_waiting(Camera * const me, QEvt const * const e)
     }
 }
 
-/* The Journal writes the frame: no new frame is taken over it. */
+/* The Journal writes the frame, or the Console prints the frame of snap: no
+ * new frame is taken over it. */
 static QState Camera_storing(Camera * const me, QEvt const * const e)
 {
     switch (e->sig) {

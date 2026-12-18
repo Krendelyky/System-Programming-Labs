@@ -19,6 +19,12 @@
  * every substate. The frame itself is read in one step with the scheduler
  * suspended for 0.39 s, the documented exception of docs/qp-design.md.
  *
+ * LR5 step 8: the console command snap comes as CAMERA_SNAP. In idle the next
+ * frame goes into the frame buffer without a record; the buffer is lent to the
+ * Console with SNAP_DONE and comes back with camera_snap_done() (STORE_DONE),
+ * so the Camera waits in storing meanwhile. Outside idle snap is answered at
+ * once with BUS_ERR_BUSY and no frame.
+ *
  * DBG_MARKER (FR-09 on the analyzer): the Controller holds it when it raises
  * an incident; the Camera releases it once that incident has its picture or is
  * refused.
@@ -26,8 +32,10 @@
 #ifndef APP_CAMERA_H
 #define APP_CAMERA_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
+#include "board.h"
 #include "qpc.h"
 #include "snapshot.h"
 
@@ -42,10 +50,26 @@ typedef struct {
     void *ctx;
 } camera_meter_t;
 
+/* The frame of snap for the Console (SNAP_DONE). */
+typedef struct {
+    QEvt super;
+    uint8_t status;             /* bus_status_t of the frame */
+    board_cam_frame_info_t info; /* timing of the frame */
+    const uint8_t *frame;       /* SNAPSHOT_SIZE bytes, lent; NULL: no frame */
+} SnapDoneEvt;
+
 extern QActive * const AO_Camera;
 
 /** Constructor: call once before QActive_start(). bus: the I2cBus AO (the
  *  exposure goes through it); snap: the frame buffer and its counters. */
 void Camera_ctor(QActive *bus, snapshot_t *snap, const camera_meter_t *meter);
+
+/** The snap command (from the Console): SNAP_DONE follows. False if the
+ *  Camera does not run (host tests) or it could not be posted. */
+bool camera_snap(void);
+
+/** The Console has printed the frame of a SNAP_DONE with a frame: the buffer
+ *  is the Camera's again. */
+void camera_snap_done(void);
 
 #endif /* APP_CAMERA_H */

@@ -48,10 +48,17 @@ static button_t button;
 
 static const char *console_pending;
 static bool console_pending_too_long;
+static QEvt const *console_pending_evt; /* LR5 step 8: a reply of another AO */
 
 static bool task_console(void *ctx)
 {
     (void)ctx;
+    if (console_pending_evt != NULL) {
+        QEvt const *e = console_pending_evt;
+        console_pending_evt = NULL;
+        cli_event(e);
+        return true;
+    }
     if (console_pending == NULL) {
         return false;
     }
@@ -67,6 +74,13 @@ void app_console_line(const char *text, bool too_long)
     console_pending_too_long = too_long;
     (void)sched_run_group(&sched, GROUP_CONSOLE);
     console_pending = NULL;
+}
+
+void app_console_event(QEvt const *e)
+{
+    console_pending_evt = e;
+    (void)sched_run_group(&sched, GROUP_CONSOLE);
+    console_pending_evt = NULL;
 }
 
 static bool task_accel(void *ctx)
@@ -321,7 +335,9 @@ static void started(void *ctx)
 {
     (void)ctx;
     experiments_start(); /* nothing unless built with EXP=<name> */
-    static const console_hooks_t console_hooks = { .start = cli_start, .line = app_console_line };
+    static const console_hooks_t console_hooks = {
+        .start = cli_start, .line = app_console_line, .event = app_console_event
+    };
     console_start(&console_hooks); /* banner, then the typed lines run */
     /* B1: the interrupt debounces, the Controller gets every accepted press as
      * BUTTON. Only now: a press before the start is no start signal. */

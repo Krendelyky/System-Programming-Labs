@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "camera.h"
+#include "console.h"
 #include "fake_board.h"
 #include "fake_flash.h"
 #include "i2c_bus.h"
@@ -40,6 +41,29 @@ static void journal_ran(void *ctx, uint64_t start_us, uint32_t spent_us)
 
 static const journal_meter_t journal_meter = { journal_ran, NULL };
 
+/* The Console runs too (LR5 step 8): it gets the frame of snap. */
+static SnapDoneEvt snap_reply;
+static unsigned snap_replies;
+
+static void console_started(void) {}
+
+static void console_line(const char *text, bool too_long)
+{
+    (void)text;
+    (void)too_long;
+}
+
+static void console_event(QEvt const *e)
+{
+    snap_reply = *(const SnapDoneEvt *)e;
+    snap_replies++;
+    if (snap_reply.frame != NULL) {
+        camera_snap_done(); /* "printed" */
+    }
+}
+
+static const console_hooks_t console_hooks = { console_started, console_line, console_event };
+
 void setUp(void)
 {
     fake_board_reset();
@@ -55,7 +79,12 @@ void setUp(void)
     qp_harness_start(AO_Journal, 7U, 16U);
     Camera_ctor(AO_I2cBus, &snap, &meter);
     qp_harness_start(AO_Camera, 2U, 8U);
+    Console_ctor();
+    qp_harness_start(AO_Console, 3U, 16U);
+    console_start(&console_hooks);
+    snap_replies = 0;
     qp_spy_start(1U);
+    (void)qp_harness_run();
 }
 
 void tearDown(void) {}
@@ -206,6 +235,39 @@ static void test_a_busy_buffer_and_a_lost_sensor(void)
     TEST_ASSERT_EQUAL_UINT32(0, marker_holds());
 }
 
+/* LR5 step 8: snap takes the next frame without a record and lends the buffer
+ * to the Console; once it is back, incidents get their pictures again. */
+static void test_snap_lends_the_frame_to_the_console(void)
+{
+    fake_board_camera_fill = 0x33;
+    start();
+    TEST_ASSERT_TRUE(camera_snap());
+    (void)qp_harness_run();
+    TEST_ASSERT_TRUE(fake_board_frame_waiting);
+    frame();
+    TEST_ASSERT_EQUAL_UINT(1, snap_replies);
+    TEST_ASSERT_EQUAL(BUS_OK, snap_reply.status);
+    TEST_ASSERT_EQUAL_PTR(snap.frame, snap_reply.frame);
+    TEST_ASSERT_EQUAL_HEX8(0x33, snap.frame[0]);
+    TEST_ASSERT_EQUAL_UINT32(0, snap.taken); /* not an incident picture */
+    TEST_ASSERT_EQUAL_UINT(0, ran_count[CAMERA_SNAPSHOT]);
+
+    incident(EVENT_SHOCK); /* the buffer is back: a picture again */
+    TEST_ASSERT_TRUE(fake_board_frame_waiting);
+}
+
+static void test_snap_without_a_frame_times_out(void)
+{
+    start();
+    TEST_ASSERT_TRUE(camera_snap());
+    (void)qp_harness_run();
+    qp_harness_tick(CAMERA_FRAME_WAIT_MS + 1U);
+    TEST_ASSERT_EQUAL_UINT(1, snap_replies);
+    TEST_ASSERT_EQUAL(BUS_ERR_TIMEOUT, snap_reply.status);
+    TEST_ASSERT_NULL(snap_reply.frame);
+    TEST_ASSERT_EQUAL_UINT32(0, snap.failed);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -216,5 +278,7 @@ int main(void)
     RUN_TEST(test_no_frame_is_a_failed_picture);
     RUN_TEST(test_a_late_or_bad_frame);
     RUN_TEST(test_a_busy_buffer_and_a_lost_sensor);
+    RUN_TEST(test_snap_lends_the_frame_to_the_console);
+    RUN_TEST(test_snap_without_a_frame_times_out);
     return UNITY_END();
 }

@@ -9,6 +9,7 @@
 #include <stdbool.h>
 
 #include "button.h"
+#include "qpc.h"
 #include "journal.h"
 #include "sched.h"
 #include "sensors.h"
@@ -27,6 +28,10 @@ void app_tick(void);
 /* LR5: one typed line, from the Console AO (or a host test): runs it as the
  * "console" entry of the task table, so stats keep its STAT line. */
 void app_console_line(const char *text, bool too_long);
+
+/* LR5 step 8: the reply event of another AO to a command (SNAP_DONE), from the
+ * Console AO; runs as the same "console" entry. */
+void app_console_event(QEvt const *e);
 
 const sensors_t *app_sensors(void);
 journal_t *app_journal(void);

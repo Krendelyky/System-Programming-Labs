@@ -39,6 +39,8 @@ typedef struct {
 typedef struct {
     void (*start)(void);                          /* banner and first prompt */
     void (*line)(const char *text, bool too_long); /* one typed line */
+    /* LR5 step 8: a reply event of another AO to a command (SNAP_DONE). */
+    void (*event)(QEvt const *e);
 } console_hooks_t;
 
 extern QActive * const AO_Console;

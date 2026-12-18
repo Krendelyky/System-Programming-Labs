@@ -52,6 +52,8 @@ typedef union {
     board_button_evt_t button;
     LogReqEvt log;
     IncidentEvt incident;
+    I2cCmdEvt i2c_cmd;
+    SnapDoneEvt snap;
 } SmallEvt;
 static QF_MPOOL_EL(SmallEvt) small_pool[32];
 _Static_assert(sizeof(SmallEvt) < sizeof(PrintEvt), "the pools must grow in block size");
