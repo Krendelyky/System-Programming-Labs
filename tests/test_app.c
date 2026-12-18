@@ -184,17 +184,6 @@ static void test_flash_commands_wait_for_the_journal(void)
     TEST_ASSERT_EQUAL(0, chip.violations);
 }
 
-/* The self-test measures with the same BMP180: our conversion is abandoned. */
-static void test_selftest_restarts_the_barometer(void)
-{
-    (void)fixture_bmp180(&fake_board_i2c);
-    app_start();
-    app_tick(); /* starts a conversion */
-    TEST_ASSERT_NOT_EQUAL(BMP180_IDLE, app_sensors()->baro.phase);
-    cli_exec("selftest");
-    TEST_ASSERT_EQUAL(BMP180_IDLE, app_sensors()->baro.phase);
-}
-
 /* A sealed device with its flash pulled must not become an unsealed one. */
 static void test_unreadable_settings_lock_the_device(void)
 {
@@ -247,7 +236,8 @@ static void test_button_press_is_logged_with_latency(void)
 
 /* LR4: the product runs in the tasks of docs/rtos-design.md, all released at the
  * end of the start (one notification each). LR5: imu is the Imu AO now
- * (App/imu.c, started in App/aos.c), no OS task of App/. */
+ * (App/imu.c, started in App/aos.c), no OS task of App/; baro and recovery are the
+ * Env AO (App/env.c). */
 static void test_start_creates_the_tasks(void)
 {
     app_run(); /* LR4: only the start, then the OS tasks run the product */
@@ -255,10 +245,11 @@ static void test_start_creates_the_tasks(void)
         const char *name;
         unsigned priority;
     } want[] = {
-        { "baro", 4 },     { "events", 3 }, { "logger", 2 },
-        { "recovery", 2 }, { "button", 5 }, { "camera", 1 },
+        { "events", 3 }, { "logger", 2 }, { "button", 5 }, { "camera", 1 },
     };
     TEST_ASSERT_NULL(fake_os_task("imu"));
+    TEST_ASSERT_NULL(fake_os_task("baro"));
+    TEST_ASSERT_NULL(fake_os_task("recovery"));
     for (size_t i = 0; i < sizeof want / sizeof want[0]; i++) {
         const os_task_t t = fake_os_task(want[i].name);
         TEST_ASSERT_NOT_NULL_MESSAGE(t, want[i].name);
@@ -270,11 +261,12 @@ static void test_start_creates_the_tasks(void)
 }
 
 /* LR4: no super loop is left, so an entry outside every OS task (group 0)
- * would never run on the board. LR5: the rows of the Imu AO are the exception,
- * Imu records them itself (app_imu_sink). */
-static bool run_by_imu(const char *name)
+ * would never run on the board. LR5: the rows of the Imu and Env AOs are the
+ * exception, they record them themselves (app_imu_sink, app_env_sink). */
+static bool run_by_aos(const char *name)
 {
-    static const char *const rows[] = { "accel", "gyro", "mag", "i2c_wait" };
+    static const char *const rows[] = { "accel", "gyro", "mag", "i2c_wait", "baro",
+                                        "baro_poll" };
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         if (strcmp(rows[i], name) == 0) {
             return true;
@@ -288,8 +280,8 @@ static void test_every_entry_has_an_os_task(void)
     app_start();
     const sched_t *s = app_sched();
     for (size_t i = 0; i < s->count; i++) {
-        const bool imu = run_by_imu(s->tasks[i].name);
-        TEST_ASSERT_EQUAL_MESSAGE(imu, s->tasks[i].group == 0, s->tasks[i].name);
+        const bool aos = run_by_aos(s->tasks[i].name);
+        TEST_ASSERT_EQUAL_MESSAGE(aos, s->tasks[i].group == 0, s->tasks[i].name);
     }
 }
 
@@ -321,6 +313,35 @@ static void test_imu_sink_feeds_the_lr4_rows(void)
     TEST_ASSERT_EQUAL_size_t(2, events_pending(app_events()));
 }
 
+/* LR5: what Env reports lands in the barometer rows and the detectors' data. */
+static void test_env_sink_feeds_the_lr4_rows(void)
+{
+    app_start();
+    const env_sink_t *k = app_env_sink();
+    sched_t *s = app_sched();
+    sched_task_t *baro = sched_find(s, "baro");
+    sched_task_t *poll = sched_find(s, "baro_poll");
+    sched_task_t *wait = sched_find(s, "i2c_wait");
+    TEST_ASSERT_NOT_NULL(baro);
+    TEST_ASSERT_NOT_NULL(poll);
+    k->started(k->ctx, 5000, 1);
+    k->spent(k->ctx, ENV_START, 300);
+    k->spent(k->ctx, ENV_COLLECT, 900);
+    k->spent(k->ctx, ENV_BUS_WAIT, 1200);
+    TEST_ASSERT_EQUAL_UINT32(1, baro->missed);
+    TEST_ASSERT_EQUAL_UINT32(300, baro->time.max_us);
+    TEST_ASSERT_EQUAL_UINT32(900, poll->time.max_us);
+    TEST_ASSERT_EQUAL_UINT32(1200, wait->time.max_us);
+    const bmp180_data_t air = { .temperature_dc = 215, .pressure_pa = 100100 };
+    const uint32_t count = app_sensors()->air_count;
+    k->sample(k->ctx, &air);
+    TEST_ASSERT_EQUAL_UINT32(count + 1U, app_sensors()->air_count);
+    TEST_ASSERT_EQUAL_INT32(215, app_sensors()->air.temperature_dc);
+    k->sensor(k->ctx, BOARD_ADDR_BMP180, true);
+    k->sensor(k->ctx, BOARD_ADDR_BMP180, false);
+    TEST_ASSERT_EQUAL_size_t(2, events_pending(app_events()));
+}
+
 /* LR4: a queued record wakes the journal writer. */
 static void test_event_wakes_the_logger(void)
 {
@@ -349,12 +370,12 @@ int main(void)
     RUN_TEST(test_full_incident_queue_counts_as_limited);
     RUN_TEST(test_no_snapshot_for_a_lost_sensor);
     RUN_TEST(test_flash_commands_wait_for_the_journal);
-    RUN_TEST(test_selftest_restarts_the_barometer);
     RUN_TEST(test_unreadable_settings_lock_the_device);
     RUN_TEST(test_button_press_is_logged_with_latency);
     RUN_TEST(test_start_creates_the_tasks);
     RUN_TEST(test_every_entry_has_an_os_task);
     RUN_TEST(test_event_wakes_the_logger);
     RUN_TEST(test_imu_sink_feeds_the_lr4_rows);
+    RUN_TEST(test_env_sink_feeds_the_lr4_rows);
     return UNITY_END();
 }

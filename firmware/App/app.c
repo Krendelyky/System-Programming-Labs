@@ -102,16 +102,6 @@ static bool task_mag(void *ctx)
     return sensors_read_mag(ctx);
 }
 
-static bool task_baro_start(void *ctx)
-{
-    return sensors_start_baro(ctx);
-}
-
-static bool task_baro_poll(void *ctx)
-{
-    return sensors_poll_baro(ctx);
-}
-
 static bool task_light(void *ctx)
 {
     return light_sensor_read(ctx);
@@ -127,11 +117,6 @@ static bool task_none(void *ctx)
 static bool task_monitor(void *ctx)
 {
     return monitor_run(ctx, &sensors, board_micros());
-}
-
-static bool task_recover(void *ctx)
-{
-    return sensors_recover(ctx);
 }
 
 static bool task_journal(void *ctx)
@@ -259,12 +244,10 @@ static sched_task_t tasks[] = {
     { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
     { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
     { .name = "mag", .period_ms = SENSORS_MAG_PERIOD_MS, .run = task_mag, .ctx = &sensors },
-    { .name = "baro", .period_ms = SENSORS_BARO_PERIOD_MS, .run = task_baro_start,
-      .ctx = &sensors },
-    { .name = "baro_poll", .run = task_baro_poll, .ctx = &sensors },
+    /* LR5: the rows of the barometer only carry the measurements of the Env AO. */
+    { .name = "baro", .period_ms = ENV_PERIOD_MS, .run = task_none },
+    { .name = "baro_poll", .run = task_none },
     { .name = "light", .period_ms = LIGHT_PERIOD_MS, .run = task_light, .ctx = &light },
-    { .name = "recover", .period_ms = SENSORS_RECOVERY_PERIOD_MS, .run = task_recover,
-      .ctx = &sensors },
     { .name = "monitor", .run = task_monitor, .ctx = &monitor },
     { .name = "events", .run = task_events, .ctx = &events },
     { .name = "snapshot", .run = task_snapshot, .ctx = &incidents },
@@ -321,27 +304,6 @@ static void wait_for_start(void)
  * are back (imu_cycle below); the reads themselves are Imu's (App/imu.c). */
 #define GROUP_IMU 1U
 
-/* Barometer, once a second (FR-04, FR-05): starts a conversion, then sleeps
- * until each of its two steps can be collected instead of polling. */
-#define GROUP_BARO            2U
-#define BARO_TASK_PRIORITY    4U
-#define BARO_TASK_STACK_WORDS 256U
-
-static void baro_task(void *arg)
-{
-    (void)arg;
-    wait_for_start();
-    os_period_t period;
-    os_period_start(&period);
-    for (;;) {
-        os_period_wait(&period, SENSORS_BARO_PERIOD_MS);
-        (void)sched_run_group(&sched, GROUP_BARO);
-        while (sensors_baro_busy(&sensors)) {
-            os_delay_ms(sensors_baro_wait_ms(&sensors));
-            (void)sched_run_group(&sched, GROUP_BARO);
-        }
-    }
-}
 /* Events from the queue: EVT line, snapshot of an incident, record for the
  * journal (FR-09, FR-10, FR-13). Sleeps while the queue is empty. */
 #define GROUP_EVENTS            3U
@@ -384,24 +346,6 @@ static void logger_task(void *arg)
         } else {
             os_delay_ms(LOGGER_RETRY_MS);
         }
-    }
-}
-
-/* Lost sensors, once a second (FR-12): bus reset and a new init. Apart from the
- * IMU task, so a dead bus costs the sensor tasks only the I2C mutex wait (O-4). */
-#define GROUP_RECOVERY            5U
-#define RECOVERY_TASK_PRIORITY    2U
-#define RECOVERY_TASK_STACK_WORDS 384U
-
-static void recovery_task(void *arg)
-{
-    (void)arg;
-    wait_for_start();
-    os_period_t period;
-    os_period_start(&period);
-    for (;;) {
-        os_period_wait(&period, SENSORS_RECOVERY_PERIOD_MS);
-        (void)sched_run_group(&sched, GROUP_RECOVERY);
     }
 }
 
@@ -547,6 +491,57 @@ const imu_sink_t *app_imu_sink(void)
     return &imu_sink;
 }
 
+/* ------------------------------------------------ LR5: the Env AO's sink */
+static sched_task_t *env_row[ENV_KIND_COUNT];
+
+static void env_rows(void)
+{
+    static const char *const names[ENV_KIND_COUNT] = { "baro", "baro_poll", "i2c_wait" };
+    for (size_t k = 0; k < ENV_KIND_COUNT; k++) {
+        env_row[k] = sched_find(&sched, names[k]);
+    }
+}
+
+static void env_started(void *ctx, uint64_t start_us, uint32_t missed)
+{
+    (void)ctx;
+    sched_note_start(&sched, env_row[ENV_START], start_us, missed);
+}
+
+static void env_spent(void *ctx, env_kind_t kind, uint32_t spent_us)
+{
+    (void)ctx;
+    sched_note_spent(&sched, env_row[kind], spent_us);
+}
+
+/* The detectors read air and its count (App/monitor.c), as they did in LR4. */
+static void env_sample(void *ctx, const bmp180_data_t *air)
+{
+    (void)ctx;
+    sensors.air = *air;
+    sensors.air_count++;
+}
+
+static void env_sensor(void *ctx, uint8_t addr7, bool lost)
+{
+    (void)ctx;
+    (void)events_push(&events, lost ? EVENT_SENSOR_LOST : EVENT_SENSOR_BACK, board_micros(),
+                      addr7);
+}
+
+static const env_sink_t env_sink = {
+    .started = env_started,
+    .spent = env_spent,
+    .sample = env_sample,
+    .sensor = env_sensor,
+    .ctx = NULL,
+};
+
+const env_sink_t *app_env_sink(void)
+{
+    return &env_sink;
+}
+
 void app_start(void)
 {
     spawned_count = 0;
@@ -571,14 +566,8 @@ void app_start(void)
     const ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
     (void)ov7670_write_reg(&cam, OV7670_REG_CLKRC, BOARD_CAM_CLKRC);
     sensors_init(&sensors, board_i2c_sensors(), board_clock());
-    /* LR5, until Env (step 4): the recovery task probes only the barometer;
-     * the LSM303D and the L3GD20 belong to the Imu AO, which probes them itself. */
-    sensors.imu_owned = true;
-    assign("baro", GROUP_BARO);
-    assign("baro_poll", GROUP_BARO);
-    spawn(baro_task, "baro", BARO_TASK_STACK_WORDS, BARO_TASK_PRIORITY);
-    assign("recover", GROUP_RECOVERY);
-    spawn(recovery_task, "recovery", RECOVERY_TASK_STACK_WORDS, RECOVERY_TASK_PRIORITY);
+    /* LR5: the sensors are the AOs' now: Imu reads and probes the LSM303D and the
+     * L3GD20, Env the BMP180 (rows "baro", "baro_poll"; no OS task of the table). */
     const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
     assign("journal", GROUP_LOGGER);
     logger = spawn(logger_task, "logger", LOGGER_TASK_STACK_WORDS, LOGGER_TASK_PRIORITY);
@@ -636,6 +625,7 @@ void app_start(void)
     sched_init(&sched, tasks, TASK_COUNT, os_clock(), board_micros);
     sched_use_kernel_time(&sched, os_task_cpu_us, os_idle_us);
     imu_rows(); /* after sched_init(): the rows are looked up in the table */
+    env_rows();
     start_tasks();
     /* Only now: a press before the start would be taken for the start signal. */
     board_button_on_edge(on_button_edge, &button);
