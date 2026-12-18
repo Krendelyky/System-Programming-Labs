@@ -50,7 +50,11 @@ extern unsigned fake_board_tx_waits; /* board_console_tx_wait() calls */
 extern QActive *fake_board_tx_done_ao, *fake_board_lines_ao; /* who gets TX_DONE, LINE */
 extern QSignal fake_board_tx_done_sig, fake_board_lines_sig;
 
-/* An edge of B1, as the EXTI interrupt would report it; ignored without a handler. */
+extern uint32_t fake_board_button_lost; /* presses that found no event or no queue room */
+
+/* An edge of B1, as the EXTI interrupt would report it; ignored without a handler.
+ * An accepted press is posted as a board_button_evt_t to the AO of
+ * board_button_to(). */
 void fake_board_button(uint64_t t_us, bool pressed);
 
 /* True if App/ registered a B1 handler. */

@@ -178,10 +178,27 @@ bus_status_t board_spi_flash_set_clock_div(uint16_t div);
  * The time can be up to 1 ms early while the SysTick interrupt (priority 15)
  * waits behind the button interrupt.
  */
-typedef void (*board_button_fn_t)(void *ctx, uint64_t t_us, bool pressed);
+typedef bool (*board_button_fn_t)(void *ctx, uint64_t t_us, bool pressed);
 
-/** Registers the B1 handler and enables its interrupt; fn = NULL disables it. */
+/** Registers the B1 handler and enables its interrupt; fn = NULL disables it.
+ *  The handler returns true for an edge that is a press: the interrupt then
+ *  posts a board_button_evt_t to the AO of board_button_to(). */
 void board_button_on_edge(board_button_fn_t fn, void *ctx);
+
+/** LR5: a press of B1 (QP/C dynamic event from the QP pools): the time of its
+ *  edge. The receiver measures the reaction from t_us. */
+typedef struct {
+    QEvt super;
+    uint64_t t_us;
+} board_button_evt_t;
+
+/** The AO and the signal of the press events. Call once, from a task, before
+ *  board_button_on_edge(). A press with no free event or no room in the queue is
+ *  counted in board_button_lost(). */
+void board_button_to(QActive *ao, QSignal sig);
+
+/** Presses that could not be posted since boot. */
+uint32_t board_button_lost(void);
 
 /** RAM use for the mem console command, in bytes. */
 typedef struct {

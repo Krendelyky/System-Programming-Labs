@@ -1,12 +1,9 @@
 /*
  * User button B1 as a test source of events (LR3, scenario "button 30-50 times
- * during a long operation"). The interrupt only stamps the press; the main loop
- * picks it up later, and the difference is the reaction time of the loop.
- * LR4: the interrupt also wakes the button task, so the difference is the time
- * from the press to that task running.
- *
- * One press can wait at a time. A press that comes while the previous one is
- * still waiting is counted in lost: that is exactly what a busy super loop does.
+ * during a long operation"). The interrupt debounces the edges (button_edge)
+ * and Platform/board.c posts every accepted press to the Controller AO as a
+ * BUTTON event stamped with the time of the edge; the Controller measures how
+ * long the press waited for it (button_note).
  */
 #ifndef APP_BUTTON_H
 #define APP_BUTTON_H
@@ -20,24 +17,23 @@
 
 typedef struct {
     /* written by the interrupt (button_edge) */
-    volatile uint32_t presses; /* accepted presses                          */
-    volatile uint32_t bounces; /* edges dropped by the debounce             */
-    volatile uint32_t lost;    /* presses while the previous one was waiting */
-    volatile uint64_t press_us;
-    volatile bool pending; /* press_us is valid; cleared by button_take */
+    volatile uint32_t presses; /* accepted presses                           */
+    volatile uint32_t bounces; /* edges dropped by the debounce              */
     uint64_t last_edge_us;
     bool seen; /* an edge was seen since button_init */
-    /* written by the main loop */
-    uint32_t handled;
-    uint32_t latency_max_us;
+    /* written by the Controller */
+    volatile uint32_t handled;
+    volatile uint32_t latency_max_us;
 } button_t;
 
 void button_init(button_t *b);
 
-/* Interrupt context (board_button_fn_t): one edge of B1. */
-void button_edge(void *ctx, uint64_t t_us, bool pressed);
+/* Interrupt context (board_button_fn_t): one edge of B1. True if it is a press
+ * to report. */
+bool button_edge(void *ctx, uint64_t t_us, bool pressed);
 
-/* Main loop: the waiting press, if any. latency_us = now_us - press time. */
-bool button_take(button_t *b, uint64_t now_us, uint64_t *press_us, uint32_t *latency_us);
+/* A press made at press_us is handled at now_us: counts it, keeps the longest
+ * wait, returns this one in microseconds (never negative, saturates at 32 bits). */
+uint32_t button_note(button_t *b, uint64_t press_us, uint64_t now_us);
 
 #endif /* APP_BUTTON_H */

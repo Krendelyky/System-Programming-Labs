@@ -31,6 +31,9 @@ unsigned fake_board_tx_waits;
 
 static board_button_fn_t button_fn;
 static void *button_ctx;
+static QActive *button_ao;
+static QSignal button_sig;
+uint32_t fake_board_button_lost;
 
 static void gpio_write(void *ctx, int level)
 {
@@ -80,6 +83,8 @@ void fake_board_reset(void)
     memset(&fake_board_mem, 0, sizeof fake_board_mem);
     button_fn = NULL;
     button_ctx = NULL;
+    button_ao = NULL;
+    fake_board_button_lost = 0;
     fake_os_reset();
     fake_board_tx_hold = false;
     fake_board_tx_pending = 0;
@@ -96,10 +101,31 @@ void board_button_on_edge(board_button_fn_t fn, void *ctx)
     button_ctx = ctx;
 }
 
+void board_button_to(QActive *ao, QSignal sig)
+{
+    button_ao = ao;
+    button_sig = sig;
+}
+
+uint32_t board_button_lost(void)
+{
+    return fake_board_button_lost;
+}
+
+/* As the EXTI handler of Platform/board.c: an accepted press becomes an event. */
 void fake_board_button(uint64_t t_us, bool pressed)
 {
-    if (button_fn != NULL) {
-        button_fn(button_ctx, t_us, pressed);
+    if (button_fn == NULL || !button_fn(button_ctx, t_us, pressed)) {
+        return;
+    }
+    board_button_evt_t *e = Q_NEW_X(board_button_evt_t, 0U, (enum_t)button_sig);
+    if (e == NULL || button_ao == NULL) {
+        fake_board_button_lost++;
+        return;
+    }
+    e->t_us = t_us;
+    if (!QACTIVE_POST_X(button_ao, &e->super, 0U, (void *)0)) {
+        fake_board_button_lost++;
     }
 }
 
