@@ -10,6 +10,7 @@
 #include "heartbeat.h"
 #include "i2c_bus.h"
 #include "imu.h"
+#include "journal_ao.h"
 #include "signals.h"
 
 /* Stack sizes in bytes. uint32_t keeps the 4-byte alignment the port needs
@@ -23,6 +24,7 @@
 #define CONSOLE_STACK_BYTES 3072U
 #define ENV_STACK_BYTES     1024U /* a measurement is three short exchanges */
 #define CONTROLLER_STACK_BYTES 1536U /* the detectors and the EVT lines run here */
+#define JOURNAL_STACK_BYTES    1024U /* one flash step of journal.c */
 
 /* Pool of the large events: PRINT and LINE (docs/qp-design.md, pool 3). */
 #define LARGE_POOL_LEN 12U
@@ -32,10 +34,11 @@ static QF_MPOOL_EL(PrintEvt) large_pool[LARGE_POOL_LEN];
 
 static QSubscrList subscr_sto[MAX_PUB_SIG];
 
-/* Pool 1: requests and replies of I2cBus and the events of the Controller; the
- * largest of them sets the block. At most 3 reads and 2 probes of Imu and one
- * exchange of Env in flight, each a request and a reply, and the samples, sensor
- * events, button presses and settings that wait in the Controller queue. */
+/* Pool 1: requests and replies of I2cBus, the events of the Controller and the
+ * records for the Journal; the largest of them sets the block. At most 3 reads
+ * and 2 probes of Imu and one exchange of Env in flight, each a request and a
+ * reply, the samples, sensor events, button presses and settings that wait in
+ * the Controller queue, and the records that wait in the Journal queue. */
 typedef union {
     I2cDoneEvt done;
     ImuSampleEvt imu;
@@ -44,6 +47,7 @@ typedef union {
     SensorEvt sensor;
     ConfigEvt config;
     board_button_evt_t button;
+    LogReqEvt log;
 } SmallEvt;
 static QF_MPOOL_EL(SmallEvt) small_pool[32];
 _Static_assert(sizeof(SmallEvt) < sizeof(PrintEvt), "the pools must grow in block size");
@@ -61,6 +65,10 @@ static uint32_t env_stack[ENV_STACK_BYTES / sizeof(uint32_t)];
 /* The samples of one 10 ms period, the sensor events, one press, the settings. */
 static QEvtPtr controller_queue[16];
 static uint32_t controller_stack[CONTROLLER_STACK_BYTES / sizeof(uint32_t)];
+
+/* Records of the Controller and the camera, POLL and RETRY. */
+static QEvtPtr journal_queue[16];
+static uint32_t journal_stack[JOURNAL_STACK_BYTES / sizeof(uint32_t)];
 
 /* Lines from the interrupt, PRINTs of every task, TX_DONE and the start. */
 static QEvtPtr console_queue[16];
@@ -81,6 +89,11 @@ void aos_start(void)
     QActive_setAttr(AO_Imu, TASK_NAME_ATTR, "imu");
     QActive_start(AO_Imu, IMU_PRIO, imu_queue, Q_DIM(imu_queue), imu_stack, sizeof imu_stack,
                   (void *)0);
+
+    Journal_ctor(app_journal(), app_journal_meter());
+    QActive_setAttr(AO_Journal, TASK_NAME_ATTR, "journal");
+    QActive_start(AO_Journal, JOURNAL_PRIO, journal_queue, Q_DIM(journal_queue), journal_stack,
+                  sizeof journal_stack, (void *)0);
 
     Env_ctor(AO_I2cBus, app_env_meter());
     QActive_setAttr(AO_Env, TASK_NAME_ATTR, "env");

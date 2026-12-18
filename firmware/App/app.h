@@ -42,8 +42,10 @@ void app_run(void);
 #include "controller.h"
 #include "env.h"
 #include "imu.h"
+#include "journal_ao.h"
 const imu_meter_t *app_imu_meter(void);
 const env_meter_t *app_env_meter(void);
 const controller_out_t *app_controller_out(void);
+const journal_meter_t *app_journal_meter(void);
 
 #endif /* APP_APP_H */

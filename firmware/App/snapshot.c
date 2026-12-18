@@ -10,13 +10,13 @@ void snapshot_init(snapshot_t *s)
     memset(s, 0, sizeof *s);
 }
 
-const uint8_t *snapshot_take(snapshot_t *s, const journal_t *journal, uint32_t now_ms)
+const uint8_t *snapshot_take(snapshot_t *s, bool buffer_busy, uint32_t now_ms)
 {
     if (s->taken_once && now_ms - s->last_ms < SNAPSHOT_INTERVAL_MS) {
         s->limited++;
         return NULL;
     }
-    if (journal_uses(journal, s->frame)) {
+    if (buffer_busy) {
         s->busy++;
         return NULL;
     }

@@ -46,6 +46,9 @@ enum AppSignals {
     CONTROLLER_START_SIG,             /* start-up over: Controller leaves starting (ConfigEvt) */
     CONFIG_SIG,                       /* console -> Controller: ConfigEvt */
     BUTTON_SIG,                       /* ISR EXTI15_10 -> Controller: board_button_evt_t */
+    LOG_REQ_SIG,                      /* product -> Journal: LogReqEvt */
+    JOURNAL_POLL_SIG,                 /* time event of Journal: poll the running flash step */
+    JOURNAL_RETRY_SIG,                /* time event of Journal: the flash failed, go on */
 
     MAX_SIG
 };

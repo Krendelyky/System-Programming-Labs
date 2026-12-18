@@ -6,12 +6,18 @@
 #include "fake_board.h"
 #include "fake_flash.h"
 #include "fake_os.h"
+#include "journal_ao.h"
+#include "qp_harness.h"
 #include "sensor_fixtures.h"
 #include "unity.h"
 
+/* LR5: the Journal AO writes the journal; it runs under the harness. */
 void setUp(void)
 {
     fake_board_reset();
+    qp_harness_reset();
+    Journal_ctor(app_journal(), app_journal_meter());
+    qp_harness_start(AO_Journal, 7U, 16U);
 }
 
 void tearDown(void) {}
@@ -81,7 +87,7 @@ static void test_events_reach_the_journal(void)
     raise(EVENT_DOOR, 77, 200);
     for (int i = 0; i < 600; i++) {
         app_tick();
-        fake_board_clock.now_ms++;
+        qp_harness_tick(1);
     }
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "name=capture_done"));
     TEST_ASSERT_EQUAL_UINT32(1, journal_count(app_journal()));
@@ -170,6 +176,7 @@ static void test_flash_commands_wait_for_the_journal(void)
     raise(EVENT_DOOR, 77, 200);
     app_tick();
     app_tick();
+    (void)qp_harness_run(); /* the Journal starts the first step */
     TEST_ASSERT_TRUE(app_journal()->in_flight);
     cli_exec("spi_id");
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CAP,w25q32_jedec,OK,jedec=EF4016"));
@@ -216,10 +223,10 @@ static void test_start_creates_the_tasks(void)
         const char *name;
         unsigned priority;
     } want[] = {
-        { "logger", 2 },
         { "camera", 1 },
     };
-    static const char *const gone[] = { "imu", "baro", "recovery", "events", "button", "console" };
+    static const char *const gone[] = { "imu",    "baro",    "recovery", "events",
+                                        "button", "console", "logger" };
     for (size_t i = 0; i < sizeof gone / sizeof gone[0]; i++) {
         TEST_ASSERT_NULL_MESSAGE(fake_os_task(gone[i]), gone[i]);
     }
@@ -237,7 +244,8 @@ static void test_start_creates_the_tasks(void)
 static bool run_by_an_ao(const char *name)
 {
     static const char *const rows[] = { "accel",    "gyro",   "mag",     "i2c_wait", "baro",
-                                        "baro_poll", "monitor", "events", "button" };
+                                        "baro_poll", "monitor", "events", "button",
+                                        "journal" };
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         if (strcmp(rows[i], name) == 0) {
             return true;
@@ -287,17 +295,23 @@ static void test_the_meters_feed_the_rows(void)
     TEST_ASSERT_EQUAL_UINT32(1, button->runs);
 }
 
-/* LR4: a record the camera task queued wakes the journal writer. */
-static void test_event_wakes_the_logger(void)
+/* LR5: a lost sensor goes to the Journal AO at once, without the camera task
+ * and without a picture. */
+static void test_a_lost_sensor_goes_to_the_journal(void)
 {
     static fake_flash_t chip;
     fake_flash_init(&chip);
     fake_board_flash = &chip.dev;
     app_start();
-    const os_task_t logger = fake_os_task("logger");
     raise(EVENT_SENSOR_LOST, 1, 0x1D);
-    app_tick();
-    TEST_ASSERT_EQUAL(2, logger->notified); /* the start, then the record */
+    qp_harness_tick(200);
+    TEST_ASSERT_EQUAL_UINT32(1, journal_count(app_journal()));
+    journal_record_t r;
+    TEST_ASSERT_EQUAL(BUS_OK, journal_get(app_journal(), 0, &r));
+    TEST_ASSERT_EQUAL(EVENT_SENSOR_LOST, r.event.type);
+    TEST_ASSERT_EQUAL_UINT32(0, r.image_len);
+    TEST_ASSERT_EQUAL(0, fake_board_captures);
+    TEST_ASSERT_TRUE(sched_find(app_sched(), "journal")->runs > 0U);
 }
 
 int main(void)
@@ -318,7 +332,7 @@ int main(void)
     RUN_TEST(test_button_is_wired_at_start);
     RUN_TEST(test_start_creates_the_tasks);
     RUN_TEST(test_every_entry_has_an_os_task);
-    RUN_TEST(test_event_wakes_the_logger);
+    RUN_TEST(test_a_lost_sensor_goes_to_the_journal);
     RUN_TEST(test_the_meters_feed_the_rows);
     return UNITY_END();
 }

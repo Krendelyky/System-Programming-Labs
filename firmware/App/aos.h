@@ -10,6 +10,7 @@
  *  resource runs above all its clients (docs/qp-design.md). */
 #define I2C_BUS_PRIO   9U
 #define IMU_PRIO       8U
+#define JOURNAL_PRIO   7U
 #define CONTROLLER_PRIO 6U
 #define ENV_PRIO       5U
 #define HEARTBEAT_PRIO 1U
