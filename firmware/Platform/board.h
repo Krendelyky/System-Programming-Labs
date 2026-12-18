@@ -32,17 +32,15 @@ extern "C" {
 void board_init(void);
 
 /** I2C1 @ 100 kHz: GY-89 (LSM303D 0x1D, L3GD20 0x6B, BMP180 0x77) + OV7670 SCCB 0x21.
- *  LR4: shared by tasks, one transaction at a time; a bus that another task holds
- *  for more than 100 ms answers BUS_ERR_BUSY. */
+ *  LR5: no mutex; only its owner, the I2cBus AO, uses it. */
 const i2c_bus_t *board_i2c_sensors(void);
 
 /** Frees a held SDA by clocking SCL by hand, sends STOP and re-initialises I2C1.
- *  Holds the bus mutex meanwhile; BUS_ERR_BUSY if it could not get it. */
+ *  From the owner of the bus only. */
 bus_status_t board_i2c_sensors_reset(void);
 
 /** SPI2 mode 0 @ 10.5 MHz with software CS on PB12: W25Q32 flash.
- *  LR4: one transaction at a time, BUS_ERR_BUSY as for the I2C bus. A sequence of
- *  transactions (erase, then poll) needs a lock of its own in App/. */
+ *  LR5: no mutex; only its owner, the Journal AO, uses it. */
 const spi_dev_t *board_spi_flash(void);
 
 /** SysTick-based millisecond clock. */
@@ -187,6 +185,7 @@ void board_console_tx_done_to(QActive *ao, QSignal sig);
  * Change the SPI2 clock divider of the flash bus (APB1 42 MHz / div).
  * div: 2, 4, 8, ..., 256. 4 = 10.5 MHz (default), 32 = 1.3125 MHz (slow enough
  * for the logic analyzer). Anything else -> BUS_ERR_PARAM, bus unchanged.
+ * From the owner of the bus only (the Journal), between two transfers.
  */
 bus_status_t board_spi_flash_set_clock_div(uint16_t div);
 

@@ -8,10 +8,8 @@
 #include "task.h"
 #include "board_config.h"
 #include "bus_hal.h"
-#include "bus_lock.h"
 #include "line_edit.h"
 #include "mem_scan.h"
-#include "os.h"
 
 #include <string.h>
 
@@ -357,15 +355,12 @@ void board_mem_read(board_mem_t *m)
     m->stack_free = (uint32_t)(untouched * 4U);
 }
 
-/* LR4: the buses App/ gets are the HAL ones behind a mutex per transaction
- * (several tasks share them). LR5: the console has no mutex any more, its one
- * writer is the Console AO (board_console_tx_put). */
-static i2c_bus_t i2c_sensors_hal, i2c_sensors;
-static spi_dev_t spi_flash_hal, spi_flash;
-static bus_lock_i2c_t i2c_sensors_lock = { .inner = &i2c_sensors_hal,
-                                           .timeout_ms = BOARD_BUS_LOCK_TIMEOUT_MS };
-static bus_lock_spi_t spi_flash_lock = { .inner = &spi_flash_hal,
-                                         .timeout_ms = BOARD_BUS_LOCK_TIMEOUT_MS };
+/* LR5 step 8: the buses App/ gets are the HAL ones, with no mutex: each has
+ * one owner AO that alone uses it (I2C1: I2cBus, SPI2: Journal), and the
+ * console has its one writer, the Console AO (board_console_tx_put). The LR4
+ * mutex per transaction (bus_lock.c) is gone. */
+static i2c_bus_t i2c_sensors;
+static spi_dev_t spi_flash;
 static sys_clock_t clock_ms;
 static gpio_line_t cam_reset;
 static gpio_line_t cam_pwdn;
@@ -380,14 +375,8 @@ void board_init(void)
     stack_paint();
     micros_start();
 
-    bus_hal_i2c_bind(&i2c_sensors_hal, &i2c_sensors_ctx);
-    bus_hal_spi_bind(&spi_flash_hal, &spi_flash_ctx);
-    /* Mutexes may be created before the scheduler starts; until then they do
-     * not block (os.h). */
-    i2c_sensors_lock.lock = os_mutex_create();
-    spi_flash_lock.lock = os_mutex_create();
-    bus_lock_i2c_bind(&i2c_sensors, &i2c_sensors_lock);
-    bus_lock_spi_bind(&spi_flash, &spi_flash_lock);
+    bus_hal_i2c_bind(&i2c_sensors, &i2c_sensors_ctx);
+    bus_hal_spi_bind(&spi_flash, &spi_flash_ctx);
     bus_hal_clock_bind(&clock_ms);
     bus_hal_gpio_bind(&cam_reset, &cam_reset_ctx);
     bus_hal_gpio_bind(&cam_pwdn, &cam_pwdn_ctx);
@@ -464,18 +453,13 @@ static void i2c_release_bus(void)
     i2c_drive(BOARD_I2C_SDA_PIN, GPIO_PIN_SET); /* STOP */
 }
 
+/* Called by the owner of the bus only (I2cBus), so nobody talks to it meanwhile. */
 bus_status_t board_i2c_sensors_reset(void)
 {
-    /* The same mutex as the transfers: nobody talks to a bus being reset. */
-    if (!os_mutex_take(i2c_sensors_lock.lock, BOARD_BUS_LOCK_TIMEOUT_MS)) {
-        return BUS_ERR_BUSY;
-    }
     (void)HAL_I2C_DeInit(BOARD_I2C_SENSORS);
     i2c_release_bus();
     /* HAL_I2C_Init gives the pins back to the peripheral and resets it. */
-    const bus_status_t st = bus_hal_status(HAL_I2C_Init(BOARD_I2C_SENSORS));
-    os_mutex_give(i2c_sensors_lock.lock);
-    return st;
+    return bus_hal_status(HAL_I2C_Init(BOARD_I2C_SENSORS));
 }
 
 const spi_dev_t *board_spi_flash(void)
@@ -606,13 +590,9 @@ bus_status_t board_spi_flash_set_clock_div(uint16_t div)
     };
     for (size_t i = 0; i < sizeof table / sizeof table[0]; i++) {
         if (table[i].div == div) {
-            if (!os_mutex_take(spi_flash_lock.lock, BOARD_BUS_LOCK_TIMEOUT_MS)) {
-                return BUS_ERR_BUSY;
-            }
+            /* From the owner of the bus (Journal), between two transfers. */
             BOARD_SPI_FLASH->Init.BaudRatePrescaler = table[i].prescaler;
-            const bus_status_t st = bus_hal_status(HAL_SPI_Init(BOARD_SPI_FLASH));
-            os_mutex_give(spi_flash_lock.lock);
-            return st;
+            return bus_hal_status(HAL_SPI_Init(BOARD_SPI_FLASH));
         }
     }
     return BUS_ERR_PARAM;
