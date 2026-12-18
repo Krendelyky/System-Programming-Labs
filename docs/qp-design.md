@@ -100,13 +100,17 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 | `LINE` | ISR USART2 → `Console` | рядок команди до 31 символу і прапорець `too_long` (`board_line_evt_t`, з пулу, `Q_NEW_X_FROM_ISR`); рядок редагує сам ISR (`Platform/line_edit.c`) |
 | `TX_DONE` | ISR USART2 → `Console` | — (буфер передачі порожній і останній байт вийшов з UART, прапорець TC; статична подія) |
 | `CONSOLE_START` | `Controller` (хук `started` у `app.c`) → `Console` | — (старт завершено: заголовок `console ready`, далі `Console` бере рядки, `board_console_lines_to()`) |
-| `PRINT_NEXT` | `Console` → `Journal` | — (кредит: рядок відповіді вже в буфері передачі або втрачений, можна наступний; статична подія) |
+| `PRINT_NEXT` | `Console` → `Journal`, `I2cBus` (крок 8) | — (кредит: рядок відповіді вже в буфері передачі або втрачений, можна наступний; статична подія) |
 | `I2C_START` / `JOURNAL_START` | `Controller` → `I2cBus` / `Journal` | `StartEvt{replyTo}`: виконати свій старт |
 | `I2C_READY` | `I2cBus` → `Controller` | `ReadyEvt`: скільки перевірок самоперевірки пройшли і не пройшли |
 | `JOURNAL_READY` | `Journal` → `Controller` | `ReadyEvt`: те саме для флешу, номер запуску `boot` і збережені налаштування |
 | `BUTTON` | ISR EXTI15_10 → `Controller` | час фронту B1, мкс |
 | `CAMERA_FRAME` | ISR EXTI9_5 (VSYNC, PC8) → `Camera` | — (початок кадру: спад імпульсу VSYNC довжиною ≥ 300 мкс; статична подія, одна на кожне очікування) |
 | `CAMERA_START` | хук `started` → `Camera` | — (старт завершено, шина вільна; статична подія) |
+| `I2C_CMD` | `Console` → `I2cBus` | `I2cCmdEvt{op, arg}` (крок 8): команда консолі на шині I²C — `selftest`, `i2c`, `sccb`, `bad_addr`, `cam_clk`, `cam_exp`; відповідь — до 16 рядків `PRINT` з кредитом `PRINT_NEXT` до `I2cBus`; поки відповідь іде або у `fault`, нова команда — «i2c busy, command dropped» |
+| `I2C_RESEND` | `I2cBus` → собі | — (крок 8: `PRINT` не вмістився в пул, повтор рядка через 10 мс; `QTimeEvt`) |
+| `CAMERA_SNAP` | `Console` → `Camera` | — (крок 8: команда `snap`, наступний кадр без запису в журнал; статична подія) |
+| `SNAP_DONE` | `Camera` → `Console` | `SnapDoneEvt{status, info, frame}` (крок 8): кадр позичено `Console` для виводу; повертається тим самим `STORE_DONE` (`camera_snap_done()`) |
 
 ### Пули
 
@@ -390,7 +394,7 @@ ISR EXTI15_10 дебаунсить фронти (`button_edge()`) і з `Platfor
 | 5 | `Controller` + `BUTTON` | задачі `events`, `button`, міст `imu_sink_t` / `env_sink_t`, черга подій, спільні змінні (зроблено; `monitor` більше не рядок задачі, а крок `Controller`) | Вова (зроблено) |
 | 6 | `Journal` + старт в AO | задачі `logger` і `app`, м'ютекс журналу (зроблено; м'ютекс SPI2 у `Platform/` лишається до кроку 8) | Стас (зроблено) |
 | 7 | `Camera` + `VSYNC` | задача `camera`, черга інцидентів, хук подій `controller_out_t.event` (зроблено) | Стас (зроблено) |
-| 8 | Прибирання: `os.h` з `App/`, `bus_lock.c`, `configUSE_TIMERS`; команди I²C і камери консолі — до `I2cBus` і `Camera`; `light.c` (читання світла тепер в `I2cBus`) і рядки задач без групи в `app.c` | — | Михайло |
+| 8 | Прибирання: `os.h` з `App/`, `bus_lock.c`, `configUSE_TIMERS`; команди I²C і камери консолі — до `I2cBus` і `Camera`; `light.c` (читання світла тепер в `I2cBus`) і рядки задач без групи в `app.c` | `bus_lock.c` (м'ютекси I²C1 і SPI2), `light.c`, `os.h` в `App/` (`metrics.c`, `experiments.c` → `Platform/`, критичні секції → `QF_CRIT_*`), задача `Tmr Svc`; команди `selftest`, `i2c`, `sccb`, `bad_addr`, `cam_clk`, `cam_exp` виконує `I2cBus` (`I2C_CMD`), `snap` — `Camera` (`CAMERA_SNAP` → `SNAP_DONE`), `spi_slow` / `spi_fast` — `Journal`; у таблиці задач лишився один запуск — `console`, решта рядків лише для вимірювань AO (зроблено) | Михайло (зроблено) |
 | 9 | Перевірка п. 4.4 (`grep` порожній), діаграми, `QSTAT` | — | Михайло, Вова |
 
 ## Що вимірюємо інакше, ніж у ЛР4

@@ -24,7 +24,7 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 
 | Шар | Може включати | Не може включати |
 |---|---|---|
-| `App/` | `Devices/*.h`, `Platform/board.h`, `Platform/bus.h`, `Platform/os.h`, libc | `stm32f4xx_hal*.h`, `main.h`, `board_config.h`, заголовки FreeRTOS (`FreeRTOS.h`, `task.h`, `queue.h`, `semphr.h`, …) |
+| `App/` | `Devices/*.h`, `Platform/board.h`, `Platform/bus.h`, `Platform/metrics.h`, `Platform/experiments.h`, `qpc.h`, libc | `stm32f4xx_hal*.h`, `main.h`, `board_config.h`, `Platform/os.h` (ЛР5), заголовки FreeRTOS (`FreeRTOS.h`, `task.h`, `queue.h`, `semphr.h`, …) |
 | `Devices/` | `Platform/bus.h`, `Devices/common/*.h` (байтовий порядок, масштабування — без доступу до шини), libc | усе з HAL/CMSIS, `board.h`, `os.h`, заголовки FreeRTOS, `board_config.h`, `main.h`, інші драйвери |
 | `Platform/` | HAL, `main.h`, `bus.h`, `board_config.h`, FreeRTOS | `Devices/`, `App/` |
 | `Core/` | усе (тут лише ініціалізація і виклик `App`) | — |
@@ -34,6 +34,13 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 тонку обгортку без жодного типу FreeRTOS. Ядро бачать тільки `Platform/` (`os_freertos.c`, хуки, старт)
 і `Core/`. На хості ту саму `os.h` реалізує фейк `tests/fakes/fake_os.c`, тож логіка задач
 тестується без ядра. `Devices/` не бачить навіть `os.h`: драйвер не знає, з якої задачі його викликають.
+
+**ОС (ЛР5, крок 8).** `App/` більше не включає `os.h`: до ядра він доходить лише через API QP/C (`qpc.h`),
+критичні секції — `QF_CRIT_STAT` / `QF_CRIT_ENTRY()` / `QF_CRIT_EXIT()`. Час ядра і процесорний час задач
+`App/` бере з `board.h` (`board_kernel_clock()`, `board_task_cpu_us()`, `board_idle_us()`). Діагностика ядра
+(`Platform/metrics.c`: `tasks`, `mem`, `trace`, `swcost`, `tickcost`) і експерименти ЛР4
+(`Platform/experiments.c`) перенесені в `Platform/`, поруч з `os.h`; `App/` включає лише їхні заголовки,
+а рядки консолі й маркер передає їм функціями.
 
 Правило перевіряється автоматично (`make check-deps`, також у CI): текстова перевірка `#include` у `App/`, `Devices/`, `Platform/` і перевірка транзитивних залежностей компілятором (`gcc -MM`), див. `docs/architecture.md`.
 Будь-який збіг із забороненим заголовком ламає збірку.
