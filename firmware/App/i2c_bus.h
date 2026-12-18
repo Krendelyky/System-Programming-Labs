@@ -25,6 +25,7 @@
 #include "bus.h"
 #include "l3gd20.h"
 #include "lsm303d.h"
+#include "ov7670.h"
 #include "qpc.h"
 #include "selftest.h"
 #include "vec3.h"
@@ -41,6 +42,7 @@ typedef enum {
     I2C_BUS_BARO_INIT,    /* BMP180: ID check, calibration, 8 samples  */
     I2C_BUS_BARO_START,   /* BMP180: start the temperature conversion  */
     I2C_BUS_BARO_COLLECT, /* BMP180: collect the finished step         */
+    I2C_BUS_CAM_EXPOSURE, /* OV7670 (SCCB): exposure and gain, FR-08    */
     I2C_BUS_OP_COUNT
 } i2c_bus_op_t;
 
@@ -60,6 +62,7 @@ typedef struct {
     bool done;      /* I2C_BUS_BARO_COLLECT: the measurement is complete, air is valid */
     uint32_t wait_ms; /* BMP180: time until the next collect can succeed (0: now) */
     bmp180_data_t air;
+    uint32_t darkness; /* I2C_BUS_CAM_EXPOSURE: exposure x gain (x16) */
     uint32_t bus_us; /* time of the exchange itself */
     uint64_t req_us; /* copied from the request */
 } I2cDoneEvt;
