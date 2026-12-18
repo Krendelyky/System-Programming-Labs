@@ -10,6 +10,7 @@
 #include "fake_board.h"
 #include "i2c_bus.h"
 #include "qp_harness.h"
+#include "qp_spy.h"
 #include "sensor_fixtures.h"
 #include "sensors.h"
 #include "signals.h"
@@ -17,12 +18,10 @@
 
 #define i2c fake_board_i2c
 
-/* What Env handed to the product. */
+/* The measurement counters Env keeps, and what it published (qp_spy). */
 static struct {
-    uint32_t runs, missed, samples, lost, back;
+    uint32_t runs, missed;
     uint32_t spent[ENV_KIND_COUNT];
-    uint8_t last_addr;
-    bmp180_data_t air;
 } seen;
 
 static void started(void *ctx, uint64_t start_us, uint32_t missed)
@@ -40,25 +39,7 @@ static void spent(void *ctx, env_kind_t kind, uint32_t spent_us)
     seen.spent[kind]++;
 }
 
-static void sample(void *ctx, const bmp180_data_t *air)
-{
-    (void)ctx;
-    seen.samples++;
-    seen.air = *air;
-}
-
-static void sensor(void *ctx, uint8_t addr7, bool lost)
-{
-    (void)ctx;
-    seen.last_addr = addr7;
-    if (lost) {
-        seen.lost++;
-    } else {
-        seen.back++;
-    }
-}
-
-static const env_sink_t sink = { started, spent, sample, sensor, NULL };
+static const env_meter_t meter = { started, spent, NULL };
 
 static fake_i2c_device_t *baro;
 
@@ -81,8 +62,9 @@ void setUp(void)
     memset(&seen, 0, sizeof seen);
     I2cBus_ctor(&i2c.bus);
     qp_harness_start(AO_I2cBus, 9U, 8U);
-    Env_ctor(AO_I2cBus, &sink);
+    Env_ctor(AO_I2cBus, &meter);
     qp_harness_start(AO_Env, 5U, 8U);
+    qp_spy_start(1U);
 }
 
 void tearDown(void) {}
@@ -104,16 +86,16 @@ static void test_every_period_measures_once(void)
     start();
     qp_harness_tick(ENV_PERIOD_MS + 100);
     TEST_ASSERT_EQUAL_UINT32(1, seen.runs);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.samples);
-    TEST_ASSERT_EQUAL_INT32(150, seen.air.temperature_dc);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.env);
+    TEST_ASSERT_EQUAL_INT32(150, qp_spy.last_env.air.temperature_dc);
     TEST_ASSERT_EQUAL_UINT32(1, seen.spent[ENV_START]);
     TEST_ASSERT_EQUAL_UINT32(2, seen.spent[ENV_COLLECT]);
     /* the init, the start and both collects waited for the bus */
     TEST_ASSERT_EQUAL_UINT32(1 + 1 + 2, seen.spent[ENV_BUS_WAIT]);
     qp_harness_tick(ENV_PERIOD_MS);
-    TEST_ASSERT_EQUAL_UINT32(2, seen.samples);
+    TEST_ASSERT_EQUAL_UINT32(2, qp_spy.env);
     TEST_ASSERT_EQUAL_UINT32(0, seen.missed);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.lost);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.lost);
 }
 
 /* The conversion is not waited for: between the exchanges the bus is free and
@@ -127,9 +109,9 @@ static void test_the_bus_is_free_while_the_sensor_converts(void)
     TEST_ASSERT_TRUE(after_start > 0U);
     qp_harness_tick(2); /* the temperature takes 5 ms */
     TEST_ASSERT_EQUAL_size_t(after_start, i2c.count);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.samples);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.env);
     qp_harness_tick(60);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.samples);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.env);
 }
 
 /* The camera holds the scheduler: the tick hook keeps counting, nothing runs.
@@ -149,7 +131,7 @@ static void test_a_long_stop_counts_missed_periods(void)
     qp_harness_tick(100);
     TEST_ASSERT_EQUAL_UINT32(2, seen.runs);
     TEST_ASSERT_EQUAL_UINT32(2, seen.missed); /* the periods at 3 s and 4 s */
-    TEST_ASSERT_EQUAL_UINT32(2, seen.samples);
+    TEST_ASSERT_EQUAL_UINT32(2, qp_spy.env);
 }
 
 /* The BMP180 stops answering: every period fails, lost after three, probed once
@@ -160,21 +142,21 @@ static void test_the_barometer_is_lost_and_comes_back(void)
     start();
     baro->addr = 0x7F; /* NACKs from now on */
     qp_harness_tick(3 * ENV_PERIOD_MS + 100);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.lost);
-    TEST_ASSERT_EQUAL_UINT8(BOARD_ADDR_BMP180, seen.last_addr);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.samples);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.lost);
+    TEST_ASSERT_EQUAL_UINT8(BOARD_ADDR_BMP180, qp_spy.last_sensor.addr7);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.env);
     const uint32_t started = seen.spent[ENV_START];
     qp_harness_tick(3 * ENV_PERIOD_MS);
     /* lost: the periods still pass (a run without work, as in LR4), but no
      * measurement starts, only the probes go to the bus */
     TEST_ASSERT_EQUAL_UINT32(started, seen.spent[ENV_START]);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.lost);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.lost);
 
     baro->addr = BOARD_ADDR_BMP180;
     qp_harness_tick(ENV_RETRY_MS);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.back);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.back);
     qp_harness_tick(ENV_PERIOD_MS + 100);
-    TEST_ASSERT_TRUE(seen.samples > 0U);
+    TEST_ASSERT_TRUE(qp_spy.env > 0U);
 }
 
 /* A failure now and then does not lose the device. */
@@ -188,24 +170,24 @@ static void test_occasional_failures_do_not_lose_the_barometer(void)
         }
         qp_harness_tick(ENV_PERIOD_MS);
     }
-    TEST_ASSERT_EQUAL_UINT32(0, seen.lost);
-    TEST_ASSERT_TRUE(seen.samples > 0U);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.lost);
+    TEST_ASSERT_TRUE(qp_spy.env > 0U);
 }
 
 /* Missing at boot: no event, as in LR4; it is probed and reported once found. */
 static void test_a_barometer_missing_at_boot_is_found_later(void)
 {
     start();
-    TEST_ASSERT_EQUAL_UINT32(0, seen.lost);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.lost);
     qp_harness_tick(2 * ENV_PERIOD_MS);
     TEST_ASSERT_EQUAL_UINT32(0, seen.spent[ENV_START]); /* nothing to measure */
-    TEST_ASSERT_EQUAL_UINT32(0, seen.samples);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.env);
 
     add_baro();
     qp_harness_tick(ENV_RETRY_MS);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.back);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.back);
     qp_harness_tick(ENV_PERIOD_MS + 100);
-    TEST_ASSERT_TRUE(seen.samples > 0U);
+    TEST_ASSERT_TRUE(qp_spy.env > 0U);
 }
 
 /* The self-test talks to the BMP180 too: the measurement in flight is dropped,
@@ -219,9 +201,9 @@ static void test_a_restart_drops_the_running_measurement(void)
     env_restart();
     (void)qp_harness_run();
     qp_harness_tick(100);
-    TEST_ASSERT_EQUAL_UINT32(0, seen.samples);
+    TEST_ASSERT_EQUAL_UINT32(0, qp_spy.env);
     qp_harness_tick(ENV_PERIOD_MS);
-    TEST_ASSERT_EQUAL_UINT32(1, seen.samples);
+    TEST_ASSERT_EQUAL_UINT32(1, qp_spy.env);
 }
 
 int main(void)

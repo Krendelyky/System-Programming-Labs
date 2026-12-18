@@ -3,6 +3,7 @@
 #include <stdbool.h>
 
 #include "fake_board.h"
+#include "signals.h"
 #include "unity.h"
 
 #define HARNESS_MAX_AO 8U
@@ -13,13 +14,14 @@ static QEvtPtr queues[HARNESS_MAX_AO][HARNESS_QUEUE];
 static size_t started_count;
 
 /* One pool for every event the tests use; the block fits the largest event of
- * the product (I2cDoneEvt, 32 bytes, so far). */
+ * the product (an I2cDoneEvt or a sample). */
 typedef struct {
     QEvt super;
-    uint8_t data[60];
+    uint8_t data[96];
 } harness_evt_t;
 
 static QF_MPOOL_EL(harness_evt_t) pool[64];
+static QSubscrList subscribers[MAX_PUB_SIG];
 
 void qp_harness_reset(void)
 {
@@ -37,6 +39,7 @@ void qp_harness_reset(void)
     }
     started_count = 0;
     QF_init(); /* fresh time event lists */
+    QActive_psInit(subscribers, Q_DIM(subscribers)); /* and no subscriptions */
 }
 
 void qp_harness_start(QActive *ao, uint8_t prio, size_t len)

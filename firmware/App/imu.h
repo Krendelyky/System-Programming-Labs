@@ -9,8 +9,9 @@
  * A device is given up after SENSORS_FAILURES_TO_LOSE failed reads in a row
  * (SENSOR_LOST) and probed again once a second (SENSOR_BACK).
  *
- * Until the Controller AO exists (step 5 of the migration) the samples go to
- * the LR4 detectors through imu_sink_t, which App/app.c provides.
+ * Output: one IMU_SAMPLE per period that brought a new reading, SENSOR_LOST and
+ * SENSOR_BACK (published, the Controller is subscribed). The measurement
+ * counters of the STAT rows go through imu_meter_t.
  */
 #ifndef APP_IMU_H
 #define APP_IMU_H
@@ -27,7 +28,7 @@
 
 typedef enum { IMU_ACCEL = 0, IMU_GYRO, IMU_MAG, IMU_BUS_WAIT, IMU_KIND_COUNT } imu_kind_t;
 
-/* Where the work of Imu goes, called from the Imu task only. */
+/* The measurement counters (LR3 STAT rows), called from the Imu task only. */
 typedef struct {
     /* A period of kind started at start_us (missed: periods gone since the last
      * one); ran is false if the device is lost and nothing was read. */
@@ -35,18 +36,12 @@ typedef struct {
     /* The read of kind did work and took spent_us (IMU_BUS_WAIT: the time from
      * I2C_REQ to I2C_DONE). */
     void (*spent)(void *ctx, imu_kind_t kind, uint32_t spent_us);
-    /* A new sample. */
-    void (*sample)(void *ctx, imu_kind_t kind, const vec3_t *v);
-    /* All reads of one period are back: the detectors may run. */
-    void (*cycle)(void *ctx);
-    /* A device was given up (lost) or answers again. */
-    void (*sensor)(void *ctx, uint8_t addr7, bool lost);
     void *ctx;
-} imu_sink_t;
+} imu_meter_t;
 
 extern QActive * const AO_Imu;
 
 /** Constructor: call once before QActive_start(). bus is the I2cBus AO. */
-void Imu_ctor(QActive *bus, const imu_sink_t *sink);
+void Imu_ctor(QActive *bus, const imu_meter_t *meter);
 
 #endif /* APP_IMU_H */

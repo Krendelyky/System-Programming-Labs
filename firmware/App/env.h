@@ -9,8 +9,9 @@
  * States: active (the period) with idle, converting and lost (the BMP180 does
  * not answer: probed once a second, SENSOR_BACK when it does).
  *
- * Until the Controller AO exists (step 5 of the migration) the samples go to
- * the LR4 detectors through env_sink_t, which App/app.c provides.
+ * Output: ENV_SAMPLE for every finished measurement, SENSOR_LOST and
+ * SENSOR_BACK (published, the Controller is subscribed). The measurement
+ * counters of the STAT rows go through env_meter_t.
  */
 #ifndef APP_ENV_H
 #define APP_ENV_H
@@ -31,24 +32,20 @@ typedef enum {
     ENV_KIND_COUNT
 } env_kind_t;
 
-/* Where the work of Env goes, called from the Env task only. */
+/* The measurement counters (LR3 STAT rows), called from the Env task only. */
 typedef struct {
     /* A period started at start_us (missed: periods gone since the last one). */
     void (*started)(void *ctx, uint64_t start_us, uint32_t missed);
     /* An exchange of kind did work and took spent_us (ENV_BUS_WAIT: the time
      * from I2C_REQ to I2C_DONE). */
     void (*spent)(void *ctx, env_kind_t kind, uint32_t spent_us);
-    /* A complete measurement. */
-    void (*sample)(void *ctx, const bmp180_data_t *air);
-    /* The BMP180 was given up (lost) or answers again. */
-    void (*sensor)(void *ctx, uint8_t addr7, bool lost);
     void *ctx;
-} env_sink_t;
+} env_meter_t;
 
 extern QActive * const AO_Env;
 
 /** Constructor: call once before QActive_start(). bus is the I2cBus AO. */
-void Env_ctor(QActive *bus, const env_sink_t *sink);
+void Env_ctor(QActive *bus, const env_meter_t *meter);
 
 /**
  * Somebody else talked to the BMP180 (the self-test command): its result

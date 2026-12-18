@@ -17,7 +17,7 @@ typedef struct {
     QTimeEvt ready; /* one-shot, the running conversion is done */
     QTimeEvt retry; /* one-shot, probe of a lost BMP180 */
     QActive *bus;
-    const env_sink_t *sink;
+    const env_meter_t *meter;
     uint32_t period; /* in kernel ticks */
     uint32_t due;    /* next boundary of the grid */
     uint8_t failures; /* failed exchanges in a row */
@@ -35,7 +35,7 @@ static QState Env_idle(Env * const me, QEvt const * const e);
 static QState Env_converting(Env * const me, QEvt const * const e);
 static QState Env_lost(Env * const me, QEvt const * const e);
 
-void Env_ctor(QActive *bus, const env_sink_t *sink)
+void Env_ctor(QActive *bus, const env_meter_t *meter)
 {
     Env * const me = &l_env;
     QActive_ctor(&me->super, Q_STATE_CAST(&Env_initial));
@@ -43,7 +43,7 @@ void Env_ctor(QActive *bus, const env_sink_t *sink)
     QTimeEvt_ctorX(&me->ready, &me->super, ENV_READY_SIG, 0U);
     QTimeEvt_ctorX(&me->retry, &me->super, ENV_RETRY_SIG, 0U);
     me->bus = bus;
-    me->sink = sink;
+    me->meter = meter;
     me->failures = 0U;
     me->reported = false;
 }
@@ -72,6 +72,24 @@ static void request(Env * const me, uint8_t op)
     QACTIVE_POST(me->bus, &r->super, &me->super);
 }
 
+static void publish_sample(Env * const me, const bmp180_data_t *air)
+{
+    Q_UNUSED_PAR(me); /* the sender matters only with the Q_SPY trace */
+    EnvSampleEvt * const e = Q_NEW(EnvSampleEvt, ENV_SAMPLE_SIG);
+    e->t_us = board_micros();
+    e->air = *air;
+    QACTIVE_PUBLISH(&e->super, &me->super);
+}
+
+static void publish_sensor(Env * const me, QSignal sig)
+{
+    Q_UNUSED_PAR(me);
+    SensorEvt * const e = Q_NEW(SensorEvt, sig);
+    e->t_us = board_micros();
+    e->addr7 = BOARD_ADDR_BMP180;
+    QACTIVE_PUBLISH(&e->super, &me->super);
+}
+
 /* The conversion needs wait_ms more; a time event of 0 ticks is not allowed. */
 static void arm_ready(Env * const me, uint32_t wait_ms)
 {
@@ -92,7 +110,7 @@ static bool on_tick(Env * const me)
     const uint32_t late = (now - me->due) / me->period;
     me->due += (late + 1U) * me->period;
     QTimeEvt_armX(&me->tick, me->due - now, 0U);
-    me->sink->started(me->sink->ctx, start_us, late);
+    me->meter->started(me->meter->ctx, start_us, late);
     return true;
 }
 
@@ -147,7 +165,7 @@ static QState failed(Env * const me)
 {
     if (++me->failures >= SENSORS_FAILURES_TO_LOSE) {
         me->failures = 0U;
-        me->sink->sensor(me->sink->ctx, BOARD_ADDR_BMP180, true);
+        publish_sensor(me, SENSOR_LOST_SIG);
         return Q_TRAN(&Env_lost);
     }
     return Q_TRAN(&Env_idle);
@@ -166,22 +184,22 @@ static QState Env_converting(Env * const me, QEvt const * const e)
         return Q_TRAN(&Env_idle);
     case I2C_DONE_SIG: {
         I2cDoneEvt const * const d = Q_EVT_CAST(I2cDoneEvt);
-        me->sink->spent(me->sink->ctx, ENV_BUS_WAIT, (uint32_t)(board_micros() - d->req_us));
+        me->meter->spent(me->meter->ctx, ENV_BUS_WAIT, (uint32_t)(board_micros() - d->req_us));
         if (d->status != BUS_OK) {
             return failed(me);
         }
         if (d->op == I2C_BUS_BARO_START) {
-            me->sink->spent(me->sink->ctx, ENV_START, d->bus_us);
+            me->meter->spent(me->meter->ctx, ENV_START, d->bus_us);
             arm_ready(me, d->wait_ms);
             return Q_HANDLED();
         }
-        me->sink->spent(me->sink->ctx, ENV_COLLECT, d->bus_us);
+        me->meter->spent(me->meter->ctx, ENV_COLLECT, d->bus_us);
         if (!d->done) { /* the temperature is in, the pressure conversion runs */
             arm_ready(me, d->wait_ms);
             return Q_HANDLED();
         }
         me->failures = 0U;
-        me->sink->sample(me->sink->ctx, &d->air);
+        publish_sample(me, &d->air);
         return Q_TRAN(&Env_idle);
     }
     default:
@@ -205,7 +223,7 @@ static QState Env_lost(Env * const me, QEvt const * const e)
         return Q_HANDLED();
     case I2C_DONE_SIG: {
         I2cDoneEvt const * const d = Q_EVT_CAST(I2cDoneEvt);
-        me->sink->spent(me->sink->ctx, ENV_BUS_WAIT, (uint32_t)(board_micros() - d->req_us));
+        me->meter->spent(me->meter->ctx, ENV_BUS_WAIT, (uint32_t)(board_micros() - d->req_us));
         const bool first = !me->reported;
         me->reported = true; /* a device missing at boot: no event, as in LR4 */
         if (d->op != I2C_BUS_BARO_INIT || d->status != BUS_OK) {
@@ -213,7 +231,7 @@ static QState Env_lost(Env * const me, QEvt const * const e)
         }
         me->failures = 0U;
         if (!first) {
-            me->sink->sensor(me->sink->ctx, BOARD_ADDR_BMP180, false);
+            publish_sensor(me, SENSOR_BACK_SIG);
         }
         return Q_TRAN(&Env_idle);
     }
