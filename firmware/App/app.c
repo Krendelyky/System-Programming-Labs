@@ -408,21 +408,6 @@ static void recovery_task(void *arg)
     }
 }
 
-/* Console (FR-11): sleeps until a byte arrives, then edits and runs commands. A
- * long command (snap, dump, log, selftest) now only holds up this task (O-1). */
-#define CONSOLE_TASK_PRIORITY    2U
-#define CONSOLE_TASK_STACK_WORDS 768U
-
-static void console_task(void *arg)
-{
-    (void)arg;
-    wait_for_start();
-    for (;;) {
-        (void)board_console_wait(OS_WAIT_FOREVER);
-        (void)sched_run_group(&sched, GROUP_CONSOLE);
-    }
-}
-
 /* B1 (the reaction metric of LR3): woken by the EXTI interrupt, prints the EVT
  * line with the time the press waited for it. */
 #define GROUP_BUTTON            7U
@@ -572,7 +557,6 @@ void app_start(void)
     assign("console", GROUP_CONSOLE);
     static const console_hooks_t console_hooks = { .start = cli_start, .line = app_console_line };
     console_start(&console_hooks); /* banner, then the typed lines run */
-    spawn(console_task, "console", CONSOLE_TASK_STACK_WORDS, CONSOLE_TASK_PRIORITY);
     metrics_start(); /* the task the swcost command measures against */
     button_init(&button);
     assign("button", GROUP_BUTTON);

@@ -1,7 +1,7 @@
 /*
  * OS metrics of LR4 as console lines; the formats and their regular
- * expressions are in docs/contracts.md, section 6. Called by the console task
- * only: the work buffers are static.
+ * expressions are in docs/contracts.md, section 6. Called by the Console AO
+ * only (LR5): the work buffers are static.
  */
 #ifndef APP_METRICS_H
 #define APP_METRICS_H

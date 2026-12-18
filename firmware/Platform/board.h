@@ -110,16 +110,8 @@ const gpio_line_t *board_debug_marker(void);
  *  fatal handlers with interrupts off (sends the transmit ring first). */
 void board_console_write(const char *buf, size_t len);
 
-/** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1.
- * Bytes are received by interrupt into a 256 byte kernel stream buffer; the
- * calling task sleeps while it waits (UINT32_MAX: no limit). One reading task only. */
-int board_console_getc(uint32_t timeout_ms);
-
-/** LR4: sleeps until a console byte has arrived, without taking it (the next
- * board_console_getc() returns it). False on timeout. Same reader as getc. */
-bool board_console_wait(uint32_t timeout_ms);
-
-/** Console bytes lost since boot: receive buffer full or UART overrun. */
+/** Console bytes lost since boot: UART overrun, a byte before the kernel runs or
+ *  before board_console_lines_to(), a line with no free event or queue entry. */
 uint32_t board_console_overflows(void);
 
 /** LR5: longest command line with its NUL (Platform/line_edit.h). */
@@ -135,11 +127,11 @@ typedef struct {
 } board_line_evt_t;
 
 /**
- * LR5: from now on the interrupt edits the received bytes into lines itself and
- * posts every complete line to ao as a board_line_evt_t with signal sig, instead
- * of handing the bytes to board_console_getc(). Call once, from a task. A line
- * that finds no free event or no room in the queue of ao is lost: its bytes and
- * the line end are added to board_console_overflows().
+ * LR5: from now on the interrupt edits the received bytes into lines and posts
+ * every complete line to ao as a board_line_evt_t with signal sig; bytes before
+ * that are lost. Call once, from a task. A line that finds no free event or no
+ * room in the queue of ao is lost: its bytes and the line end are added to
+ * board_console_overflows().
  */
 void board_console_lines_to(QActive *ao, QSignal sig);
 

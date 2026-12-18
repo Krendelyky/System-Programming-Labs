@@ -32,9 +32,6 @@ unsigned fake_board_tx_waits;
 static board_button_fn_t button_fn;
 static void *button_ctx;
 
-static char typed[256];
-static size_t typed_len, typed_pos;
-
 static void gpio_write(void *ctx, int level)
 {
     fake_gpio_t *fake = ctx;
@@ -91,34 +88,6 @@ void fake_board_reset(void)
     fake_board_tx_done_sig = 0;
     fake_board_lines_sig = 0;
     fake_board_tx_waits = 0;
-    typed_len = 0;
-    typed_pos = 0;
-}
-
-void fake_board_type(const char *text)
-{
-    size_t n = strlen(text);
-    TEST_ASSERT_TRUE_MESSAGE(typed_len + n <= sizeof typed, "typed input too long");
-    memcpy(&typed[typed_len], text, n);
-    typed_len += n;
-}
-
-int board_console_getc(uint32_t timeout_ms)
-{
-    if (typed_pos < typed_len) {
-        return (unsigned char)typed[typed_pos++];
-    }
-    fake_board_clock.now_ms += timeout_ms; /* nothing arrived: the wait elapsed */
-    return -1;
-}
-
-bool board_console_wait(uint32_t timeout_ms)
-{
-    if (typed_pos < typed_len) {
-        return true;
-    }
-    fake_board_clock.now_ms += timeout_ms == UINT32_MAX ? 0U : timeout_ms;
-    return false;
 }
 
 void board_button_on_edge(board_button_fn_t fn, void *ctx)

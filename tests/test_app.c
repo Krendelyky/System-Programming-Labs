@@ -255,7 +255,7 @@ static void test_start_creates_the_tasks(void)
         unsigned priority;
     } want[] = {
         { "imu", 6 },      { "baro", 4 },    { "events", 3 }, { "logger", 2 },
-        { "recovery", 2 }, { "console", 2 }, { "button", 5 }, { "camera", 1 },
+        { "recovery", 2 }, { "button", 5 }, { "camera", 1 },
     };
     for (size_t i = 0; i < sizeof want / sizeof want[0]; i++) {
         const os_task_t t = fake_os_task(want[i].name);
@@ -263,6 +263,8 @@ static void test_start_creates_the_tasks(void)
         TEST_ASSERT_EQUAL_MESSAGE(want[i].priority, t->priority, want[i].name);
         TEST_ASSERT_EQUAL_MESSAGE(1, t->notified, want[i].name);
     }
+    /* LR5: the console is the Console AO (aos.c), no task of the product. */
+    TEST_ASSERT_NULL(fake_os_task("console"));
 }
 
 /* LR4: no super loop is left, so an entry outside every OS task (group 0)

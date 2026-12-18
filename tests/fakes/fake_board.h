@@ -50,9 +50,6 @@ extern unsigned fake_board_tx_waits; /* board_console_tx_wait() calls */
 extern QActive *fake_board_tx_done_ao, *fake_board_lines_ao; /* who gets TX_DONE, LINE */
 extern QSignal fake_board_tx_done_sig, fake_board_lines_sig;
 
-/* Bytes that board_console_getc() returns, in order; then it times out (-1). */
-void fake_board_type(const char *text);
-
 /* An edge of B1, as the EXTI interrupt would report it; ignored without a handler. */
 void fake_board_button(uint64_t t_us, bool pressed);
 

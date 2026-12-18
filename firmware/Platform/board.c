@@ -5,7 +5,6 @@
 #include "board.h"
 
 #include "FreeRTOS.h"
-#include "stream_buffer.h"
 #include "task.h"
 #include "board_config.h"
 #include "bus_hal.h"
@@ -42,20 +41,11 @@ static bus_hal_gpio_t cam_pwdn_ctx = { BOARD_CAM_PWDN_PORT, BOARD_CAM_PWDN_PIN }
 static bus_hal_gpio_t dbg_marker_ctx = { BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN };
 
 /*
- * LR4: console bytes go from the interrupt into a kernel stream buffer (one
- * writer, the interrupt; one reader, the console task), so the reader can sleep
- * until a byte comes instead of polling. Same size as the LR3 ring, so rx_lost
- * stays comparable (hypothesis of O-3). Bytes before the scheduler starts are
- * counted as lost: a ...FromISR() call is not allowed then.
- */
-static StreamBufferHandle_t rx_stream;
-static volatile uint32_t rx_lost; /* buffer full, hardware overrun or no kernel yet */
-static int rx_peeked = -1;        /* byte taken by board_console_wait(), reader only */
-
-/*
- * LR5: once an AO takes the lines (board_console_lines_to), the interrupt edits
- * the bytes itself and posts each complete line as one event, so the AO never
- * waits for a byte. A line may take the last free event (the prints leave
+ * LR5: the interrupt edits the received bytes itself (line_edit.c) and posts
+ * each complete line as one event to the AO of board_console_lines_to(), so no
+ * task waits for a byte (the LR4 stream buffer and console task are gone).
+ * Bytes before the scheduler starts are counted as lost: a ...FromISR() call
+ * is not allowed then. A line may take the last free event (the prints leave
  * two for it); it leaves two queue entries for TX_DONE, which has no margin.
  */
 #define LINE_POOL_MARGIN  0U
@@ -63,8 +53,9 @@ static int rx_peeked = -1;        /* byte taken by board_console_wait(), reader 
 
 _Static_assert(BOARD_CONSOLE_LINE_MAX == LINE_EDIT_MAX, "line event and line editor differ");
 
+static volatile uint32_t rx_lost; /* see board_console_overflows() */
 static line_edit_t rx_line;      /* the interrupt only */
-static QActive *volatile line_ao; /* NULL: bytes go to rx_stream (LR4) */
+static QActive *volatile line_ao; /* NULL: nobody takes lines yet */
 static QSignal line_sig;
 
 static void rx_line_byte(uint8_t byte, BaseType_t *woken)
@@ -123,8 +114,8 @@ static void console_rx(USART_TypeDef *uart, uint32_t sr, BaseType_t *woken)
         rx_lost++; /* no ...FromISR() call before the kernel runs */
     } else if (line_ao != NULL) {
         rx_line_byte(byte, woken);
-    } else if (rx_stream == NULL || xStreamBufferSendFromISR(rx_stream, &byte, 1, woken) != 1U) {
-        rx_lost++;
+    } else {
+        rx_lost++; /* before board_console_lines_to() */
     }
 }
 
@@ -380,8 +371,6 @@ void board_init(void)
     HAL_GPIO_WritePin(BOARD_FLASH_CS_PORT, BOARD_FLASH_CS_PIN, GPIO_PIN_SET);
     HAL_GPIO_WritePin(BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN, GPIO_PIN_RESET);
 
-    rx_stream = xStreamBufferCreate(BOARD_CONSOLE_RX_SIZE, 1);
-    configASSERT(rx_stream != NULL);
     __HAL_UART_ENABLE_IT(BOARD_CONSOLE_UART, UART_IT_RXNE);
     HAL_NVIC_SetPriority(BOARD_CONSOLE_IRQn, BOARD_CONSOLE_IRQ_PRIORITY, 0);
     HAL_NVIC_EnableIRQ(BOARD_CONSOLE_IRQn);
@@ -555,39 +544,6 @@ void board_console_write(const char *buf, size_t len)
         buf += chunk;
         len -= chunk;
     }
-}
-
-static TickType_t rx_ticks(uint32_t timeout_ms)
-{
-    if (xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED || timeout_ms == 0U) {
-        return 0U; /* nothing can arrive before the kernel runs */
-    }
-    if (timeout_ms == UINT32_MAX) {
-        return portMAX_DELAY;
-    }
-    return (TickType_t)(((uint64_t)timeout_ms * configTICK_RATE_HZ + 999U) / 1000U);
-}
-
-int board_console_getc(uint32_t timeout_ms)
-{
-    if (rx_peeked >= 0) {
-        const int byte = rx_peeked;
-        rx_peeked = -1;
-        return byte;
-    }
-    uint8_t byte = 0;
-    if (xStreamBufferReceive(rx_stream, &byte, 1, rx_ticks(timeout_ms)) != 1U) {
-        return -1;
-    }
-    return byte;
-}
-
-bool board_console_wait(uint32_t timeout_ms)
-{
-    if (rx_peeked < 0) {
-        rx_peeked = board_console_getc(timeout_ms);
-    }
-    return rx_peeked >= 0;
 }
 
 uint32_t board_console_overflows(void)

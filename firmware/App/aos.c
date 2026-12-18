@@ -11,7 +11,7 @@
  * without the FreeRTOS StackType_t in App/. */
 #define HEARTBEAT_STACK_BYTES 512U
 /* The Console runs the console commands for now, with the stack of the LR4
- * console task (3072 B, 1192 B used at most). */
+ * console task (3072 B; at most 1152 B used in the LR4 logs of docs/metrics). */
 #define CONSOLE_STACK_BYTES 3072U
 
 /* Pool of the large events: PRINT and LINE (docs/qp-design.md, pool 3). */
