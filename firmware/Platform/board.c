@@ -90,10 +90,25 @@ static void rx_line_byte(uint8_t byte, BaseType_t *woken)
     line_edit_clear(&rx_line);
 }
 
-void BOARD_CONSOLE_IRQHandler(void)
+/*
+ * LR5: transmission without waiting. The writer (the Console AO) copies bytes
+ * into a ring and enables TXE; the interrupt puts one byte into DR per TXE.
+ * When the ring is empty it waits for TC (the last byte has left the shift
+ * register) and posts the static TX_DONE event. One writer, one reader: the
+ * writer moves only tx_head, the interrupt only tx_tail.
+ */
+#define TX_MASK (BOARD_CONSOLE_TX_SIZE - 1U)
+_Static_assert((BOARD_CONSOLE_TX_SIZE & TX_MASK) == 0U, "TX size must be a power of two");
+
+static char tx_buf[BOARD_CONSOLE_TX_SIZE];
+static volatile uint32_t tx_head;   /* bytes ever written; the writer only */
+static volatile uint32_t tx_tail;   /* bytes ever sent to DR; the interrupt only */
+static volatile bool tx_active;     /* TXE or TC interrupt enabled */
+static QActive *volatile tx_done_ao; /* NULL: nobody is told */
+static QEvt tx_done_evt = QEVT_INITIALIZER(0);
+
+static void console_rx(USART_TypeDef *uart, uint32_t sr, BaseType_t *woken)
 {
-    USART_TypeDef *uart = BOARD_CONSOLE_UART->Instance;
-    const uint32_t sr = uart->SR;
     if ((sr & (USART_SR_RXNE | USART_SR_ORE)) == 0U) {
         return;
     }
@@ -104,15 +119,113 @@ void BOARD_CONSOLE_IRQHandler(void)
     if ((sr & USART_SR_RXNE) == 0U) {
         return;
     }
-    BaseType_t woken = pdFALSE;
     if (xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED) {
         rx_lost++; /* no ...FromISR() call before the kernel runs */
     } else if (line_ao != NULL) {
-        rx_line_byte(byte, &woken);
-    } else if (rx_stream == NULL || xStreamBufferSendFromISR(rx_stream, &byte, 1, &woken) != 1U) {
+        rx_line_byte(byte, woken);
+    } else if (rx_stream == NULL || xStreamBufferSendFromISR(rx_stream, &byte, 1, woken) != 1U) {
         rx_lost++;
     }
+}
+
+static void console_tx(USART_TypeDef *uart, uint32_t sr, BaseType_t *woken)
+{
+    const uint32_t cr1 = uart->CR1;
+    if ((cr1 & USART_CR1_TXEIE) != 0U && (sr & USART_SR_TXE) != 0U) {
+        if (tx_tail != tx_head) {
+            uart->DR = (uint8_t)tx_buf[tx_tail & TX_MASK];
+            tx_tail = tx_tail + 1U;
+        } else {
+            CLEAR_BIT(uart->CR1, USART_CR1_TXEIE);
+            SET_BIT(uart->CR1, USART_CR1_TCIE);
+        }
+    }
+    if ((cr1 & USART_CR1_TCIE) != 0U && (sr & USART_SR_TC) != 0U) {
+        CLEAR_BIT(uart->CR1, USART_CR1_TCIE);
+        if (tx_tail != tx_head) {
+            SET_BIT(uart->CR1, USART_CR1_TXEIE); /* written meanwhile */
+            return;
+        }
+        tx_active = false;
+        QActive *const ao = tx_done_ao;
+        if (ao != NULL && xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
+            /* Static event, no margin: the receiver keeps room for it. */
+            QACTIVE_POST_FROM_ISR(ao, &tx_done_evt, woken, NULL);
+        }
+    }
+}
+
+void BOARD_CONSOLE_IRQHandler(void)
+{
+    USART_TypeDef *uart = BOARD_CONSOLE_UART->Instance;
+    const uint32_t sr = uart->SR;
+    BaseType_t woken = pdFALSE;
+    console_rx(uart, sr, &woken);
+    console_tx(uart, sr, &woken);
     portYIELD_FROM_ISR(woken);
+}
+
+size_t board_console_tx_room(void)
+{
+    return BOARD_CONSOLE_TX_SIZE - (size_t)(tx_head - tx_tail);
+}
+
+size_t board_console_tx_put(const char *buf, size_t len)
+{
+    const size_t room = board_console_tx_room();
+    if (len > room) {
+        len = room;
+    }
+    if (len == 0U) {
+        return 0U;
+    }
+    const uint32_t head = tx_head;
+    for (size_t i = 0; i < len; i++) {
+        tx_buf[(head + (uint32_t)i) & TX_MASK] = buf[i];
+    }
+    __DMB(); /* the bytes before the new head */
+    tx_head = head + (uint32_t)len;
+    /* CR1 is also changed by the interrupt: no read-modify-write race. */
+    taskENTER_CRITICAL();
+    tx_active = true;
+    SET_BIT(BOARD_CONSOLE_UART->Instance->CR1, USART_CR1_TXEIE);
+    taskEXIT_CRITICAL();
+    return len;
+}
+
+bool board_console_tx_busy(void)
+{
+    return tx_active;
+}
+
+void board_console_tx_wait(void)
+{
+    if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {
+        vTaskDelay(1); /* about 11 bytes at 115200 baud */
+    }
+}
+
+void board_console_tx_done_to(QActive *ao, QSignal sig)
+{
+    taskENTER_CRITICAL();
+    tx_done_evt.sig = sig;
+    tx_done_ao = ao;
+    taskEXIT_CRITICAL();
+}
+
+/* Fatal path, interrupts off: what is still in the ring goes out by polling
+ * first, so the lines before a FATAL line are not lost. */
+static void tx_drain_polling(void)
+{
+    USART_TypeDef *uart = BOARD_CONSOLE_UART->Instance;
+    CLEAR_BIT(uart->CR1, USART_CR1_TXEIE | USART_CR1_TCIE);
+    while (tx_tail != tx_head) {
+        while ((uart->SR & USART_SR_TXE) == 0U) {
+        }
+        uart->DR = (uint8_t)tx_buf[tx_tail & TX_MASK];
+        tx_tail = tx_tail + 1U;
+    }
+    tx_active = false;
 }
 
 void board_console_lines_to(QActive *ao, QSignal sig)
@@ -431,6 +544,9 @@ static bool console_can_lock(void)
 
 void board_console_write(const char *buf, size_t len)
 {
+    if (__get_IPSR() != 0U || __get_PRIMASK() != 0U) {
+        tx_drain_polling();
+    }
     const bool locked = console_can_lock() && os_mutex_take(console_lock, OS_WAIT_FOREVER);
     /* Long writes go out in chunks: the HAL length is 16-bit. */
     while (len > 0U) {

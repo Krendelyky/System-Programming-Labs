@@ -142,6 +142,31 @@ typedef struct {
  */
 void board_console_lines_to(QActive *ao, QSignal sig);
 
+/*
+ * LR5: transmission without waiting. Bytes go into a ring of
+ * BOARD_CONSOLE_TX_SIZE (1024) bytes and the TXE interrupt sends them one by
+ * one. One writer only: the Console AO (the fatal path of board_console_write
+ * aside).
+ */
+
+/** Bytes that board_console_tx_put() takes now. */
+size_t board_console_tx_room(void);
+
+/** Copies up to board_console_tx_room() bytes and starts the transmission.
+ *  Returns how many were taken; never waits. */
+size_t board_console_tx_put(const char *buf, size_t len);
+
+/** True until the ring is empty and its last byte has left the UART. */
+bool board_console_tx_busy(void);
+
+/** Sleeps one kernel tick, so the interrupt can make room in the ring. For a
+ *  writer that has more to send than fits (long command output). */
+void board_console_tx_wait(void);
+
+/** Each time the ring empties and the last byte is sent (TC), posts the static
+ *  event sig to ao from the interrupt, without a margin. Call once, from a task. */
+void board_console_tx_done_to(QActive *ao, QSignal sig);
+
 /**
  * Change the SPI2 clock divider of the flash bus (APB1 42 MHz / div).
  * div: 2, 4, 8, ..., 256. 4 = 10.5 MHz (default), 32 = 1.3125 MHz (slow enough
