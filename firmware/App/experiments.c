@@ -15,8 +15,6 @@
 #include "console.h"
 #include "os.h"
 
-static events_t *exp_events;
-
 /* "EXP,<name>,..." as one console line. */
 __attribute__((format(printf, 1, 2)))
 static void exp_line(const char *fmt, ...)
@@ -199,49 +197,6 @@ static void start(void)
     (void)os_task_create(probe_task, "exp_probe", STARVE_STACK_WORDS, PROBE_PRIORITY, NULL);
 }
 
-/* ----------------------------------------------------------------- flood */
-#elif defined(EXP_FLOOD)
-/*
- * Event flood. Every 5 s a task of priority 4 (above events, 3) pushes 64
- * events at once into the queue of 16 (EVENTS_CAPACITY). The events task cannot
- * drain it in between, so about 48 are dropped and counted (events.dropped, the
- * EVENTS line of stats); the 16 kept are logged normally. Marker: EVENT_LIGHT
- * with value 9999, a ratio a real light event never has.
- */
-#define FLOOD_PRIORITY    4U
-#define FLOOD_EVERY_MS    5000U
-#define FLOOD_BURST       64U
-#define FLOOD_MARK        9999
-#define FLOOD_STACK_WORDS 384U
-
-static void flood_task(void *arg)
-{
-    (void)arg;
-    os_delay_ms(EXP_START_DELAY_MS);
-    os_period_t p;
-    os_period_start(&p);
-    for (;;) {
-        const uint32_t dropped_before = exp_events->dropped;
-        uint32_t accepted = 0;
-        const uint64_t t = board_micros();
-        for (uint32_t i = 0; i < FLOOD_BURST; i++) {
-            if (events_push(exp_events, EVENT_LIGHT, board_micros(), FLOOD_MARK)) {
-                accepted++;
-            }
-        }
-        exp_line("sent=%lu,accepted=%lu,dropped=%lu,burst_us=%lu,capacity=%lu",
-                 (unsigned long)FLOOD_BURST, (unsigned long)accepted,
-                 (unsigned long)(exp_events->dropped - dropped_before),
-                 (unsigned long)(board_micros() - t), (unsigned long)EVENTS_CAPACITY);
-        os_period_wait(&p, FLOOD_EVERY_MS);
-    }
-}
-
-static void start(void)
-{
-    (void)os_task_create(flood_task, "exp_flood", FLOOD_STACK_WORDS, FLOOD_PRIORITY, NULL);
-}
-
 /* ---------------------------------------------------------- stack, heap */
 #elif defined(EXP_STACK_OVERFLOW)
 /*
@@ -320,18 +275,16 @@ static void start(void)
 #error "unknown EXP: see the list in App/experiments.c and docs/rtos-design.md"
 #endif
 
-void experiments_start(events_t *events)
+void experiments_start(void)
 {
-    exp_events = events;
     exp_line("build");
     start();
 }
 
 #else /* !EXPERIMENT */
 
-void experiments_start(events_t *events)
+void experiments_start(void)
 {
-    (void)events;
 }
 
 #endif

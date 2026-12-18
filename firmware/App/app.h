@@ -8,7 +8,6 @@
 #include <stdbool.h>
 
 #include "button.h"
-#include "events.h"
 #include "journal.h"
 #include "sched.h"
 #include "sensors.h"
@@ -26,12 +25,10 @@ void app_tick(void);
  * "console" entry of the task table, so stats keep its STAT line. */
 void app_console_line(const char *text, bool too_long);
 
-/* The event queue of the running application (valid after app_start()). */
-events_t *app_events(void);
 const sensors_t *app_sensors(void);
 journal_t *app_journal(void);
 const snapshot_t *app_snapshot(void);
-const button_t *app_button(void);
+button_t *app_button(void);
 /* The task table: a test runs one OS task's group with sched_run_group(). */
 sched_t *app_sched(void);
 
@@ -39,11 +36,14 @@ sched_t *app_sched(void);
  * the start task ends; the OS tasks run the product from then on (LR4, 3.15). */
 void app_run(void);
 
-/* LR5: what the Imu AO hands its samples and measurements to, until the
- * Controller AO exists (docs/qp-design.md, migration step 5). */
+/* LR5: where the AOs count their work in the rows of the task table (STAT
+ * lines), and where the Controller hands its events until Journal and Camera
+ * take INCIDENT themselves (docs/qp-design.md). */
+#include "controller.h"
 #include "env.h"
 #include "imu.h"
-const imu_sink_t *app_imu_sink(void);
-const env_sink_t *app_env_sink(void);
+const imu_meter_t *app_imu_meter(void);
+const env_meter_t *app_env_meter(void);
+const controller_out_t *app_controller_out(void);
 
 #endif /* APP_APP_H */

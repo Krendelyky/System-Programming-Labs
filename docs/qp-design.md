@@ -37,8 +37,8 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 | `Camera` | 2 | задача `camera` (1) | знімок за інцидентом, відлік світла раз на секунду через SCCB | 08, 09 | **кадровий буфер 19,2 КБ**, піни кадру | `light` 1 с, `timeout` |
 | `Heartbeat` | 1 | — | блимає LD2, показує, що QP працює | — | **LD2** | `tick` 500 мс |
 
-Поточний стан: працює лише `Heartbeat`, задачі ЛР4 ще поруч і зникають по одній (розділ «Порядок
-міграції»).
+Поточний стан: працюють `Heartbeat`, `Console`, `I2cBus`, `Imu`, `Env` і `Controller`; задачі ЛР4
+`logger` і `camera` ще поруч і зникають на кроках 6 і 7 (розділ «Порядок міграції»).
 
 ### Чому такі пріоритети
 
@@ -110,11 +110,11 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 
 | Пул | Блок | Для чого | Кількість (стартова, уточнити за `QSTAT`) |
 |---|---|---|---|
-| 1 | ≈ 32 Б | `I2C_REQ`, `I2C_DONE`, `BUTTON`, `*_SAMPLE`, `SENSOR_*` | 24 |
+| 1 | ≈ 32 Б | `I2C_REQ`, `I2C_DONE`, `BUTTON`, `CONFIG`, `*_SAMPLE`, `SENSOR_*` | 32 (у коді: блок — об'єднання `SmallEvt`) |
 | 2 | ≈ 48 Б | `INCIDENT`, `LOG_REQ`, `STORE_REQ`, `CMD` | 12 |
 | 3 | ≈ 112 Б | `PRINT`, `LINE` | 12 |
 
-Зараз у коді лише пул 3 (`App/aos.c`, блок `sizeof(PrintEvt)`). `QF_poolInit()` приймає пули в
+У коді (`App/aos.c`) пул 1 (блок — найбільша подія з пулу 1) і пул 3 (`sizeof(PrintEvt)`); пул 2 ще не потрібен. `QF_poolInit()` приймає пули в
 порядку зростання блоку, тож пули 1 і 2 додаються в `aos_start()` перед ним.
 
 ## Машини станів (чернетка)
@@ -123,11 +123,11 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 
 | AO | Стани | Ієрархія |
 |---|---|---|
-| `Controller` | `starting`, `operating` ⊃ { `disarmed`, `armed` ⊃ { `cargo`, `site` } } | так: `CMD` (`status`, `seal`), `BUTTON`, `SENSOR_*` обробляє `operating` один раз для всіх підстанів; детектори режиму — у `cargo` / `site`; у `starting` відліки й кнопка ігноруються |
+| `Controller` | `starting`, `operating` ⊃ { `disarmed`, `armed` ⊃ { `cargo`, `site` } } | так: `CONFIG` (налаштування після команди консолі; `CMD` повністю — з кроком `Console`), `BUTTON`, `SENSOR_*` обробляє `operating` один раз для всіх підстанів; детектори режиму — у `cargo` / `site`; у `starting` відліки й кнопка ігноруються |
 | `I2cBus` | `starting`, `serving`, `fault` | ні; `I2C_REQ` у `starting` відкладаються до `serving` |
 | `Journal` | `opening`, `idle`, `busy` ⊃ { `programming`, `erasing`, `dumping` }, `retry` | так: `LOG_REQ` / `STORE_REQ` у `opening` і `busy` відкладаються (`QActive_defer`, черга 8), повертаються в entry `idle` |
 | `Imu` | `starting`, `active` ⊃ { `running`, `lost` } | так: відповіді `I2cBus` і `RETRY` (перевірка втрачених пристроїв раз на секунду) обробляє `active` для обох підстанів; `tick` перезапускається в кожному кроці до наступної межі 10 мс |
-| `Env` | `idle`, `converting`, `lost` | ні |
+| `Env` | `starting`, `active` ⊃ { `idle`, `converting`, `lost` } | так: `ENV_TICK` (період на сітці 1 с) обробляє `active` для всіх підстанів |
 | `Camera` | `idle`, `waiting_frame`, `capturing`, `storing` | ні |
 | `Console` | `idle`, `sending` | ні; `PRINT` без місця в буфері передачі відкладаються (`QActive_defer`) в обох станах, `LINE` розбирається в обох станах; `sending` — поки буфер не порожній |
 | `Heartbeat` | `off`, `on` | ні; `tick` одноразовий, перезапускається в кожному кроці |
@@ -165,6 +165,8 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 | Кадр OV7670 читається з зупиненим планувальником (`vTaskSuspendAll`, 0,39 с) | у камери немає буфера кадру, а перерваний кадр рветься (ЛР4: 100 % `err=DATA`) | це один RTC-крок `Camera` довжиною 0,39 с; виміряти джитер `Imu` і реакцію `BUTTON` під час знімка, порівняти з ЛР4 (там джитер 0,39 с, `missed` 37) |
 | `board_console_write` у фатальних обробниках (`Q_onError`, хуки FreeRTOS) | після збою AO `Console` вже не працює | один рядок з вимкненими перериваннями перед перезапуском |
 | Буфер передачі UART (кільце 1024 Б у `Platform/board.c`): `Console` пише, переривання TXE читає | переривання не може взяти подію з черги AO | один записувач і один читач: `Console` рухає лише голову (`board_console_tx_put()`), переривання — лише хвіст; `TXEIE` вмикається в критичній секції |
+| Тимчасово, до кроків 6–7: `Controller` віддає подію не як `INCIDENT`, а через `controller_out_t` (`App/app.c`): подія йде в чергу задачі `camera` (`os_queue_send` з нульовим очікуванням), яка робить знімок і запис у журнал; повна черга — запис без кадру, якщо м'ютекс журналу вільний, інакше лічильник `events_dropped` | `Journal` і `Camera` ще не AO, а `Controller` не чекає | крок `Controller` ніколи не блокується; зникає, коли `Camera` і `Journal` підписуються на `INCIDENT` |
+| Тимчасово, до кроку 6: налаштування лежать у `Console` (`cli.c`) і записуються у флеш там, а `Controller` бере їх копію з події `CONFIG` | `settings_save` і м'ютекс флешу ще не в `Journal` | детектори й копія налаштувань — лише в `Controller`, гонки за дані немає; `CONFIG` приходить після кожної успішної команди |
 | Тимчасово, до кроків 3–7: команди консолі виконуються в кроці `Console` (`cli_line()` через `app_console_line()`, рядок `STAT console` лишається), їхній вивід іде прямо в буфер передачі (`console_reply()`); коли буфер повний, крок чекає тік (`board_console_tx_wait()`), а команди ще беруть м'ютекси I²C1 і флешу | команди переходять до власників ресурсів (`CMD`, `FLASH_REQ`) лише на кроках 3–7 | довгі команди (`dump`, `log`, `snap`, `selftest`) тримають `Console` так само, як задачу `console` у ЛР4; `PRINT` інших AO тим часом чекають у черзі `Console` або губляться з `print_lost` |
 | Старт: `I2cBus` (скан і самоперевірка) і `Journal` (`journal_init`, `settings_open`) роблять кроки довші за 1 мс | один раз після ввімкнення, до першого відліку | кожен пристрій і кожне відкриття — окремий крок; виміряти час старту (як у ЛР3–ЛР4, «від увімкнення до першого виміру») |
 
@@ -294,6 +296,36 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 gyro чекає accel, mag — обох. Задачі ЛР4 з I²C (`camera`, `console`) ще ходять на
 шину через м'ютекс `Platform/`, `I2cBus` бере той самий м'ютекс на кожен обмін.
 
+### `Controller` і кнопка: як зроблено
+
+`App/controller.c`, пріоритет 6, черга 16, стек 1536 Б. Підписаний на `IMU_SAMPLE`, `ENV_SAMPLE`,
+`LIGHT_SAMPLE`, `SENSOR_LOST`, `SENSOR_BACK`; їх публікують `Imu` (один `IMU_SAMPLE` за період, у
+якому з'явилося хоч одне нове вимірювання, прапорці `IMU_HAS_*`), `Env` і задача `camera` (поки
+`Camera` не AO, `controller_light()` публікує зі задачі). Дані подій — у `App/signals.h`, усі в пулі 1
+(блок — об'єднання `SmallEvt` у `aos.c`).
+
+| Стан | Що робить |
+|---|---|
+| `starting` | ігнорує відліки, кнопку й `CONFIG`; `CONTROLLER_START_SIG` (з `app_start()`: налаштування й номер запуску) → `operating` |
+| `operating` | один раз для всіх підстанів: `BUTTON` (рядок `EVT ... name=button`, `DBG_MARKER` на час кроку), `SENSOR_LOST` / `SENSOR_BACK` (події, навіть коли знято з охорони), `CONFIG`; початковий перехід вибирає `disarmed` / `cargo` / `site` за налаштуваннями |
+| `disarmed` | відліки відкидаються; вхід скидає детектори |
+| `armed` | `IMU_SAMPLE`, `ENV_SAMPLE`, `LIGHT_SAMPLE` → детектори (`monitor_run`) → усі події кроку: рядок `EVT` через `console_print()`, далі `controller_out_t.event` |
+| `cargo`, `site` | режим детекторів (`config.mode`); вхід скидає детектори, тож `CONFIG` з `restart` (команди `arm`, `disarm`, `mode`) проходить через вихід і вхід стану |
+
+Налаштування й детектори — приватні для `Controller`: `cli.c` після кожної успішної команди шле `CONFIG`
+(`controller_config()`), `Controller` бере копію налаштувань з події. Черга подій `events_t` — кільце в
+`Controller`, яке заповнюють детектори і спорожнює той самий крок; ніхто інший її не бачить. Кнопка:
+ISR EXTI15_10 дебаунсить фронти (`button_edge()`) і з `Platform/board.c` шле `BUTTON` із часом фронту
+(`Q_NEW_X_FROM_ISR`, `QACTIVE_POST_X_FROM_ISR`); натискання без вільної події чи місця в черзі
+рахуються в `board_button_lost()`. Затримка в рядку `EVT` — від фронту до кроку `Controller`, t1 на
+аналізаторі — підйом `DBG_MARKER` на початку кроку. Рядки `STAT` `monitor`, `events`, `button` лишилися
+вимірювальними: `Controller` рахує свої кроки через `controller_out_t.ran`.
+
+Старт без `I2C_READY` і `JOURNAL_READY`: самоперевірка й відкриття журналу ще йдуть у задачі `app`
+(кроки 6 і 7), тож `Controller` виходить зі `starting` по `CONTROLLER_START_SIG` у кінці `app_start()`.
+Експеримент `flood` зі збірок ЛР4 прибрано: черги `event_t`, яку він переповнював, більше немає
+(переповнення черг AO — це `Q_onError`, п. 4.2).
+
 ## Порядок міграції
 
 Кожен крок — окремі коміти і перевірка на стенді: `tasks` показує нову задачу AO замість задачі ЛР4,
@@ -305,7 +337,7 @@ gyro чекає accel, mag — обох. Задачі ЛР4 з I²C (`camera`, `
 | 2 | `Console`: `LINE` з ISR, `PRINT`, `TX_DONE` | задача `console`, stream buffer, м'ютекс консолі | Михайло |
 | 3 | `I2cBus` + `Imu` | задача `imu` (м'ютекс I²C1 лишається для `baro`, `recovery`, `camera`, `console` до їхніх кроків) | Стас (зроблено) |
 | 4 | `Env` | задачі `baro`, `recovery` | Михайло |
-| 5 | `Controller` + `BUTTON` | задачі `events`, `button`, черга подій, спільні змінні | Михайло |
+| 5 | `Controller` + `BUTTON` | задачі `events`, `button`, міст `imu_sink_t` / `env_sink_t`, черга подій, спільні змінні (зроблено; `monitor` більше не рядок задачі, а крок `Controller`) | Михайло |
 | 6 | `Journal` | задача `logger`, м'ютекси журналу і SPI2 | Стас |
 | 7 | `Camera` + `VSYNC` | задача `camera`, черга інцидентів | Стас |
 | 8 | Прибирання: `os.h` з `App/`, `bus_lock.c`, `configUSE_TIMERS` | — | Михайло |

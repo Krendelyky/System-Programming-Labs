@@ -8,6 +8,7 @@
 #include "board.h"
 #include "bmp180.h"
 #include "console.h"
+#include "controller.h"
 #include "crc32.h"
 #include "env.h"
 #include "marker.h"
@@ -95,13 +96,11 @@ static const char *cap_status(bus_status_t st)
     return st == BUS_OK ? "OK" : "FAIL";
 }
 
-/* LR4: the detectors run in the IMU task, which may preempt the console in the
- * middle of the memset: the reset is done whole, in a critical section. */
+/* LR5: the detectors belong to the Controller AO: it gets the new settings as
+ * an event, and with restart it forgets the armed pose and the history. */
 static void reset_detectors(void)
 {
-    os_critical_enter();
-    monitor_reset(product.monitor);
-    os_critical_exit();
+    controller_config(&product.settings->cfg, true);
 }
 
 /* LR4: the journal writer runs in a task of its own. A command that uses the
@@ -322,9 +321,7 @@ static void apply(set_status_t st, bool restart)
         out("CFG,FAIL,err=%s", settings_status_str(st));
         return;
     }
-    if (restart) {
-        reset_detectors();
-    }
+    controller_config(&product.settings->cfg, restart);
     const bus_status_t saved =
         product.flash != NULL ? settings_save(product.settings, product.flash) : BUS_ERR_IO;
     if (saved != BUS_OK) {
@@ -419,7 +416,7 @@ static void cmd_stats(void)
 {
     sched_report(product.sched, print_line, NULL);
     out("COUNT sensor_errors=%lu events_dropped=%lu rx_lost=%lu print_lost=%lu",
-        (unsigned long)product.sensors->errors, (unsigned long)product.events->dropped,
+        (unsigned long)product.sensors->errors, (unsigned long)*product.events_dropped,
         (unsigned long)board_console_overflows(), (unsigned long)console_print_lost());
     out("COUNT journal_written=%lu journal_dropped=%lu journal_errors=%lu",
         (unsigned long)product.journal->written, (unsigned long)product.journal->dropped,
@@ -431,8 +428,9 @@ static void cmd_stats(void)
         const button_t *b = product.button;
         out("COUNT button_presses=%lu button_handled=%lu button_lost=%lu button_bounces=%lu "
             "button_latency_max_us=%lu",
-            (unsigned long)b->presses, (unsigned long)b->handled, (unsigned long)b->lost,
-            (unsigned long)b->bounces, (unsigned long)b->latency_max_us);
+            (unsigned long)b->presses, (unsigned long)b->handled,
+            (unsigned long)board_button_lost(), (unsigned long)b->bounces,
+            (unsigned long)b->latency_max_us);
     }
 }
 

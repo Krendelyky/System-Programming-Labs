@@ -43,7 +43,7 @@ enum AppSignals {
     ENV_READY_SIG,                    /* time event of Env: the conversion is done */
     ENV_RETRY_SIG,                    /* time event of Env: probe the lost BMP180 */
     ENV_RESTART_SIG,                  /* console -> Env: forget the measurement (static) */
-    CONTROLLER_START_SIG,             /* start-up over: Controller leaves starting (static) */
+    CONTROLLER_START_SIG,             /* start-up over: Controller leaves starting (ConfigEvt) */
     CONFIG_SIG,                       /* console -> Controller: ConfigEvt */
     BUTTON_SIG,                       /* ISR EXTI15_10 -> Controller: board_button_evt_t */
 

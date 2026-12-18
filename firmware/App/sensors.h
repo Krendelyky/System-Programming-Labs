@@ -1,8 +1,9 @@
 /*
  * The GY-89 sensors as the detectors see them: the latest sample of each device
  * and a count that tells a new one. LR5: the Imu and Env AOs read the devices
- * through I2cBus and hand the samples over (App/app.c); the sensors_read_*
- * functions of LR4 stay for the host tests of the table.
+ * through I2cBus and publish the samples; the Controller keeps its own copy of
+ * this structure for the detectors. The sensors_read_* functions of LR4 stay
+ * for the host tests of the table.
  */
 #ifndef APP_SENSORS_H
 #define APP_SENSORS_H
