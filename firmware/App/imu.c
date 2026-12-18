@@ -1,8 +1,11 @@
 /*
  * Imu AO. States: starting (waits for the start-up of the product), and the
  * superstate active with running (at least one device reads) and lost (none).
- * active handles what both share: replies of I2cBus and the probe of lost
- * devices once a second.
+ * active handles what both share: the 10 ms period, replies of I2cBus and the
+ * probe of lost devices once a second. The period keeps going in lost, as the
+ * LR4 imu task kept running without its devices: each period counts a run that
+ * read nothing and the detectors still run, so STAT jitter and missed stay
+ * comparable through a sensor failure.
  */
 #include "imu.h"
 
@@ -28,7 +31,7 @@ typedef struct {
     uint32_t period, mag_period; /* in kernel ticks */
     uint32_t due, mag_due;       /* next boundary of each grid */
     uint64_t start_us;           /* start of the current period */
-    uint8_t outstanding;         /* reads of this period not back yet */
+    uint8_t outstanding;         /* reads of this period not back yet (not the probes) */
 } Imu;
 
 static Imu l_imu;
@@ -62,6 +65,11 @@ static QState Imu_initial(Imu * const me, void const * const par)
     return Q_TRAN(&Imu_starting);
 }
 
+static bool is_probe(uint8_t op)
+{
+    return op == I2C_BUS_ACC_INIT || op == I2C_BUS_GYRO_INIT;
+}
+
 static void request(Imu * const me, uint8_t op)
 {
     I2cReqEvt * const r = Q_NEW(I2cReqEvt, I2C_REQ_SIG);
@@ -69,7 +77,9 @@ static void request(Imu * const me, uint8_t op)
     r->op = op;
     r->req_us = board_micros();
     QACTIVE_POST(me->bus, &r->super, &me->super);
-    me->outstanding++;
+    if (!is_probe(op)) {
+        me->outstanding++;
+    }
 }
 
 /* Waits for the start-up (self-test, sensors_init) to finish: until then the
@@ -180,8 +190,9 @@ static bool on_done(Imu * const me, I2cDoneEvt const * const d)
     me->sink->spent(me->sink->ctx, IMU_BUS_WAIT, (uint32_t)(board_micros() - d->req_us));
     imu_device_t * const dev = device_of(me, d->op);
     const bool ok = d->status == BUS_OK;
-    if (d->op == I2C_BUS_ACC_INIT || d->op == I2C_BUS_GYRO_INIT) {
+    if (is_probe(d->op)) {
         on_init(me, dev, ok);
+        return false;
     } else {
         on_read(me, dev, ok);
         /* A stale accelerometer sample is no work and no sample, as in LR4. */
@@ -194,7 +205,7 @@ static bool on_done(Imu * const me, I2cDoneEvt const * const d)
     if (me->outstanding != 0U) {
         me->outstanding--;
     }
-    return me->outstanding == 0U && d->op != I2C_BUS_ACC_INIT && d->op != I2C_BUS_GYRO_INIT;
+    return me->outstanding == 0U;
 }
 
 static bool any_ok(Imu const * const me)
@@ -205,6 +216,19 @@ static bool any_ok(Imu const * const me)
 static QState Imu_active(Imu * const me, QEvt const * const e)
 {
     switch (e->sig) {
+    case Q_ENTRY_SIG: {
+        const uint32_t now = board_ticks();
+        me->due = now + me->period;
+        me->mag_due = me->due;
+        QTimeEvt_armX(&me->tick, me->period, 0U);
+        return Q_HANDLED();
+    }
+    case Q_EXIT_SIG:
+        (void)QTimeEvt_disarm(&me->tick);
+        return Q_HANDLED();
+    case IMU_TICK_SIG:
+        on_tick(me);
+        return Q_HANDLED();
     case IMU_RETRY_SIG:
         if (!me->acc.ok) {
             request(me, I2C_BUS_ACC_INIT);
@@ -221,19 +245,6 @@ static QState Imu_active(Imu * const me, QEvt const * const e)
 static QState Imu_running(Imu * const me, QEvt const * const e)
 {
     switch (e->sig) {
-    case Q_ENTRY_SIG: {
-        const uint32_t now = board_ticks();
-        me->due = now + me->period;
-        me->mag_due = me->due;
-        QTimeEvt_armX(&me->tick, me->period, 0U);
-        return Q_HANDLED();
-    }
-    case Q_EXIT_SIG:
-        (void)QTimeEvt_disarm(&me->tick);
-        return Q_HANDLED();
-    case IMU_TICK_SIG:
-        on_tick(me);
-        return Q_HANDLED();
     case I2C_DONE_SIG: {
         const bool cycle = on_done(me, Q_EVT_CAST(I2cDoneEvt));
         if (cycle) {
@@ -249,12 +260,15 @@ static QState Imu_running(Imu * const me, QEvt const * const e)
     }
 }
 
-/* Neither device reads: no period runs until a probe brings one back. */
+/* Neither device reads: the periods go on without reads (TICK in active), the
+ * probes run once a second until one device answers. */
 static QState Imu_lost(Imu * const me, QEvt const * const e)
 {
     switch (e->sig) {
     case I2C_DONE_SIG:
-        (void)on_done(me, Q_EVT_CAST(I2cDoneEvt));
+        if (on_done(me, Q_EVT_CAST(I2cDoneEvt))) {
+            me->sink->cycle(me->sink->ctx);
+        }
         if (any_ok(me)) {
             return Q_TRAN(&Imu_running);
         }
