@@ -89,6 +89,14 @@ extern UART_HandleTypeDef huart2;  /* PA2 TX / PA3 RX, AF7, ST-LINK VCP      */
 #define BOARD_BUTTON_IRQHandler    EXTI15_10_IRQHandler
 #define BOARD_BUTTON_IRQ_PRIORITY  6u /* below the console receive (5) */
 
+/* ------------------------------------------ OV7670 frame start (LR5) */
+/* VSYNC on PC8: EXTI line 8, both edges, so the interrupt can tell a real VSYNC
+ * pulse (>= 300 us) from a glitch. Enabled only while the Camera waits for a
+ * frame. Set up in cam_capture.c, not in firmware.ioc. */
+#define BOARD_CAM_VSYNC_IRQn        EXTI9_5_IRQn
+#define BOARD_CAM_VSYNC_IRQHandler  EXTI9_5_IRQHandler
+#define BOARD_CAM_VSYNC_IRQ_PRIORITY 6u /* like the button */
+
 /* Pattern written over the free RAM below the stack at boot (MEM command). */
 #define BOARD_STACK_PAINT          0xC5C5C5C5u
 #define BOARD_STACK_PAINT_GUARD    64u /* bytes left unpainted below the SP */
