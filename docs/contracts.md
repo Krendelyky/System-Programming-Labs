@@ -50,7 +50,7 @@ tests/           ← хостові тести (gcc + Unity), fake/mock шин
 - `sys_clock_t`: `delay_ms`, `now_ms`. У тестах — fake-годинник без реального очікування.
 - `bus_status_str()` реалізовано в HAL-вільному `Platform/bus.c` (не в `bus_hal.c`), щоб тести лінкували ту саму функцію, що й прошивка.
 - `gpio_line_t`: `write(level)`, `read()` — RESET/PWDN камери, маркер для аналізатора (`board_debug_marker()`, PB0 = Arduino A3, `docs/pinout.md`).
-- `board.h` також дає `board_console_getc(timeout_ms)` (консоль `App/cli.c`) і `board_spi_flash_set_clock_div(div)` (команди `spi_slow`/`spi_fast` для запису SPI аналізатором).
+- `board.h` також дає `board_spi_flash_set_clock_div(div)` (команди `spi_slow`/`spi_fast` для запису SPI аналізатором). Консоль ЛР5: `board_console_lines_to(ao, sig)` (ISR USART2 надсилає AO кожен набраний рядок як `board_line_evt_t`) і буфер передачі `board_console_tx_put()` / `board_console_tx_room()` / `board_console_tx_busy()` / `board_console_tx_wait()` / `board_console_tx_done_to(ao, sig)` для AO `Console`; `board_console_getc()` ЛР2–ЛР4 прибрано.
 
 Відображення помилок HAL у реалізації `Platform/`:
 
@@ -172,7 +172,7 @@ COUNT <лічильник>=<значення> ...
   суперцикл прибрано в 3.15, тож у логах ЛР4 його немає.
 - `jit_max_us` — найбільше `|інтервал між запусками − період|`; `missed` — періоди, що минули без
   запуску (вони не надолужуються).
-- Лічильники `COUNT`: `sensor_errors`, `events_dropped`, `rx_lost`, `journal_written`,
+- Лічильники `COUNT`: `sensor_errors`, `events_dropped`, `rx_lost`, `print_lost` (ЛР5), `journal_written`,
   `journal_dropped`, `journal_errors`, `snap_taken`, `snap_limited`, `snap_busy`, `snap_failed`,
   `button_presses`, `button_handled`, `button_lost`, `button_bounces`, `button_latency_max_us`.
   Для кнопки `button_presses = button_handled + button_lost` (+ 1, якщо натискання ще чекає).

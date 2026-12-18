@@ -6,7 +6,7 @@
 #include "os.h"
 
 /* LR4: the counters are written by several tasks; the reset comes from the
- * console task. A reset is a few microseconds of memset, so it is done whole. */
+ * Console AO (LR5). A reset is a few microseconds of memset, so it is done whole. */
 void sched_reset_stats(sched_t *s)
 {
     os_critical_enter();

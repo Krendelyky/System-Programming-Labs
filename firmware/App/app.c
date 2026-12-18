@@ -6,6 +6,7 @@
 #include "board.h"
 #include "button.h"
 #include "cli.h"
+#include "console.h"
 #include "events.h"
 #include "experiments.h"
 #include "journal.h"
@@ -21,19 +22,12 @@
 #include "metrics.h"
 #include "snapshot.h"
 
-/* One write per line: lines of different tasks never mix (LR4). */
+/* LR5: one PRINT event per line to the Console AO; the task never waits for
+ * the UART. Lines of different tasks never mix. */
 static void console_line(void *ctx, const char *line)
 {
     (void)ctx;
-    char buf[256];
-    size_t len = strlen(line);
-    if (len > sizeof buf - 2U) {
-        len = sizeof buf - 2U;
-    }
-    memcpy(buf, line, len);
-    buf[len] = '\r';
-    buf[len + 1U] = '\n';
-    board_console_write(buf, len + 2U);
+    console_print(line);
 }
 
 static sensors_t sensors;
@@ -66,10 +60,31 @@ static void journal_lock_give(void)
     os_mutex_give(journal_lock);
 }
 
+/* LR5: the line the Console AO got, run as the "console" entry of the table so
+ * the STAT console line keeps measuring the commands. */
+#define GROUP_CONSOLE 6U
+
+static const char *console_pending;
+static bool console_pending_too_long;
+
 static bool task_console(void *ctx)
 {
     (void)ctx;
-    return cli_poll();
+    if (console_pending == NULL) {
+        return false;
+    }
+    const char *line = console_pending;
+    console_pending = NULL;
+    cli_line(line, console_pending_too_long);
+    return true;
+}
+
+void app_console_line(const char *text, bool too_long)
+{
+    console_pending = text;
+    console_pending_too_long = too_long;
+    (void)sched_run_group(&sched, GROUP_CONSOLE);
+    console_pending = NULL;
 }
 
 static bool task_accel(void *ctx)
@@ -393,22 +408,6 @@ static void recovery_task(void *arg)
     }
 }
 
-/* Console (FR-11): sleeps until a byte arrives, then edits and runs commands. A
- * long command (snap, dump, log, selftest) now only holds up this task (O-1). */
-#define GROUP_CONSOLE            6U
-#define CONSOLE_TASK_PRIORITY    2U
-#define CONSOLE_TASK_STACK_WORDS 768U
-
-static void console_task(void *arg)
-{
-    (void)arg;
-    wait_for_start();
-    for (;;) {
-        (void)board_console_wait(OS_WAIT_FOREVER);
-        (void)sched_run_group(&sched, GROUP_CONSOLE);
-    }
-}
-
 /* B1 (the reaction metric of LR3): woken by the EXTI interrupt, prints the EVT
  * line with the time the press waited for it. */
 #define GROUP_BUTTON            7U
@@ -555,9 +554,9 @@ void app_start(void)
         .flash_lock = journal_lock,
     };
     cli_bind(&product);
-    cli_start();
     assign("console", GROUP_CONSOLE);
-    spawn(console_task, "console", CONSOLE_TASK_STACK_WORDS, CONSOLE_TASK_PRIORITY);
+    static const console_hooks_t console_hooks = { .start = cli_start, .line = app_console_line };
+    console_start(&console_hooks); /* banner, then the typed lines run */
     metrics_start(); /* the task the swcost command measures against */
     button_init(&button);
     assign("button", GROUP_BUTTON);

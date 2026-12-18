@@ -15,6 +15,7 @@
 #include <stdbool.h>
 
 #include "bus.h"
+#include "qpc.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -103,22 +104,61 @@ uint32_t board_ms_to_ticks(uint32_t ms);
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 
-/** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1).
- *  LR4: one call goes out whole, never mixed with the output of another task:
- *  write a line together with its CR LF. Blocks while another task writes. */
+/** Write raw bytes to the console UART (USART2 -> ST-LINK VCP, 115200 8N1),
+ *  waiting until they are sent. LR5: not for the product, which prints through
+ *  the Console AO; only before the Console prints (the start task) and in the
+ *  fatal handlers with interrupts off (sends the transmit ring first). */
 void board_console_write(const char *buf, size_t len);
 
-/** Wait up to timeout_ms for one received console byte. Returns it (0..255) or -1.
- * Bytes are received by interrupt into a 256 byte kernel stream buffer; the
- * calling task sleeps while it waits (UINT32_MAX: no limit). One reading task only. */
-int board_console_getc(uint32_t timeout_ms);
-
-/** LR4: sleeps until a console byte has arrived, without taking it (the next
- * board_console_getc() returns it). False on timeout. Same reader as getc. */
-bool board_console_wait(uint32_t timeout_ms);
-
-/** Console bytes lost since boot: receive buffer full or UART overrun. */
+/** Console bytes lost since boot: UART overrun, a byte before the kernel runs or
+ *  before board_console_lines_to(), a line with no free event or queue entry. */
 uint32_t board_console_overflows(void);
+
+/** LR5: longest command line with its NUL (Platform/line_edit.h). */
+#define BOARD_CONSOLE_LINE_MAX 32U
+
+/** LR5: a typed command line, posted by the USART2 interrupt. A dynamic event
+ *  from the QP pools (Q_NEW_X_FROM_ISR): the receiver lets QP recycle it. */
+typedef struct {
+    QEvt super;
+    uint8_t len;   /* characters in text, without the NUL */
+    bool too_long; /* only the start of a longer line: not to be run */
+    char text[BOARD_CONSOLE_LINE_MAX];
+} board_line_evt_t;
+
+/**
+ * LR5: from now on the interrupt edits the received bytes into lines and posts
+ * every complete line to ao as a board_line_evt_t with signal sig; bytes before
+ * that are lost. Call once, from a task. A line that finds no free event or no
+ * room in the queue of ao is lost: its bytes and the line end are added to
+ * board_console_overflows().
+ */
+void board_console_lines_to(QActive *ao, QSignal sig);
+
+/*
+ * LR5: transmission without waiting. Bytes go into a ring of
+ * BOARD_CONSOLE_TX_SIZE (1024) bytes and the TXE interrupt sends them one by
+ * one. One writer only: the Console AO (the fatal path of board_console_write
+ * aside).
+ */
+
+/** Bytes that board_console_tx_put() takes now. */
+size_t board_console_tx_room(void);
+
+/** Copies up to board_console_tx_room() bytes and starts the transmission.
+ *  Returns how many were taken; never waits. */
+size_t board_console_tx_put(const char *buf, size_t len);
+
+/** True until the ring is empty and its last byte has left the UART. */
+bool board_console_tx_busy(void);
+
+/** Sleeps one kernel tick, so the interrupt can make room in the ring. For a
+ *  writer that has more to send than fits (long command output). */
+void board_console_tx_wait(void);
+
+/** Each time the ring empties and the last byte is sent (TC), posts the static
+ *  event sig to ao from the interrupt, without a margin. Call once, from a task. */
+void board_console_tx_done_to(QActive *ao, QSignal sig);
 
 /**
  * Change the SPI2 clock divider of the flash bus (APB1 42 MHz / div).

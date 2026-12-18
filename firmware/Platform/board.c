@@ -5,13 +5,15 @@
 #include "board.h"
 
 #include "FreeRTOS.h"
-#include "stream_buffer.h"
 #include "task.h"
 #include "board_config.h"
 #include "bus_hal.h"
 #include "bus_lock.h"
+#include "line_edit.h"
 #include "mem_scan.h"
 #include "os.h"
+
+#include <string.h>
 
 /* An interrupt that calls ...FromISR() must not be above the kernel's limit
  * (numerically smaller), or the port's configASSERT stops the firmware. */
@@ -39,20 +41,65 @@ static bus_hal_gpio_t cam_pwdn_ctx = { BOARD_CAM_PWDN_PORT, BOARD_CAM_PWDN_PIN }
 static bus_hal_gpio_t dbg_marker_ctx = { BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN };
 
 /*
- * LR4: console bytes go from the interrupt into a kernel stream buffer (one
- * writer, the interrupt; one reader, the console task), so the reader can sleep
- * until a byte comes instead of polling. Same size as the LR3 ring, so rx_lost
- * stays comparable (hypothesis of O-3). Bytes before the scheduler starts are
- * counted as lost: a ...FromISR() call is not allowed then.
+ * LR5: the interrupt edits the received bytes itself (line_edit.c) and posts
+ * each complete line as one event to the AO of board_console_lines_to(), so no
+ * task waits for a byte (the LR4 stream buffer and console task are gone).
+ * Bytes before the scheduler starts are counted as lost: a ...FromISR() call
+ * is not allowed then. A line may take the last free event (the prints leave
+ * two for it); it leaves two queue entries for TX_DONE, which has no margin.
  */
-static StreamBufferHandle_t rx_stream;
-static volatile uint32_t rx_lost; /* buffer full, hardware overrun or no kernel yet */
-static int rx_peeked = -1;        /* byte taken by board_console_wait(), reader only */
+#define LINE_POOL_MARGIN  0U
+#define LINE_QUEUE_MARGIN 2U
 
-void BOARD_CONSOLE_IRQHandler(void)
+_Static_assert(BOARD_CONSOLE_LINE_MAX == LINE_EDIT_MAX, "line event and line editor differ");
+
+static volatile uint32_t rx_lost; /* see board_console_overflows() */
+static line_edit_t rx_line;      /* the interrupt only */
+static QActive *volatile line_ao; /* NULL: nobody takes lines yet */
+static QSignal line_sig;
+
+static void rx_line_byte(uint8_t byte, BaseType_t *woken)
 {
-    USART_TypeDef *uart = BOARD_CONSOLE_UART->Instance;
-    const uint32_t sr = uart->SR;
+    if (!line_edit_put(&rx_line, byte)) {
+        return;
+    }
+    const uint32_t bytes = (uint32_t)rx_line.len + 1U; /* with the line end */
+    board_line_evt_t *e;
+    Q_NEW_X_FROM_ISR(e, board_line_evt_t, LINE_POOL_MARGIN, (enum_t)line_sig);
+    if (e == NULL) {
+        rx_lost += bytes;
+    } else {
+        e->len = rx_line.len;
+        e->too_long = line_edit_too_long(&rx_line);
+        memcpy(e->text, rx_line.text, (size_t)rx_line.len + 1U);
+        /* On failure the port recycles the event itself. */
+        QActive *const ao = line_ao;
+        if (!QACTIVE_POST_X_FROM_ISR(ao, &e->super, LINE_QUEUE_MARGIN, woken, NULL)) {
+            rx_lost += bytes;
+        }
+    }
+    line_edit_clear(&rx_line);
+}
+
+/*
+ * LR5: transmission without waiting. The writer (the Console AO) copies bytes
+ * into a ring and enables TXE; the interrupt puts one byte into DR per TXE.
+ * When the ring is empty it waits for TC (the last byte has left the shift
+ * register) and posts the static TX_DONE event. One writer, one reader: the
+ * writer moves only tx_head, the interrupt only tx_tail.
+ */
+#define TX_MASK (BOARD_CONSOLE_TX_SIZE - 1U)
+_Static_assert((BOARD_CONSOLE_TX_SIZE & TX_MASK) == 0U, "TX size must be a power of two");
+
+static char tx_buf[BOARD_CONSOLE_TX_SIZE];
+static volatile uint32_t tx_head;   /* bytes ever written; the writer only */
+static volatile uint32_t tx_tail;   /* bytes ever sent to DR; the interrupt only */
+static volatile bool tx_active;     /* TXE or TC interrupt enabled */
+static QActive *volatile tx_done_ao; /* NULL: nobody is told */
+static QEvt tx_done_evt = QEVT_INITIALIZER(0);
+
+static void console_rx(USART_TypeDef *uart, uint32_t sr, BaseType_t *woken)
+{
     if ((sr & (USART_SR_RXNE | USART_SR_ORE)) == 0U) {
         return;
     }
@@ -63,12 +110,122 @@ void BOARD_CONSOLE_IRQHandler(void)
     if ((sr & USART_SR_RXNE) == 0U) {
         return;
     }
-    BaseType_t woken = pdFALSE;
-    if (rx_stream == NULL || xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED ||
-        xStreamBufferSendFromISR(rx_stream, &byte, 1, &woken) != 1U) {
-        rx_lost++;
+    if (xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED) {
+        rx_lost++; /* no ...FromISR() call before the kernel runs */
+    } else if (line_ao != NULL) {
+        rx_line_byte(byte, woken);
+    } else {
+        rx_lost++; /* before board_console_lines_to() */
     }
+}
+
+static void console_tx(USART_TypeDef *uart, uint32_t sr, BaseType_t *woken)
+{
+    const uint32_t cr1 = uart->CR1;
+    if ((cr1 & USART_CR1_TXEIE) != 0U && (sr & USART_SR_TXE) != 0U) {
+        if (tx_tail != tx_head) {
+            uart->DR = (uint8_t)tx_buf[tx_tail & TX_MASK];
+            tx_tail = tx_tail + 1U;
+        } else {
+            CLEAR_BIT(uart->CR1, USART_CR1_TXEIE);
+            SET_BIT(uart->CR1, USART_CR1_TCIE);
+        }
+    }
+    if ((cr1 & USART_CR1_TCIE) != 0U && (sr & USART_SR_TC) != 0U) {
+        CLEAR_BIT(uart->CR1, USART_CR1_TCIE);
+        if (tx_tail != tx_head) {
+            SET_BIT(uart->CR1, USART_CR1_TXEIE); /* written meanwhile */
+            return;
+        }
+        tx_active = false;
+        QActive *const ao = tx_done_ao;
+        if (ao != NULL && xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
+            /* Static event, no margin: the receiver keeps room for it. */
+            QACTIVE_POST_FROM_ISR(ao, &tx_done_evt, woken, NULL);
+        }
+    }
+}
+
+void BOARD_CONSOLE_IRQHandler(void)
+{
+    USART_TypeDef *uart = BOARD_CONSOLE_UART->Instance;
+    const uint32_t sr = uart->SR;
+    BaseType_t woken = pdFALSE;
+    console_rx(uart, sr, &woken);
+    console_tx(uart, sr, &woken);
     portYIELD_FROM_ISR(woken);
+}
+
+size_t board_console_tx_room(void)
+{
+    return BOARD_CONSOLE_TX_SIZE - (size_t)(tx_head - tx_tail);
+}
+
+size_t board_console_tx_put(const char *buf, size_t len)
+{
+    const size_t room = board_console_tx_room();
+    if (len > room) {
+        len = room;
+    }
+    if (len == 0U) {
+        return 0U;
+    }
+    const uint32_t head = tx_head;
+    for (size_t i = 0; i < len; i++) {
+        tx_buf[(head + (uint32_t)i) & TX_MASK] = buf[i];
+    }
+    __DMB(); /* the bytes before the new head */
+    tx_head = head + (uint32_t)len;
+    /* CR1 is also changed by the interrupt: no read-modify-write race. */
+    taskENTER_CRITICAL();
+    tx_active = true;
+    SET_BIT(BOARD_CONSOLE_UART->Instance->CR1, USART_CR1_TXEIE);
+    taskEXIT_CRITICAL();
+    return len;
+}
+
+bool board_console_tx_busy(void)
+{
+    return tx_active;
+}
+
+void board_console_tx_wait(void)
+{
+    if (xTaskGetSchedulerState() == taskSCHEDULER_RUNNING) {
+        vTaskDelay(1); /* about 11 bytes at 115200 baud */
+    }
+}
+
+void board_console_tx_done_to(QActive *ao, QSignal sig)
+{
+    taskENTER_CRITICAL();
+    tx_done_evt.sig = sig;
+    tx_done_ao = ao;
+    taskEXIT_CRITICAL();
+}
+
+/* Fatal path, interrupts off: what is still in the ring goes out by polling
+ * first, so the lines before a FATAL line are not lost. */
+static void tx_drain_polling(void)
+{
+    USART_TypeDef *uart = BOARD_CONSOLE_UART->Instance;
+    CLEAR_BIT(uart->CR1, USART_CR1_TXEIE | USART_CR1_TCIE);
+    while (tx_tail != tx_head) {
+        while ((uart->SR & USART_SR_TXE) == 0U) {
+        }
+        uart->DR = (uint8_t)tx_buf[tx_tail & TX_MASK];
+        tx_tail = tx_tail + 1U;
+    }
+    tx_active = false;
+}
+
+void board_console_lines_to(QActive *ao, QSignal sig)
+{
+    taskENTER_CRITICAL();
+    line_edit_clear(&rx_line);
+    line_sig = sig;
+    line_ao = ao;
+    taskEXIT_CRITICAL();
 }
 
 /* B1: the handler App/ registered; read by the interrupt only. */
@@ -164,14 +321,14 @@ void board_mem_read(board_mem_t *m)
 }
 
 /* LR4: the buses App/ gets are the HAL ones behind a mutex per transaction
- * (several tasks share them); the console has a mutex per write. */
+ * (several tasks share them). LR5: the console has no mutex any more, its one
+ * writer is the Console AO (board_console_tx_put). */
 static i2c_bus_t i2c_sensors_hal, i2c_sensors;
 static spi_dev_t spi_flash_hal, spi_flash;
 static bus_lock_i2c_t i2c_sensors_lock = { .inner = &i2c_sensors_hal,
                                            .timeout_ms = BOARD_BUS_LOCK_TIMEOUT_MS };
 static bus_lock_spi_t spi_flash_lock = { .inner = &spi_flash_hal,
                                          .timeout_ms = BOARD_BUS_LOCK_TIMEOUT_MS };
-static os_mutex_t console_lock;
 static sys_clock_t clock_ms;
 static gpio_line_t cam_reset;
 static gpio_line_t cam_pwdn;
@@ -192,7 +349,6 @@ void board_init(void)
      * not block (os.h). */
     i2c_sensors_lock.lock = os_mutex_create();
     spi_flash_lock.lock = os_mutex_create();
-    console_lock = os_mutex_create();
     bus_lock_i2c_bind(&i2c_sensors, &i2c_sensors_lock);
     bus_lock_spi_bind(&spi_flash, &spi_flash_lock);
     bus_hal_clock_bind(&clock_ms);
@@ -215,8 +371,6 @@ void board_init(void)
     HAL_GPIO_WritePin(BOARD_FLASH_CS_PORT, BOARD_FLASH_CS_PIN, GPIO_PIN_SET);
     HAL_GPIO_WritePin(BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER_PIN, GPIO_PIN_RESET);
 
-    rx_stream = xStreamBufferCreate(BOARD_CONSOLE_RX_SIZE, 1);
-    configASSERT(rx_stream != NULL);
     __HAL_UART_ENABLE_IT(BOARD_CONSOLE_UART, UART_IT_RXNE);
     HAL_NVIC_SetPriority(BOARD_CONSOLE_IRQn, BOARD_CONSOLE_IRQ_PRIORITY, 0);
     HAL_NVIC_EnableIRQ(BOARD_CONSOLE_IRQn);
@@ -369,16 +523,20 @@ uint32_t board_ms_to_ticks(uint32_t ms)
     return t == 0U ? 1U : (uint32_t)t;
 }
 
-/* A fatal hook writes with interrupts off or from an exception: no mutex can
- * be waited for there, and whoever held it will never run again anyway. */
-static bool console_can_lock(void)
-{
-    return console_lock != NULL && __get_IPSR() == 0U && __get_PRIMASK() == 0U;
-}
-
+/*
+ * LR5: only before the Console prints (the RTOS,OK line of the start task) and
+ * in the fatal handlers, with interrupts off. A fatal write first sends what is
+ * still in the transmit ring, by polling, so the lines before it are kept.
+ */
 void board_console_write(const char *buf, size_t len)
 {
-    const bool locked = console_can_lock() && os_mutex_take(console_lock, OS_WAIT_FOREVER);
+    if (__get_IPSR() != 0U || __get_PRIMASK() != 0U) {
+        tx_drain_polling();
+    } else {
+        while (tx_active) {
+            board_console_tx_wait();
+        }
+    }
     /* Long writes go out in chunks: the HAL length is 16-bit. */
     while (len > 0U) {
         uint16_t chunk = len > UINT16_MAX ? UINT16_MAX : (uint16_t)len;
@@ -386,42 +544,6 @@ void board_console_write(const char *buf, size_t len)
         buf += chunk;
         len -= chunk;
     }
-    if (locked) {
-        os_mutex_give(console_lock);
-    }
-}
-
-static TickType_t rx_ticks(uint32_t timeout_ms)
-{
-    if (xTaskGetSchedulerState() == taskSCHEDULER_NOT_STARTED || timeout_ms == 0U) {
-        return 0U; /* nothing can arrive before the kernel runs */
-    }
-    if (timeout_ms == UINT32_MAX) {
-        return portMAX_DELAY;
-    }
-    return (TickType_t)(((uint64_t)timeout_ms * configTICK_RATE_HZ + 999U) / 1000U);
-}
-
-int board_console_getc(uint32_t timeout_ms)
-{
-    if (rx_peeked >= 0) {
-        const int byte = rx_peeked;
-        rx_peeked = -1;
-        return byte;
-    }
-    uint8_t byte = 0;
-    if (xStreamBufferReceive(rx_stream, &byte, 1, rx_ticks(timeout_ms)) != 1U) {
-        return -1;
-    }
-    return byte;
-}
-
-bool board_console_wait(uint32_t timeout_ms)
-{
-    if (rx_peeked < 0) {
-        rx_peeked = board_console_getc(timeout_ms);
-    }
-    return rx_peeked >= 0;
 }
 
 uint32_t board_console_overflows(void)

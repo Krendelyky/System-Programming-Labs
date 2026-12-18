@@ -17,6 +17,10 @@ enum AppSignals {
 
     /* ------------------------------------------------- posted to one AO */
     HEARTBEAT_TICK_SIG = MAX_PUB_SIG, /* time event of Heartbeat */
+    PRINT_SIG,         /* any AO or task -> Console: one line (PrintEvt) */
+    LINE_SIG,          /* ISR USART2 -> Console: typed line (board_line_evt_t) */
+    TX_DONE_SIG,       /* ISR USART2 -> Console: transmit ring empty, static */
+    CONSOLE_START_SIG, /* product set up -> Console: banner, then take lines */
 
     MAX_SIG
 };

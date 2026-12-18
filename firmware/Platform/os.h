@@ -97,7 +97,7 @@ typedef struct {
 /**
  * All tasks of the kernel, sorted by number (LR4 metrics). Returns how many were
  * written; 0 if max is too small for all of them or the scheduler is not running.
- * One caller at a time (the console task).
+ * One caller at a time (the Console AO, LR5).
  */
 size_t os_tasks_info(os_task_info_t *out, size_t max);
 

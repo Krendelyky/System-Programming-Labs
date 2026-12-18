@@ -42,14 +42,22 @@ extern const spi_dev_t *fake_board_flash;     /* NULL: fake_board_spi        */
 extern uint64_t fake_board_extra_us;         /* added to fake time by board_micros() */
 extern board_mem_t fake_board_mem;           /* what board_mem_read() reports */
 
-/* Bytes that board_console_getc() returns, in order; then it times out (-1). */
-void fake_board_type(const char *text);
+/* LR5 console transmit ring (board_console_tx_*), same size as on the board. */
+#define FAKE_BOARD_TX_SIZE 1024U
+extern bool fake_board_tx_hold;      /* bytes stay pending until fake_board_tx_drain() */
+extern size_t fake_board_tx_pending; /* bytes "in the ring": busy while not 0 */
+extern unsigned fake_board_tx_waits; /* board_console_tx_wait() calls */
+extern QActive *fake_board_tx_done_ao, *fake_board_lines_ao; /* who gets TX_DONE, LINE */
+extern QSignal fake_board_tx_done_sig, fake_board_lines_sig;
 
 /* An edge of B1, as the EXTI interrupt would report it; ignored without a handler. */
 void fake_board_button(uint64_t t_us, bool pressed);
 
 /* True if App/ registered a B1 handler. */
 bool fake_board_button_enabled(void);
+
+/* The fake UART has sent every pending byte (the ring is empty again). */
+void fake_board_tx_drain(void);
 
 /* Fresh fakes, empty console. Call from setUp(). */
 void fake_board_reset(void);

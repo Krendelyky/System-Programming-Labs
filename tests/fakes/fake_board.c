@@ -23,12 +23,14 @@ bus_status_t fake_board_camera_status;
 uint8_t fake_board_camera_fill;
 unsigned fake_board_captures;
 board_mem_t fake_board_mem;
+bool fake_board_tx_hold;
+size_t fake_board_tx_pending;
+QActive *fake_board_tx_done_ao, *fake_board_lines_ao;
+QSignal fake_board_tx_done_sig, fake_board_lines_sig;
+unsigned fake_board_tx_waits;
 
 static board_button_fn_t button_fn;
 static void *button_ctx;
-
-static char typed[256];
-static size_t typed_len, typed_pos;
 
 static void gpio_write(void *ctx, int level)
 {
@@ -79,34 +81,13 @@ void fake_board_reset(void)
     button_fn = NULL;
     button_ctx = NULL;
     fake_os_reset();
-    typed_len = 0;
-    typed_pos = 0;
-}
-
-void fake_board_type(const char *text)
-{
-    size_t n = strlen(text);
-    TEST_ASSERT_TRUE_MESSAGE(typed_len + n <= sizeof typed, "typed input too long");
-    memcpy(&typed[typed_len], text, n);
-    typed_len += n;
-}
-
-int board_console_getc(uint32_t timeout_ms)
-{
-    if (typed_pos < typed_len) {
-        return (unsigned char)typed[typed_pos++];
-    }
-    fake_board_clock.now_ms += timeout_ms; /* nothing arrived: the wait elapsed */
-    return -1;
-}
-
-bool board_console_wait(uint32_t timeout_ms)
-{
-    if (typed_pos < typed_len) {
-        return true;
-    }
-    fake_board_clock.now_ms += timeout_ms == UINT32_MAX ? 0U : timeout_ms;
-    return false;
+    fake_board_tx_hold = false;
+    fake_board_tx_pending = 0;
+    fake_board_tx_done_ao = NULL;
+    fake_board_lines_ao = NULL;
+    fake_board_tx_done_sig = 0;
+    fake_board_lines_sig = 0;
+    fake_board_tx_waits = 0;
 }
 
 void board_button_on_edge(board_button_fn_t fn, void *ctx)
@@ -250,4 +231,55 @@ void board_console_write(const char *buf, size_t len)
     memcpy(&fake_board_console[fake_board_console_len], buf, len);
     fake_board_console_len += len;
     fake_board_console[fake_board_console_len] = '\0';
+}
+
+/* LR5 transmit ring. By default the UART is infinitely fast: every byte is
+ * sent at once and the ring is never busy. With fake_board_tx_hold the bytes
+ * stay pending (busy, less room) until fake_board_tx_drain(). The text goes to
+ * fake_board_console either way. */
+size_t board_console_tx_room(void)
+{
+    return FAKE_BOARD_TX_SIZE - fake_board_tx_pending;
+}
+
+size_t board_console_tx_put(const char *buf, size_t len)
+{
+    const size_t room = board_console_tx_room();
+    if (len > room) {
+        len = room;
+    }
+    board_console_write(buf, len);
+    if (fake_board_tx_hold) {
+        fake_board_tx_pending += len;
+    }
+    return len;
+}
+
+bool board_console_tx_busy(void)
+{
+    return fake_board_tx_pending != 0U;
+}
+
+/* A writer waits a tick: the fake UART sends everything meanwhile. */
+void board_console_tx_wait(void)
+{
+    fake_board_tx_waits++;
+    fake_board_tx_pending = 0;
+}
+
+void board_console_tx_done_to(QActive *ao, QSignal sig)
+{
+    fake_board_tx_done_ao = ao;
+    fake_board_tx_done_sig = sig;
+}
+
+void board_console_lines_to(QActive *ao, QSignal sig)
+{
+    fake_board_lines_ao = ao;
+    fake_board_lines_sig = sig;
+}
+
+void fake_board_tx_drain(void)
+{
+    fake_board_tx_pending = 0;
 }

@@ -8,6 +8,7 @@
 /** QP priorities of the AOs (1..QF_MAX_ACTIVE, unique, larger runs first).
  *  The port uses the same number as the FreeRTOS task priority. */
 #define HEARTBEAT_PRIO 1U
+#define CONSOLE_PRIO   3U
 
 /** Call after QF_init() and before QF_run(). */
 void aos_start(void);
