@@ -98,6 +98,9 @@ static void close_load_window(sched_t *s, uint64_t now_us)
 /* Runs t if it is due; true if it did work. */
 static bool run_if_due(sched_t *s, sched_task_t *t)
 {
+    if (t->run == NULL) {
+        return false; /* the AO that does this work counts it itself */
+    }
     if (t->period_ms != 0U) {
         const uint32_t now = s->clk->now_ms(s->clk->ctx);
         if (!reached(now, t->next_ms)) {

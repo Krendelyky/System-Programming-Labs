@@ -205,29 +205,17 @@ static void test_start_creates_the_tasks(void)
     }
 }
 
-/* LR4: no super loop is left, so an entry outside every OS task (group 0)
- * would never run on the board. LR5: the rows of the AOs are the exception, the
- * AOs record them themselves (the meters of app.c). */
-static bool run_by_an_ao(const char *name)
-{
-    static const char *const rows[] = { "accel",    "gyro",   "mag",     "i2c_wait", "baro",
-                                        "baro_poll", "monitor", "events", "button",
-                                        "journal",   "snapshot", "light" };
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
-        if (strcmp(rows[i], name) == 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static void test_every_entry_has_an_os_task(void)
+/* LR5 step 8: only the console entry is run from the table (in the Console
+ * AO); every other row only carries the measurements of an AO (the meters of
+ * app.c) and has neither a run nor a group. */
+static void test_only_the_console_runs_from_the_table(void)
 {
     start();
     const sched_t *s = app_sched();
     for (size_t i = 0; i < s->count; i++) {
-        const bool ao = run_by_an_ao(s->tasks[i].name);
-        TEST_ASSERT_EQUAL_MESSAGE(ao, s->tasks[i].group == 0, s->tasks[i].name);
+        const bool console = strcmp(s->tasks[i].name, "console") == 0;
+        TEST_ASSERT_EQUAL_MESSAGE(console, s->tasks[i].run != NULL, s->tasks[i].name);
+        TEST_ASSERT_EQUAL_MESSAGE(console, s->tasks[i].group != 0, s->tasks[i].name);
     }
 }
 
@@ -293,7 +281,7 @@ int main(void)
     RUN_TEST(test_unreadable_settings_lock_the_device);
     RUN_TEST(test_button_is_wired_at_start);
     RUN_TEST(test_start_creates_the_tasks);
-    RUN_TEST(test_every_entry_has_an_os_task);
+    RUN_TEST(test_only_the_console_runs_from_the_table);
     RUN_TEST(test_a_lost_sensor_goes_to_the_journal);
     RUN_TEST(test_the_meters_feed_the_rows);
     return UNITY_END();

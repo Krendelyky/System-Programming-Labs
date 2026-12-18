@@ -205,6 +205,18 @@ static void test_kernel_time_for_load_and_runs(void)
     TEST_ASSERT_EQUAL_UINT32(75, sched.load_pct);
 }
 
+/* LR5: a row without a run only carries the measurements of an AO: it is
+ * never run, its statistics stay as the AO notes them. */
+static void test_a_row_without_a_run_is_not_run(void)
+{
+    tasks[1].run = NULL;
+    pass_at(0);
+    pass_at(20);
+    TEST_ASSERT_EQUAL_UINT(0, ran_poll);
+    TEST_ASSERT_EQUAL_UINT32(0, tasks[1].runs);
+    TEST_ASSERT_EQUAL_UINT(2, ran_a);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -217,5 +229,6 @@ int main(void)
     RUN_TEST(test_report_and_reset);
     RUN_TEST(test_group_runs_apart);
     RUN_TEST(test_kernel_time_for_load_and_runs);
+    RUN_TEST(test_a_row_without_a_run_is_not_run);
     return UNITY_END();
 }

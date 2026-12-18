@@ -22,7 +22,7 @@ typedef bool (*sched_fn_t)(void *ctx);
 typedef struct {
     const char *name;
     uint32_t period_ms; /* 0: run on every pass */
-    sched_fn_t run;
+    sched_fn_t run;     /* LR5: NULL for a row that only carries the measurements of an AO */
     void *ctx;
     uint8_t group; /* the OS task that runs it (app.c); 0 on the board: nobody */
     /* state, owned by the scheduler */

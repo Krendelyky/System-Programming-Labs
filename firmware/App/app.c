@@ -82,49 +82,31 @@ void app_console_event(QEvt const *e)
     console_pending_evt = NULL;
 }
 
-static bool task_accel(void *ctx)
-{
-    return sensors_read_accel(ctx);
-}
-
-static bool task_gyro(void *ctx)
-{
-    return sensors_read_gyro(ctx);
-}
-
-static bool task_mag(void *ctx)
-{
-    return sensors_read_mag(ctx);
-}
-
-/* A row that only carries measurements: nobody runs it on the board. */
-static bool task_none(void *ctx)
-{
-    (void)ctx;
-    return false;
-}
-
-/* The task table (LR3: the super loop). LR4: every entry is run by the OS task
- * of its group, assigned in app_init() (docs/rtos-design.md). */
+/* The task table (LR3: the super loop, LR4: run by the OS tasks). LR5: only
+ * the console entry still runs here, in the Console AO; every other row only
+ * carries the measurements of the AO that does the work (rows()), so the STAT
+ * lines keep the names of LR3 and LR4. */
 static sched_task_t tasks[] = {
-    { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
-    { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
-    { .name = "mag", .period_ms = SENSORS_MAG_PERIOD_MS, .run = task_mag, .ctx = &sensors },
-    /* LR5: the rows of the barometer only carry the measurements of the Env AO. */
-    { .name = "baro", .period_ms = ENV_PERIOD_MS, .run = task_none },
-    { .name = "baro_poll", .run = task_none },
-    /* LR5: the rows of the Camera only carry its measurements. */
-    { .name = "light", .period_ms = LIGHT_PERIOD_MS, .run = task_none },
-    /* LR5: the rows of the Controller only carry its measurements. */
-    { .name = "monitor", .run = task_none },
-    { .name = "events", .run = task_none },
-    { .name = "snapshot", .run = task_none },
-    { .name = "button", .run = task_none },
-    /* LR5: the row of the Journal AO only carries its measurements. */
-    { .name = "journal", .run = task_none },
+    /* Imu */
+    { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS },
+    { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS },
+    { .name = "mag", .period_ms = SENSORS_MAG_PERIOD_MS },
+    /* Env */
+    { .name = "baro", .period_ms = ENV_PERIOD_MS },
+    { .name = "baro_poll" },
+    /* Camera */
+    { .name = "light", .period_ms = LIGHT_PERIOD_MS },
+    { .name = "snapshot" },
+    /* Controller */
+    { .name = "monitor" },
+    { .name = "events" },
+    { .name = "button" },
+    /* Journal */
+    { .name = "journal" },
+    /* Console: the commands */
     { .name = "console", .run = task_console },
-    /* LR5: from I2C_REQ to I2C_DONE, the wait for the bus (was the I2C mutex). */
-    { .name = "i2c_wait", .run = task_none },
+    /* Imu: from I2C_REQ to I2C_DONE, the wait for the bus (was the I2C mutex). */
+    { .name = "i2c_wait" },
 };
 
 #define TASK_COUNT (sizeof tasks / sizeof tasks[0])
@@ -375,9 +357,7 @@ void app_init(void)
 {
     marker_init();
     snapshot_init(&snapshot);
-    /* LR5: accel, gyro, mag, baro, baro_poll, monitor, events, button and
-     * journal have no group: the AOs do that work and count it in their rows
-     * (rows()). */
+    /* LR5: only the console entry has a group; the other rows are the AOs'. */
     const cli_product_t product = {
         .settings = &settings,
         .flash = &settings_flash,
@@ -398,15 +378,6 @@ void app_init(void)
     rows(); /* after sched_init(): the rows are looked up in the table */
 }
 
-void app_tick(void)
-{
-    sched_run_all(&sched);
-}
-
-const sensors_t *app_sensors(void)
-{
-    return &sensors;
-}
 
 journal_t *app_journal(void)
 {
