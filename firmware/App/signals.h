@@ -21,6 +21,12 @@ enum AppSignals {
     LINE_SIG,          /* ISR USART2 -> Console: typed line (board_line_evt_t) */
     TX_DONE_SIG,       /* ISR USART2 -> Console: transmit ring empty, static */
     CONSOLE_START_SIG, /* product set up -> Console: banner, then take lines */
+    I2C_REQ_SIG,                      /* client -> I2cBus: I2cReqEvt   */
+    I2C_DONE_SIG,                     /* I2cBus -> client: I2cDoneEvt  */
+    I2C_RECOVER_SIG,                  /* time event of I2cBus: fault over */
+    IMU_START_SIG,                    /* start-up over: Imu may use the bus */
+    IMU_TICK_SIG,                     /* time event of Imu: next 10 ms period */
+    IMU_RETRY_SIG,                    /* time event of Imu: probe lost devices */
 
     MAX_SIG
 };
