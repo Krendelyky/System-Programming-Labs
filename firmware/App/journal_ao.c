@@ -1,9 +1,13 @@
 /*
- * Journal AO: idle, busy (erasing, programming) and retry (docs/qp-design.md).
+ * Journal AO: idle, busy (erasing, programming), retry and answering
+ * (docs/qp-design.md).
  */
 #include "journal_ao.h"
 
+#include <stdio.h>
+
 #include "board.h"
+#include "console.h"
 #include "signals.h"
 
 /* A record leaves free events and queue entries to the samples, which are
@@ -13,11 +17,17 @@
 
 typedef struct {
     QActive super;
-    QTimeEvt poll;  /* one-shot: the running erase or program, again */
-    QTimeEvt retry; /* one-shot: the flash failed, try again */
+    QTimeEvt poll;   /* one-shot: the running erase or program, again */
+    QTimeEvt retry;  /* one-shot: the flash failed, try again */
+    QTimeEvt resend; /* one-shot: a reply line found no room, again */
+    QEQueue deferred; /* commands that wait while the flash works */
+    QEvtPtr deferred_sto[JOURNAL_DEFER_LEN];
     journal_t *j;
     const journal_meter_t *meter;
     const uint8_t *frame; /* the frame a queued record reads, NULL if none */
+    flash_cmd_t cmd;      /* the command being answered */
+    char line[FLASH_CMD_LINE_MAX];
+    bool line_ready;      /* line is made and not yet taken by the Console */
 } Journal;
 
 static Journal l_journal;
@@ -33,6 +43,7 @@ static QState Journal_busy(Journal * const me, QEvt const * const e);
 static QState Journal_erasing(Journal * const me, QEvt const * const e);
 static QState Journal_programming(Journal * const me, QEvt const * const e);
 static QState Journal_retry(Journal * const me, QEvt const * const e);
+static QState Journal_answering(Journal * const me, QEvt const * const e);
 
 void Journal_ctor(journal_t *j, const journal_meter_t *meter)
 {
@@ -40,9 +51,12 @@ void Journal_ctor(journal_t *j, const journal_meter_t *meter)
     QActive_ctor(&me->super, Q_STATE_CAST(&Journal_initial));
     QTimeEvt_ctorX(&me->poll, &me->super, JOURNAL_POLL_SIG, 0U);
     QTimeEvt_ctorX(&me->retry, &me->super, JOURNAL_RETRY_SIG, 0U);
+    QTimeEvt_ctorX(&me->resend, &me->super, JOURNAL_RESEND_SIG, 0U);
+    QEQueue_init(&me->deferred, me->deferred_sto, Q_DIM(me->deferred_sto));
     me->j = j;
     me->meter = meter;
     me->frame = NULL;
+    me->line_ready = false;
     frame_busy = false;
     requests_lost = 0U;
 }
@@ -92,6 +106,27 @@ bool journal_store(const event_t *e, const uint8_t *image, size_t len)
     return sent;
 }
 
+bool journal_command(flash_cmd_op_t op, const char *arg)
+{
+    if (l_journal.super.prio == 0U) {
+        /* The Journal does not run (host tests): the caller owns the flash. */
+        flash_cmd_t c;
+        char line[FLASH_CMD_LINE_MAX];
+        flash_cmd_begin(&c, op, arg);
+        while (flash_cmd_next(&c, line, sizeof line)) {
+            console_print(line);
+        }
+        return true;
+    }
+    FlashReqEvt *r = Q_NEW_X(FlashReqEvt, 1U, FLASH_REQ_SIG);
+    if (r == NULL) {
+        return false;
+    }
+    r->op = (uint8_t)op;
+    (void)snprintf(r->arg, sizeof r->arg, "%s", arg != NULL ? arg : "");
+    return QACTIVE_POST_X(AO_Journal, &r->super, 1U, NULL);
+}
+
 bool journal_frame_busy(void)
 {
     return frame_busy;
@@ -129,16 +164,14 @@ static void take(Journal * const me, LogReqEvt const * const r)
 static void step(Journal * const me)
 {
     const uint64_t start_us = board_micros();
-    me->meter->lock(me->meter->ctx);
     const bool worked = journal_task(me->j);
-    me->meter->unlock(me->meter->ctx);
     if (worked) {
         me->meter->ran(me->meter->ctx, start_us, (uint32_t)(board_micros() - start_us));
     }
     release_frame(me);
 }
 
-/* Where busy goes after a step: retry after an error, idle when all is
+/* Where the Journal goes after a step: retry after an error, idle when all is
  * written and the spare slot erased, else the kind of the running step. */
 static QState after_step(Journal * const me)
 {
@@ -153,6 +186,39 @@ static QState after_step(Journal * const me)
                                          : Q_TRAN(&Journal_programming);
 }
 
+/* The next line of the reply to the Console, with a credit. False when the
+ * reply is over. A line that cannot be posted is tried again later. */
+static bool send_line(Journal * const me)
+{
+    if (!me->line_ready) {
+        me->line_ready = flash_cmd_next(&me->cmd, me->line, sizeof me->line);
+        if (!me->line_ready) {
+            return false;
+        }
+    }
+    if (console_print_to(me->line, &me->super)) {
+        me->line_ready = false;
+    } else {
+        QTimeEvt_armX(&me->resend, board_ms_to_ticks(JOURNAL_RESEND_MS), 0U);
+    }
+    return true;
+}
+
+/* A command from idle: its work now, then its reply line by line. */
+static QState start_command(Journal * const me, FlashReqEvt const * const r)
+{
+    flash_cmd_begin(&me->cmd, (flash_cmd_op_t)r->op, r->arg);
+    me->line_ready = false;
+    return send_line(me) ? Q_TRAN(&Journal_answering) : Q_HANDLED();
+}
+
+static void defer(Journal * const me, QEvt const * const e)
+{
+    if (!QActive_defer(&me->super, &me->deferred, e)) {
+        console_print("journal busy, command dropped");
+    }
+}
+
 /* ----------------------------------------------------------------- states */
 static QState Journal_initial(Journal * const me, void const * const par)
 {
@@ -161,20 +227,26 @@ static QState Journal_initial(Journal * const me, void const * const par)
     return Q_TRAN(&Journal_idle);
 }
 
+/* Nothing to write. Entry takes back a command that waited. */
 static QState Journal_idle(Journal * const me, QEvt const * const e)
 {
     switch (e->sig) {
+    case Q_ENTRY_SIG:
+        (void)QActive_recall(&me->super, &me->deferred);
+        return Q_HANDLED();
     case LOG_REQ_SIG:
         take(me, Q_EVT_CAST(LogReqEvt));
         step(me);
         return after_step(me);
+    case FLASH_REQ_SIG:
+        return start_command(me, Q_EVT_CAST(FlashReqEvt));
     default:
         return Q_SUPER(&QHsm_top);
     }
 }
 
 /* The flash works. Every POLL is one step; the step decides which substate
- * follows. A record that comes meanwhile joins the queue. */
+ * follows. A record that comes meanwhile joins the queue, a command waits. */
 static QState Journal_busy(Journal * const me, QEvt const * const e)
 {
     switch (e->sig) {
@@ -186,6 +258,9 @@ static QState Journal_busy(Journal * const me, QEvt const * const e)
         return after_step(me);
     case LOG_REQ_SIG:
         take(me, Q_EVT_CAST(LogReqEvt));
+        return Q_HANDLED();
+    case FLASH_REQ_SIG:
+        defer(me, e);
         return Q_HANDLED();
     default:
         return Q_SUPER(&QHsm_top);
@@ -225,6 +300,39 @@ static QState Journal_retry(Journal * const me, QEvt const * const e)
         return after_step(me);
     case LOG_REQ_SIG:
         take(me, Q_EVT_CAST(LogReqEvt));
+        return Q_HANDLED();
+    case FLASH_REQ_SIG:
+        defer(me, e);
+        return Q_HANDLED();
+    default:
+        return Q_SUPER(&QHsm_top);
+    }
+}
+
+/* A console command prints its reply, one line per PRINT_NEXT (a dump is
+ * ~600 lines). The flash rests meanwhile: records join the queue, and the
+ * writing goes on once the reply is out. */
+static QState Journal_answering(Journal * const me, QEvt const * const e)
+{
+    switch (e->sig) {
+    case Q_EXIT_SIG:
+        (void)QTimeEvt_disarm(&me->resend);
+        return Q_HANDLED();
+    case PRINT_NEXT_SIG:
+    case JOURNAL_RESEND_SIG:
+        if (send_line(me)) {
+            return Q_HANDLED();
+        }
+        if (journal_idle(me->j) || !me->j->ok) {
+            return Q_TRAN(&Journal_idle);
+        }
+        step(me);
+        return after_step(me);
+    case LOG_REQ_SIG:
+        take(me, Q_EVT_CAST(LogReqEvt));
+        return Q_HANDLED();
+    case FLASH_REQ_SIG:
+        defer(me, e);
         return Q_HANDLED();
     default:
         return Q_SUPER(&QHsm_top);

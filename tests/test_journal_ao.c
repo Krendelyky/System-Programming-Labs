@@ -12,9 +12,11 @@
 
 static fake_flash_t chip;
 static journal_t j;
+static settings_t settings;
+static w25q_t settings_flash;
 static uint8_t frame[19200];
 static struct {
-    unsigned steps, locked, unlocked;
+    unsigned steps;
 } seen;
 
 static void ran(void *ctx, uint64_t start_us, uint32_t spent_us)
@@ -25,19 +27,7 @@ static void ran(void *ctx, uint64_t start_us, uint32_t spent_us)
     seen.steps++;
 }
 
-static void lock(void *ctx)
-{
-    (void)ctx;
-    seen.locked++;
-}
-
-static void unlock(void *ctx)
-{
-    (void)ctx;
-    seen.unlocked++;
-}
-
-static const journal_meter_t meter = { ran, lock, unlock, NULL };
+static const journal_meter_t meter = { ran, NULL };
 
 void setUp(void)
 {
@@ -47,6 +37,9 @@ void setUp(void)
     fake_flash_init(&chip);
     TEST_ASSERT_EQUAL(BUS_OK, journal_init(&j, &chip.dev, board_clock()));
     chip.busy_polls = 3; /* every erase and program takes a few polls */
+    TEST_ASSERT_EQUAL(BUS_OK, settings_open(&settings, &settings_flash, &chip.dev, board_clock()));
+    const flash_cmd_product_t product = { &j, &settings, &settings_flash };
+    flash_cmd_bind(&product);
     Journal_ctor(&j, &meter);
     qp_harness_start(AO_Journal, 7U, 16U);
     for (size_t i = 0; i < sizeof frame; i++) {
@@ -57,7 +50,6 @@ void setUp(void)
 void tearDown(void)
 {
     TEST_ASSERT_EQUAL_UINT32(0, chip.violations);
-    TEST_ASSERT_EQUAL_UINT(seen.locked, seen.unlocked);
 }
 
 static event_t event(event_type_t type, int32_t value)
@@ -153,6 +145,72 @@ static void test_a_flash_error_is_retried_later(void)
     TEST_ASSERT_EQUAL_UINT32(1, journal_count(&j));
 }
 
+static size_t count(const char *what)
+{
+    size_t n = 0;
+    for (const char *p = fake_board_console; (p = strstr(p, what)) != NULL; p++) {
+        n++;
+    }
+    return n;
+}
+
+/* dump: the header, 600 lines of 32 bytes, the CRC check; one line per credit
+ * of the Console (here the credit comes at once). */
+static void test_a_dump_answers_line_by_line(void)
+{
+    const event_t e = event(EVENT_SHOCK, 3500);
+    TEST_ASSERT_TRUE(journal_store(&e, frame, sizeof frame));
+    settle(5000);
+    fake_board_reset();
+    TEST_ASSERT_TRUE(journal_command(FLASH_CMD_DUMP, "0"));
+    (void)qp_harness_run();
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "DUMP,n=0,len=19200,crc="));
+    TEST_ASSERT_EQUAL_size_t(sizeof frame / 32U, count("\r\nD,"));
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "DUMP,end,OK\r\n"));
+}
+
+/* A command that comes while the flash works waits for the step to end: a
+ * busy chip would not even answer its JEDEC ID. */
+static void test_a_command_waits_for_the_flash(void)
+{
+    const event_t e = event(EVENT_DOOR, 200);
+    TEST_ASSERT_TRUE(journal_log(&e));
+    (void)qp_harness_run();
+    TEST_ASSERT_FALSE(journal_idle(&j));
+    fake_board_reset();
+    fake_board_flash = &chip.dev; /* spi_id asks the chip of the board */
+    TEST_ASSERT_TRUE(journal_command(FLASH_CMD_SPI_ID, NULL));
+    (void)qp_harness_run();
+    TEST_ASSERT_NULL(strstr(fake_board_console, "CAP,w25q32_jedec"));
+    settle(5000);
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CAP,w25q32_jedec,OK,jedec=EF4016"));
+    TEST_ASSERT_EQUAL_UINT32(1, j.written);
+}
+
+/* The settings live in the flash: a change is stored there by the Journal. */
+static void test_a_setting_is_stored(void)
+{
+    TEST_ASSERT_TRUE(journal_command(FLASH_CMD_SETTINGS, "disarm"));
+    (void)qp_harness_run();
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CFG,OK,mode=cargo,armed=0"));
+    chip.busy_left = 0; /* the program is over */
+    settings_t back;
+    TEST_ASSERT_EQUAL(BUS_OK, settings_load(&back, &settings_flash));
+    TEST_ASSERT_FALSE(back.cfg.armed);
+}
+
+/* A record that comes during a reply waits in the queue and is written after. */
+static void test_a_record_during_a_reply_is_written_after(void)
+{
+    TEST_ASSERT_TRUE(journal_command(FLASH_CMD_SETTINGS, "config"));
+    const event_t e = event(EVENT_TILT, 70);
+    TEST_ASSERT_TRUE(journal_log(&e));
+    (void)qp_harness_run();
+    TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CFG,shock_mg="));
+    settle(5000);
+    TEST_ASSERT_EQUAL_UINT32(1, j.written);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -161,5 +219,9 @@ int main(void)
     RUN_TEST(test_a_record_without_a_picture_leaves_the_frame_free);
     RUN_TEST(test_a_full_queue_drops_and_frees_the_frame);
     RUN_TEST(test_a_flash_error_is_retried_later);
+    RUN_TEST(test_a_dump_answers_line_by_line);
+    RUN_TEST(test_a_command_waits_for_the_flash);
+    RUN_TEST(test_a_setting_is_stored);
+    RUN_TEST(test_a_record_during_a_reply_is_written_after);
     return UNITY_END();
 }

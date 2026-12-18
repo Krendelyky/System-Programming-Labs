@@ -49,6 +49,9 @@ enum AppSignals {
     LOG_REQ_SIG,                      /* product -> Journal: LogReqEvt */
     JOURNAL_POLL_SIG,                 /* time event of Journal: poll the running flash step */
     JOURNAL_RETRY_SIG,                /* time event of Journal: the flash failed, go on */
+    FLASH_REQ_SIG,                    /* console -> Journal: FlashReqEvt */
+    PRINT_NEXT_SIG,                   /* Console -> Journal: a line is out, send the next (static) */
+    JOURNAL_RESEND_SIG,               /* time event of Journal: a line found no room, again */
 
     MAX_SIG
 };

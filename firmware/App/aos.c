@@ -29,6 +29,7 @@
 /* Pool of the large events: PRINT and LINE (docs/qp-design.md, pool 3). */
 #define LARGE_POOL_LEN 12U
 _Static_assert(sizeof(PrintEvt) >= sizeof(board_line_evt_t), "LINE must fit a PRINT block");
+_Static_assert(sizeof(PrintEvt) >= sizeof(FlashReqEvt), "FLASH_REQ must fit a PRINT block");
 
 static QF_MPOOL_EL(PrintEvt) large_pool[LARGE_POOL_LEN];
 

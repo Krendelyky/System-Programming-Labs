@@ -165,7 +165,8 @@ static void test_no_snapshot_for_a_lost_sensor(void)
     TEST_ASSERT_EQUAL(0, fake_board_captures);
 }
 
-/* A busy chip ignores the JEDEC ID: the console waits for the journal. */
+/* A busy chip ignores the JEDEC ID. LR5: the command goes to the Journal AO,
+ * which runs it once the flash step is over. */
 static void test_flash_commands_wait_for_the_journal(void)
 {
     static fake_flash_t chip;
@@ -179,6 +180,11 @@ static void test_flash_commands_wait_for_the_journal(void)
     (void)qp_harness_run(); /* the Journal starts the first step */
     TEST_ASSERT_TRUE(app_journal()->in_flight);
     cli_exec("spi_id");
+    (void)qp_harness_run();
+    TEST_ASSERT_NULL(strstr(fake_board_console, "CAP,w25q32_jedec")); /* waits */
+    for (int i = 0; i < 5000 && strstr(fake_board_console, "CAP,w25q32_jedec") == NULL; i++) {
+        qp_harness_tick(1);
+    }
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CAP,w25q32_jedec,OK,jedec=EF4016"));
     TEST_ASSERT_EQUAL(0, chip.violations);
 }
@@ -192,6 +198,7 @@ static void test_unreadable_settings_lock_the_device(void)
     cli_exec("disarm");
     cli_exec("mode site");
     cli_exec("config");
+    (void)qp_harness_run(); /* LR5: the Journal answers */
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "CFG,FAIL,err=UNAVAILABLE"));
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "mode=cargo,armed=1"));
     TEST_ASSERT_NULL(strstr(fake_board_console, "armed=0"));
@@ -200,6 +207,7 @@ static void test_unreadable_settings_lock_the_device(void)
     fake_flash_init(&chip);
     fake_board_flash = &chip.dev; /* plugged back in */
     cli_exec("disarm");
+    (void)qp_harness_run();
     TEST_ASSERT_NOT_NULL(strstr(fake_board_console, "armed=0"));
 }
 

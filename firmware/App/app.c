@@ -41,24 +41,7 @@ static w25q_t settings_flash;
 static light_sensor_t light;
 static button_t button;
 
-/*
- * LR5 step 6: the Journal AO writes the journal. Until the console reaches the
- * flash through the Journal too, this lock keeps a console command that uses
- * the flash and a flash step of the Journal apart. Waited for without a limit:
- * the holders never block on anything but the console and the SPI bus.
- */
-static os_mutex_t journal_lock;
 static os_queue_t incidents; /* Controller -> camera: incidents waiting for a picture */
-
-static void journal_lock_take(void)
-{
-    (void)os_mutex_take(journal_lock, OS_WAIT_FOREVER);
-}
-
-static void journal_lock_give(void)
-{
-    os_mutex_give(journal_lock);
-}
 
 /* LR5: the line the Console AO got, run as the "console" entry of the table so
  * the STAT console line keeps measuring the commands. */
@@ -394,22 +377,8 @@ static void journal_ran(void *ctx, uint64_t start_us, uint32_t spent_us)
     sched_note_spent(&sched, journal_row, spent_us);
 }
 
-static void journal_lock_take_ctx(void *ctx)
-{
-    (void)ctx;
-    journal_lock_take();
-}
-
-static void journal_lock_give_ctx(void *ctx)
-{
-    (void)ctx;
-    journal_lock_give();
-}
-
 static const journal_meter_t journal_meter = {
     .ran = journal_ran,
-    .lock = journal_lock_take_ctx,
-    .unlock = journal_lock_give_ctx,
     .ctx = NULL,
 };
 
@@ -422,7 +391,6 @@ void app_start(void)
 {
     spawned_count = 0;
     marker_init();
-    journal_lock = os_mutex_create();
     const selftest_env_t env = {
         .i2c = board_i2c_sensors(),
         .flash = board_spi_flash(),
@@ -479,7 +447,6 @@ void app_start(void)
         .sensors = &sensors,
         .events_dropped = &events_dropped,
         .button = &button,
-        .flash_lock = journal_lock,
     };
     cli_bind(&product);
     assign("console", GROUP_CONSOLE);

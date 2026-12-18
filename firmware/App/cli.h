@@ -11,7 +11,9 @@
  *           seal <password>, unseal <password>. Replies start with CFG,.
  * Reports:  log (journal, newest first), dump <n> (snapshot of record n as hex),
  *           stats (STAT, LOAD and COUNT lines), stats_reset, mem (RAM use,
- *           MEM line). A dump holds up the Console AO for seconds at 115200 baud.
+ *           MEM line). LR5: log, dump, spi_id, spi_write and the product
+ *           commands use the flash: the Journal AO runs them (flash_cmd.h) and
+ *           prints their reply after the prompt, one line per credit.
  */
 #ifndef APP_CLI_H
 #define APP_CLI_H
@@ -21,7 +23,6 @@
 #include "button.h"
 #include "journal.h"
 #include "sensors.h"
-#include "os.h"
 #include "sched.h"
 #include "settings.h"
 #include "snapshot.h"
@@ -36,9 +37,6 @@ typedef struct {
     sensors_t *sensors;
     const volatile uint32_t *events_dropped; /* events lost on the way to the journal */
     const button_t *button; /* NULL: no button counters in stats */
-    /* LR4: held while a command uses the flash, so the journal writer (another
-     * task) starts nothing in between. NULL: nobody else uses the flash. */
-    os_mutex_t flash_lock;
 } cli_product_t;
 
 /* Connects the product commands; without it they answer err=UNAVAILABLE. */
