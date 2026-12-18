@@ -11,6 +11,7 @@
 #include "events.h"
 #include "experiments.h"
 #include "journal.h"
+#include "journal_ao.h"
 #include "light.h"
 #include "os.h"
 #include "ov7670.h"
@@ -40,24 +41,7 @@ static w25q_t settings_flash;
 static light_sensor_t light;
 static button_t button;
 
-/*
- * LR4: the journal (its queue of records and the flash operations it starts) is
- * shared by the events task and the journal writer. Waited for without a limit:
- * the holders never block on anything but the console and the SPI bus.
- */
-static os_mutex_t journal_lock;
-static os_task_t logger; /* woken when a record is queued */
-static os_queue_t incidents; /* events -> camera: incidents waiting for a picture */
-
-static void journal_lock_take(void)
-{
-    (void)os_mutex_take(journal_lock, OS_WAIT_FOREVER);
-}
-
-static void journal_lock_give(void)
-{
-    os_mutex_give(journal_lock);
-}
+static os_queue_t incidents; /* Controller -> camera: incidents waiting for a picture */
 
 /* LR5: the line the Console AO got, run as the "console" entry of the table so
  * the STAT console line keeps measuring the commands. */
@@ -119,14 +103,6 @@ static bool task_none(void *ctx)
     return false;
 }
 
-static bool task_journal(void *ctx)
-{
-    journal_lock_take();
-    const bool worked = journal_task(ctx);
-    journal_lock_give();
-    return worked;
-}
-
 static void log_mark(const char *name)
 {
     char t[24], line[96];
@@ -135,22 +111,14 @@ static void log_mark(const char *name)
     console_line(NULL, line);
 }
 
-/* A record for the journal writer, frame or not; wakes the writer. */
-static void record(const event_t *e, const uint8_t *frame)
-{
-    const bool queued = journal_add(&journal, e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U);
-    if (queued && logger != NULL) {
-        os_notify(logger);
-    }
-}
-
 /*
- * LR5, temporary until Journal and Camera are AOs (docs/qp-design.md): where the Controller hands
- * an event until Journal and Camera take INCIDENT themselves. The Controller
- * never waits, so the event goes to the camera task through its queue, and the
- * camera task records it (with the picture of an incident, FR-09). A full queue
- * records the event at once if the journal lock is free, without a picture and
- * counted as a limited one; if it is not, the event is dropped and counted.
+ * LR5, temporary until Camera is an AO (step 7, docs/qp-design.md): where the
+ * Controller hands an event until Camera takes INCIDENT itself. The Controller
+ * never waits. A sensor lost or back goes to the Journal at once (LOG_REQ, no
+ * picture). An incident goes to the camera task through its queue, and the
+ * camera task sends it to the Journal with the picture (FR-09); a full queue
+ * sends it at once without a picture, counted as a limited one. A record that
+ * cannot be sent is dropped and counted.
  *
  * DBG_MARKER (PB0) for FR-09 on the logic analyzer: every incident holds the
  * marker from the moment it is raised until its snapshot is done (or refused:
@@ -164,36 +132,27 @@ static volatile uint32_t events_dropped;
 static void controller_event(void *ctx, const event_t *e)
 {
     (void)ctx;
-    const bool incident = event_is_incident(e->type);
-    if (incident) {
-        marker_hold();
+    if (!event_is_incident(e->type)) {
+        if (!journal_log(e)) {
+            events_dropped++;
+        }
+        return;
     }
+    marker_hold();
     if (os_queue_send(incidents, e, 0U)) {
         return;
     }
-    if (os_mutex_take(journal_lock, 0U)) {
-        if (incident) {
-            snapshot.limited++;
-            marker_release();
-        }
-        record(e, NULL);
-        journal_lock_give();
-        return;
+    snapshot.limited++;
+    marker_release();
+    if (!journal_log(e)) {
+        events_dropped++;
     }
-    if (incident) {
-        marker_release();
-    }
-    events_dropped++;
 }
 
 /*
- * LR4 camera task: one event from the queue -> picture (an incident) -> record.
- *
- * The journal lock is held over the capture: the frame buffer may still be in a
- * record the writer has not finished, and only the lock makes "is it still in
- * use" and "take a new frame" one step. The writer waits for the frame
- * (0.4-0.8 s), as it did in the super loop; priority inheritance lifts this task
- * to the writer's level meanwhile.
+ * Camera task: one incident from the queue -> picture -> record. The frame
+ * buffer is the Journal's while a record reads it (journal_frame_busy): no new
+ * frame is taken over it, the incident is recorded without one (snap_busy).
  */
 static bool task_snapshot(void *ctx)
 {
@@ -201,26 +160,21 @@ static bool task_snapshot(void *ctx)
     if (!os_queue_receive(*(os_queue_t *)ctx, &e, 0U)) {
         return false;
     }
-    journal_lock_take();
-    if (!event_is_incident(e.type)) {
-        record(&e, NULL); /* a sensor lost or back: logged, no picture */
-        journal_lock_give();
-        return true;
-    }
     const uint32_t taken = snapshot.taken;
-    const uint8_t *frame =
-        snapshot_take(&snapshot, &journal, board_clock()->now_ms(board_clock()->ctx));
+    const uint8_t *frame = snapshot_take(&snapshot, journal_frame_busy(),
+                                         board_clock()->now_ms(board_clock()->ctx));
     marker_release();
     if (snapshot.taken != taken) {
         log_mark("capture_done");
     }
-    record(&e, frame);
-    journal_lock_give();
+    if (!journal_store(&e, frame, frame != NULL ? SNAPSHOT_SIZE : 0U)) {
+        events_dropped++;
+    }
     return true;
 }
 
 /* The task table (LR3: the super loop). LR4: every entry is run by the OS task
- * of its group, assigned in app_start() (docs/rtos-design.md). */
+ * of its group, assigned in app_init() (docs/rtos-design.md). */
 static sched_task_t tasks[] = {
     { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
     { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
@@ -234,7 +188,8 @@ static sched_task_t tasks[] = {
     { .name = "events", .run = task_none },
     { .name = "snapshot", .run = task_snapshot, .ctx = &incidents },
     { .name = "button", .run = task_none },
-    { .name = "journal", .run = task_journal, .ctx = &journal },
+    /* LR5: the row of the Journal AO only carries its measurements. */
+    { .name = "journal", .run = task_none },
     { .name = "console", .run = task_console },
     /* LR5: from I2C_REQ to I2C_DONE, the wait for the bus (was the I2C mutex). */
     { .name = "i2c_wait", .run = task_none },
@@ -249,7 +204,7 @@ static void assign(const char *name, uint8_t group)
 
 /*
  * LR4: OS tasks are created where their part of the product is set up, but each
- * first waits for one notification, sent once app_start() has set up everything
+ * first waits for one notification, sent once the start-up is over
  * (start_tasks). Until then they cannot see half-initialised data.
  */
 #define APP_MAX_TASKS 8U
@@ -279,35 +234,6 @@ static void start_tasks(void)
 static void wait_for_start(void)
 {
     while (!os_notify_wait(OS_WAIT_FOREVER)) {
-    }
-}
-
-/* Journal writer (FR-10): one flash step per run. Polls a running erase or
- * program every millisecond, waits 10 ms after a flash error (the journal backs
- * off on its own), sleeps until notified when there is nothing to write. */
-#define GROUP_LOGGER            4U
-#define LOGGER_TASK_PRIORITY    2U
-#define LOGGER_TASK_STACK_WORDS 384U
-#define LOGGER_POLL_MS          1U
-#define LOGGER_RETRY_MS         10U
-
-static void logger_task(void *arg)
-{
-    (void)arg;
-    wait_for_start();
-    for (;;) {
-        if (sched_run_group(&sched, GROUP_LOGGER)) {
-            os_delay_ms(LOGGER_POLL_MS);
-            continue;
-        }
-        journal_lock_take();
-        const bool idle = journal_idle(&journal);
-        journal_lock_give();
-        if (idle) {
-            (void)os_notify_wait(OS_WAIT_FOREVER);
-        } else {
-            os_delay_ms(LOGGER_RETRY_MS);
-        }
     }
 }
 
@@ -357,6 +283,7 @@ static void camera_task(void *arg)
 static sched_task_t *imu_row[IMU_KIND_COUNT];
 static sched_task_t *env_row[ENV_KIND_COUNT];
 static sched_task_t *ctl_row[CONTROLLER_KIND_COUNT];
+static sched_task_t *journal_row;
 
 static void rows(void)
 {
@@ -372,6 +299,7 @@ static void rows(void)
     for (size_t k = 0; k < CONTROLLER_KIND_COUNT; k++) {
         ctl_row[k] = sched_find(&sched, ctl_names[k]);
     }
+    journal_row = sched_find(&sched, "journal");
 }
 
 static void imu_started(void *ctx, imu_kind_t kind, uint64_t start_us, uint32_t missed, bool ran)
@@ -431,9 +359,12 @@ static void controller_ran(void *ctx, controller_kind_t kind, uint64_t start_us,
     sched_note_spent(&sched, ctl_row[kind], spent_us);
 }
 
+static void started(void *ctx);
+
 static const controller_out_t controller_out = {
     .ran = controller_ran,
     .event = controller_event,
+    .started = started,
     .ctx = NULL,
 };
 
@@ -442,41 +373,71 @@ const controller_out_t *app_controller_out(void)
     return &controller_out;
 }
 
-void app_start(void)
+static void journal_ran(void *ctx, uint64_t start_us, uint32_t spent_us)
 {
-    spawned_count = 0;
-    marker_init();
-    journal_lock = os_mutex_create();
+    (void)ctx;
+    sched_note_start(&sched, journal_row, start_us, 0U);
+    sched_note_spent(&sched, journal_row, spent_us);
+}
+
+static const journal_meter_t journal_meter = {
+    .ran = journal_ran,
+    .ctx = NULL,
+};
+
+const journal_meter_t *app_journal_meter(void)
+{
+    return &journal_meter;
+}
+
+/* ------------------------------------------------ LR5: the start-up */
+/*
+ * The start-up of LR4 (one task: self-test, journal, settings) is split
+ * between the owners of the buses (docs/qp-design.md, "Старт"): I2cBus runs
+ * i2c_startup, the Journal flash_startup, each in its starting state, and the
+ * Controller prints the header and the summary around them. The delays of the
+ * self-test block only the AO that runs it (kernel clock): the Console prints
+ * meanwhile.
+ */
+static void i2c_startup(void *ctx, selftest_count_t *c)
+{
+    (void)ctx;
     const selftest_env_t env = {
         .i2c = board_i2c_sensors(),
-        .flash = board_spi_flash(),
-        .clk = board_clock(),
+        .flash = NULL,
+        .clk = os_clock(),
         .print = console_line,
         .print_ctx = NULL,
     };
-
-    console_line(NULL, "");
-    console_line(NULL, "========================================");
-    console_line(NULL, "hello from STM32 Nucleo-F411RE!");
     /* The camera answers on SCCB only after power-up and reset. */
-    (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), board_clock());
+    (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), os_clock());
+    /* A reset of the MCU in the middle of an exchange leaves a slave holding
+     * SDA low: nine clocks and a STOP give the bus back (seen on the stand as
+     * "No I2C ACK" at boot). */
+    (void)board_i2c_sensors_reset();
     (void)selftest_scan_i2c(&env);
-    (void)selftest_run(&env);
+    selftest_run_i2c(&env, c);
     /* Slow PCLK down to what the polling frame capture keeps up with. */
     const ov7670_t cam = { .bus = board_i2c_sensors(), .addr = BOARD_ADDR_OV7670 };
     (void)ov7670_write_reg(&cam, OV7670_REG_CLKRC, BOARD_CAM_CLKRC);
-    sensors_init(&sensors, board_i2c_sensors(), board_clock());
-    /* LR5: the sensors are the AOs' now: Imu reads and probes the LSM303D and the
-     * L3GD20, Env the BMP180 (rows "baro", "baro_poll"; no OS task of the table). */
+}
+
+static void flash_startup(void *ctx, selftest_count_t *c, uint32_t *boot, config_t *cfg)
+{
+    (void)ctx;
+    const selftest_env_t env = {
+        .i2c = NULL,
+        .flash = board_spi_flash(),
+        .clk = os_clock(),
+        .print = console_line,
+        .print_ctx = NULL,
+    };
+    selftest_run_flash(&env, c);
     const bus_status_t st = journal_init(&journal, board_spi_flash(), board_clock());
-    assign("journal", GROUP_LOGGER);
-    logger = spawn(logger_task, "logger", LOGGER_TASK_STACK_WORDS, LOGGER_TASK_PRIORITY);
     char line[96];
     (void)snprintf(line, sizeof line, "JOURNAL,%s,boot=%lu,records=%lu", bus_status_str(st),
                    (unsigned long)journal.boot, (unsigned long)journal_count(&journal));
     console_line(NULL, line);
-    experiments_start(); /* nothing unless built with EXP=<name> */
-    snapshot_init(&snapshot);
     /* Independent of the journal: a seal must not depend on the boot counter. */
     const bus_status_t read =
         settings_open(&settings, &settings_flash, board_spi_flash(), board_clock());
@@ -485,15 +446,61 @@ void app_start(void)
                        bus_status_str(read));
         console_line(NULL, line);
     }
-    console_line(NULL, "========================================");
+    *boot = journal.boot;
+    *cfg = settings.cfg;
+}
+
+/* The summary is printed: the console takes commands, the camera task and the
+ * button start, Imu and Env may use the bus. */
+static void started(void *ctx)
+{
+    (void)ctx;
+    experiments_start(); /* nothing unless built with EXP=<name> */
+    static const console_hooks_t console_hooks = { .start = cli_start, .line = app_console_line };
+    console_start(&console_hooks); /* banner, then the typed lines run */
+    start_tasks();
+    /* B1: the interrupt debounces, the Controller gets every accepted press as
+     * BUTTON. Only now: a press before the start is no start signal. */
+    board_button_to(AO_Controller, BUTTON_SIG);
+    board_button_on_edge(button_edge, &button);
+    /* Imu and Env may use the bus now (an AO that does not run, in the host
+     * tests, is not told). */
+    static const QEvt imu_start = QEVT_INITIALIZER(IMU_START_SIG);
+    static const QEvt env_start = QEVT_INITIALIZER(ENV_START_SIG);
+    if (AO_Imu->prio != 0U) {
+        QACTIVE_POST(AO_Imu, &imu_start, (void *)0);
+    }
+    if (AO_Env->prio != 0U) {
+        QACTIVE_POST(AO_Env, &env_start, (void *)0);
+    }
+}
+
+static const i2c_bus_startup_t i2c_startup_hook = { .run = i2c_startup, .ctx = NULL };
+static const journal_startup_t flash_startup_hook = { .open = flash_startup, .ctx = NULL };
+
+const i2c_bus_startup_t *app_i2c_startup(void)
+{
+    return &i2c_startup_hook;
+}
+
+const journal_startup_t *app_journal_startup(void)
+{
+    return &flash_startup_hook;
+}
+
+void app_init(void)
+{
+    spawned_count = 0;
+    marker_init();
+    snapshot_init(&snapshot);
     light_sensor_init(&light, board_i2c_sensors(), BOARD_ADDR_OV7670);
     incidents = os_queue_create(INCIDENT_QUEUE_LEN, sizeof(event_t));
     assign("snapshot", GROUP_CAMERA);
     assign("light", GROUP_CAMERA);
     spawn(camera_task, "camera", CAMERA_TASK_STACK_WORDS, CAMERA_TASK_PRIORITY);
-    /* LR5: accel, gyro, mag, baro, baro_poll, monitor, events and button have no
-     * group: the Imu, Env and Controller AOs do that work and count it in their
-     * rows (rows()). */
+    /* LR5: accel, gyro, mag, baro, baro_poll, monitor, events, button and
+     * journal have no group: the AOs do that work and count it in their rows
+     * (rows()). */
     const cli_product_t product = {
         .settings = &settings,
         .flash = &settings_flash,
@@ -503,25 +510,15 @@ void app_start(void)
         .sensors = &sensors,
         .events_dropped = &events_dropped,
         .button = &button,
-        .flash_lock = journal_lock,
     };
     cli_bind(&product);
     assign("console", GROUP_CONSOLE);
-    static const console_hooks_t console_hooks = { .start = cli_start, .line = app_console_line };
-    console_start(&console_hooks); /* banner, then the typed lines run */
     metrics_start(); /* the task the swcost command measures against */
     button_init(&button);
     /* Periods on the kernel clock: a task woken on a tick is never "early". */
     sched_init(&sched, tasks, TASK_COUNT, os_clock(), board_micros);
     sched_use_kernel_time(&sched, os_task_cpu_us, os_idle_us);
     rows(); /* after sched_init(): the rows are looked up in the table */
-    start_tasks();
-    /* B1: the interrupt debounces, the Controller gets every accepted press as
-     * BUTTON. Only now: a press before the start is no start signal. */
-    board_button_to(AO_Controller, BUTTON_SIG);
-    board_button_on_edge(button_edge, &button);
-    /* The settings are read and the journal is open: the Controller may work. */
-    controller_start(&settings.cfg, journal.boot);
 }
 
 void app_tick(void)
@@ -554,8 +551,3 @@ button_t *app_button(void)
     return &button;
 }
 
-/* LR4: nothing is left of the super loop; the OS tasks run the table. */
-void app_run(void)
-{
-    app_start();
-}

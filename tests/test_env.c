@@ -60,7 +60,7 @@ void setUp(void)
     fake_board_reset();
     qp_harness_reset();
     memset(&seen, 0, sizeof seen);
-    I2cBus_ctor(&i2c.bus);
+    I2cBus_ctor(&i2c.bus, NULL);
     qp_harness_start(AO_I2cBus, 9U, 8U);
     Env_ctor(AO_I2cBus, &meter);
     qp_harness_start(AO_Env, 5U, 8U);

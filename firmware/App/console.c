@@ -79,26 +79,40 @@ static size_t cut(const char *line)
     return n > CONSOLE_PRINT_MAX ? CONSOLE_PRINT_MAX : n;
 }
 
-void console_print(const char *line)
+static QEvt const next_evt = QEVT_INITIALIZER(PRINT_NEXT_SIG);
+
+bool console_print_to(const char *line, QActive *notify)
 {
     const size_t n = cut(line);
     if (!running) {
-        /* Host tests and anything before the AO runs: straight to the board. */
+        /* Host tests and anything before the AO runs: straight to the board,
+         * and the credit at once. */
         console_reply(line, n);
         console_reply("\r\n", 2U);
-        return;
+        if (notify != NULL) {
+            QACTIVE_POST(notify, &next_evt, (void *)0);
+        }
+        return true;
     }
     PrintEvt *e = Q_NEW_X(PrintEvt, PRINT_POOL_MARGIN, PRINT_SIG);
     if (e == NULL) {
         lost_one();
-        return;
+        return false;
     }
     memcpy(e->text, line, n);
     e->len = (uint8_t)n;
+    e->notify = notify;
     /* On failure QP recycles the event itself. */
     if (!QACTIVE_POST_X(AO_Console, &e->super, PRINT_QUEUE_MARGIN, NULL)) {
         lost_one();
+        return false;
     }
+    return true;
+}
+
+void console_print(const char *line)
+{
+    (void)console_print_to(line, NULL);
 }
 
 void console_start(const console_hooks_t *hooks)
@@ -136,6 +150,14 @@ static void recall_next(Console * const me)
     }
 }
 
+/* The sender of a line with a credit may send the next one. */
+static void credit(PrintEvt const *p)
+{
+    if (p->notify != NULL) {
+        QACTIVE_POST(p->notify, &next_evt, (void *)0);
+    }
+}
+
 /* Older deferred lines go first: a new line waits behind them. */
 static void take_print(Console * const me, PrintEvt const *p)
 {
@@ -143,9 +165,11 @@ static void take_print(Console * const me, PrintEvt const *p)
     me->recalling = false;
     if ((recalled || QEQueue_isEmpty(&me->deferred)) && fits(p->len)) {
         put_line(p);
+        credit(p);
         recall_next(me);
     } else if (!QActive_defer(&me->super, &me->deferred, &p->super)) {
         lost_one();
+        credit(p); /* lost, but the sender must not wait for it forever */
     }
 }
 

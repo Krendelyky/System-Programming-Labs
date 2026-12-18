@@ -30,7 +30,8 @@
 /** One line for the console, CR LF added by the Console. */
 typedef struct {
     QEvt super;
-    uint8_t len; /* characters in text */
+    QActive *notify; /* gets PRINT_NEXT once the line is in the ring (or lost); may be NULL */
+    uint8_t len;     /* characters in text */
     char text[CONSOLE_PRINT_MAX];
 } PrintEvt;
 
@@ -55,6 +56,16 @@ void console_start(const console_hooks_t *hooks);
 /** One line from any task or AO (not from an interrupt): posted as PRINT, the
  *  caller never waits. Longer lines are cut to CONSOLE_PRINT_MAX. */
 void console_print(const char *line);
+
+/**
+ * The same with a credit (LR5, dump and log of the Journal): once the line is
+ * in the transmit ring, or lost inside the Console, notify gets the static
+ * PRINT_NEXT, so a long reply keeps only one line in the Console queue. False
+ * if the line could not even be posted (no event, full queue): no credit
+ * follows, the caller tries again later. Before the AO runs (host tests) the
+ * line goes straight to the board and nothing is posted.
+ */
+bool console_print_to(const char *line, QActive *notify);
 
 /**
  * Raw output of the Console itself (the replies of the commands it runs):

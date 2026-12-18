@@ -18,6 +18,38 @@ static QF_MPOOL_EL(PrintEvt) pool[12]; /* as in aos.c */
 static QEvtPtr queue[16];
 static const QEvt tx_done = QEVT_INITIALIZER(TX_DONE_SIG);
 
+/* LR5 step 6: who sends lines with a credit (the Journal on the board). Only
+ * its queue is used: the tests count the PRINT_NEXTs in it. */
+static QActive reader;
+static QEvtPtr reader_queue[4];
+
+static QState Reader_idle(QActive * const me, QEvt const * const e)
+{
+    (void)me;
+    (void)e;
+    return Q_SUPER(&QHsm_top);
+}
+
+static QState Reader_initial(QActive * const me, void const * const par)
+{
+    (void)me;
+    (void)par;
+    return Q_TRAN(&Reader_idle);
+}
+
+/* PRINT_NEXTs the reader got since the last call. */
+static unsigned credits(void)
+{
+    unsigned n = 0;
+    while (!QEQueue_isEmpty(&reader.eQueue)) {
+        QEvt const *e = QActive_get_(&reader);
+        TEST_ASSERT_EQUAL(PRINT_NEXT_SIG, e->sig);
+        QF_gc(e);
+        n++;
+    }
+    return n;
+}
+
 /* What the initial transition registered (setUp resets the fakes). */
 static QActive *started_tx_done_ao;
 static QSignal started_tx_done_sig;
@@ -191,6 +223,30 @@ static void test_reply_waits_for_room(void)
     TEST_ASSERT_EQUAL_UINT(1, fake_board_tx_waits);
 }
 
+/* A line with a credit: the sender hears of it once the line is in the ring. */
+static void test_a_credit_follows_the_line(void)
+{
+    TEST_ASSERT_TRUE(console_print_to("D,00000,A0A1", &reader));
+    TEST_ASSERT_EQUAL_UINT(0, credits());
+    (void)run();
+    TEST_ASSERT_EQUAL_STRING("D,00000,A0A1\r\n", fake_board_console);
+    TEST_ASSERT_EQUAL_UINT(1, credits());
+}
+
+/* No room: the credit waits with the line, so the sender never has more than
+ * one line in the Console. */
+static void test_a_waiting_line_keeps_its_credit(void)
+{
+    fake_board_tx_hold = true;
+    fake_board_tx_pending = FAKE_BOARD_TX_SIZE - 4U;
+    TEST_ASSERT_TRUE(console_print_to("LOG,count=3", &reader));
+    (void)run();
+    TEST_ASSERT_EQUAL_UINT(0, credits());
+    tx_finished();
+    TEST_ASSERT_EQUAL_STRING("LOG,count=3\r\n", fake_board_console);
+    TEST_ASSERT_EQUAL_UINT(1, credits());
+}
+
 int main(void)
 {
     QF_init();
@@ -200,6 +256,8 @@ int main(void)
     QActive_start(AO_Console, TEST_CONSOLE_PRIO, queue, Q_DIM(queue), (void *)0, 0U, (void *)0);
     started_tx_done_ao = fake_board_tx_done_ao;
     started_tx_done_sig = fake_board_tx_done_sig;
+    QActive_ctor(&reader, Q_STATE_CAST(&Reader_initial));
+    QActive_start(&reader, 7U, reader_queue, Q_DIM(reader_queue), (void *)0, 0U, (void *)0);
 
     UNITY_BEGIN();
     RUN_TEST(test_initial_transition_takes_tx_done);
@@ -210,5 +268,7 @@ int main(void)
     RUN_TEST(test_tx_done_when_idle_is_ignored);
     RUN_TEST(test_start_then_lines);
     RUN_TEST(test_reply_waits_for_room);
+    RUN_TEST(test_a_credit_follows_the_line);
+    RUN_TEST(test_a_waiting_line_keeps_its_credit);
     return UNITY_END();
 }

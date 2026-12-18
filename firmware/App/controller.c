@@ -9,6 +9,8 @@
 
 #include "board.h"
 #include "console.h"
+#include "i2c_bus.h"
+#include "journal_ao.h"
 #include "marker.h"
 #include "monitor.h"
 #include "sensors.h"
@@ -16,6 +18,9 @@
 
 typedef struct {
     QActive super;
+    QTimeEvt boot;       /* one-shot: every AO has taken its initial transition */
+    selftest_count_t selftest; /* of I2cBus and the Journal, for the summary */
+    uint8_t ready;       /* READY events of the start-up that came */
     const controller_out_t *out;
     button_t *button;
     config_t cfg;        /* the settings, a copy that only this AO reads */
@@ -41,6 +46,9 @@ void Controller_ctor(button_t *button, const controller_out_t *out)
 {
     Controller * const me = &l_ctl;
     QActive_ctor(&me->super, Q_STATE_CAST(&Controller_initial));
+    QTimeEvt_ctorX(&me->boot, &me->super, CONTROLLER_BOOT_SIG, 0U);
+    me->selftest = (selftest_count_t){ 0U, 0U };
+    me->ready = 0U;
     me->out = out;
     me->button = button;
     me->cfg = config_default();
@@ -51,26 +59,15 @@ void Controller_ctor(button_t *button, const controller_out_t *out)
     me->monitor.light = &me->light;
 }
 
-static void post_config(QSignal sig, const config_t *cfg, bool restart, uint32_t boot)
+void controller_config(const config_t *cfg, bool restart)
 {
     if (l_ctl.super.prio == 0U) {
         return; /* the AO does not run (host tests of the console) */
     }
-    ConfigEvt * const e = Q_NEW(ConfigEvt, sig);
+    ConfigEvt * const e = Q_NEW(ConfigEvt, CONFIG_SIG);
     e->cfg = *cfg;
     e->restart = restart;
-    e->boot = boot;
     QACTIVE_POST(&l_ctl.super, &e->super, (void *)0);
-}
-
-void controller_start(const config_t *cfg, uint32_t boot)
-{
-    post_config(CONTROLLER_START_SIG, cfg, true, boot);
-}
-
-void controller_config(const config_t *cfg, bool restart)
-{
-    post_config(CONFIG_SIG, cfg, restart, 0U);
 }
 
 void controller_light(uint32_t darkness)
@@ -210,17 +207,75 @@ static QState Controller_initial(Controller * const me, void const * const par)
     return Q_TRAN(&Controller_starting);
 }
 
-/* The start-up of the product is not over: samples and presses are ignored, as
- * the B1 handler of LR4 was registered only at the end of the start. */
+/* The start-up asks an owner of a bus to start; an AO that does not run (host
+ * tests) is not asked. */
+static void start_owner(Controller * const me, QActive *owner, QSignal sig)
+{
+    if (owner->prio == 0U) {
+        return;
+    }
+    StartEvt * const s = Q_NEW(StartEvt, sig);
+    s->reply_to = &me->super;
+    QACTIVE_POST(owner, &s->super, &me->super);
+}
+
+#define READY_I2C     0x01U
+#define READY_JOURNAL 0x02U
+
+/* The self-test summary, the end of the frame, then the product goes on. */
+static QState finish_start(Controller * const me)
+{
+    char line[CONSOLE_PRINT_MAX];
+    (void)snprintf(line, sizeof line, "SELFTEST,summary,%s,pass=%u,fail=%u",
+                   me->selftest.fail == 0U ? "OK" : "FAIL", me->selftest.pass,
+                   me->selftest.fail);
+    console_print(line);
+    console_print("========================================");
+    monitor_reset(&me->monitor);
+    if (me->out->started != NULL) {
+        me->out->started(me->out->ctx);
+    }
+    return Q_TRAN(&Controller_operating);
+}
+
+/* The start-up of the product (docs/qp-design.md, "Старт"): one tick after the
+ * AOs start (so the Console runs and prints), the header; then I2cBus runs its
+ * start-up and the Journal its own, one after the other so that their lines do
+ * not mix. The READY events bring the self-test counts, the boot number and the
+ * stored settings. Samples and presses are ignored meanwhile, as the B1 handler
+ * of LR4 was registered only at the end of the start. */
 static QState Controller_starting(Controller * const me, QEvt const * const e)
 {
     switch (e->sig) {
-    case CONTROLLER_START_SIG: {
-        ConfigEvt const * const c = Q_EVT_CAST(ConfigEvt);
-        me->cfg = c->cfg;
-        events_init(&me->events, c->boot);
-        monitor_reset(&me->monitor);
-        return Q_TRAN(&Controller_operating);
+    case Q_ENTRY_SIG:
+        QTimeEvt_armX(&me->boot, 1U, 0U);
+        return Q_HANDLED();
+    case Q_EXIT_SIG:
+        (void)QTimeEvt_disarm(&me->boot);
+        return Q_HANDLED();
+    case CONTROLLER_BOOT_SIG:
+        console_print("");
+        console_print("========================================");
+        console_print("hello from STM32 Nucleo-F411RE!");
+        start_owner(me, AO_I2cBus, I2C_START_SIG);
+        return Q_HANDLED();
+    case I2C_READY_SIG:
+    case JOURNAL_READY_SIG: {
+        ReadyEvt const * const r = Q_EVT_CAST(ReadyEvt);
+        me->selftest.pass += r->pass;
+        me->selftest.fail += r->fail;
+        if (e->sig == I2C_READY_SIG) {
+            me->ready |= READY_I2C;
+            start_owner(me, AO_Journal, JOURNAL_START_SIG);
+        } else {
+            me->ready |= READY_JOURNAL;
+            me->cfg = r->cfg;
+            events_init(&me->events, r->boot);
+        }
+        if (me->ready == (READY_I2C | READY_JOURNAL)) {
+            return finish_start(me);
+        }
+        return Q_HANDLED();
     }
     case IMU_SAMPLE_SIG:
     case ENV_SAMPLE_SIG:

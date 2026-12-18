@@ -9,21 +9,15 @@
 #include "bmp180.h"
 #include "console.h"
 #include "controller.h"
-#include "crc32.h"
 #include "env.h"
+#include "flash_cmd.h"
+#include "journal_ao.h"
 #include "marker.h"
 #include "metrics.h"
-#include "os.h"
 #include "ov7670.h"
 #include "selftest.h"
-#include "w25q.h"
 
 #define LINE_MAX BOARD_CONSOLE_LINE_MAX
-
-/* Last 4 KiB sector of the W25Q32: the only place the console ever erases. */
-#define FLASH_TEST_ADDR  0x3FF000UL
-#define FLASH_TEST_LEN   16U
-#define FLASH_TEST_FIRST 0xA0U
 
 #define BMP180_REG_CALIB 0xAAU
 #define BMP180_CALIB_LEN 22U
@@ -96,39 +90,12 @@ static const char *cap_status(bus_status_t st)
     return st == BUS_OK ? "OK" : "FAIL";
 }
 
-/* LR5: the detectors belong to the Controller AO: it gets the new settings as
- * an event, and with restart it forgets the armed pose and the history. */
-static void reset_detectors(void)
+/* LR5: the flash belongs to the Journal AO: a command that uses it is sent
+ * there, and its reply comes from the Journal, after the prompt. */
+static void flash_command(flash_cmd_op_t op, const char *arg)
 {
-    controller_config(&product.settings->cfg, true);
-}
-
-/* LR4: the journal writer runs in a task of its own. A command that uses the
- * flash holds the journal lock until it ends (cli_exec), so no erase or program
- * starts between its transactions. */
-static bool flash_held;
-
-static void flash_begin(void)
-{
-    if (product.flash_lock != NULL && !flash_held) {
-        flash_held = os_mutex_take(product.flash_lock, OS_WAIT_FOREVER);
-    }
-}
-
-static void flash_end(void)
-{
-    if (flash_held) {
-        flash_held = false;
-        os_mutex_give(product.flash_lock);
-    }
-}
-
-/* The console shares the flash with the journal writer. */
-static void wait_for_flash(void)
-{
-    flash_begin();
-    if (product.journal != NULL) {
-        (void)journal_wait(product.journal);
+    if (!journal_command(op, arg)) {
+        out("journal busy, command dropped");
     }
 }
 
@@ -160,52 +127,6 @@ static void cmd_sccb(void)
 {
     const selftest_env_t e = env();
     (void)selftest_ids(&e, SELFTEST_ID_CAMERA);
-}
-
-static void cmd_spi_id(void)
-{
-    w25q_t flash = { .spi = board_spi_flash(), .clk = board_clock() };
-    w25q_id_t id = { 0 };
-    wait_for_flash();
-    bus_status_t st = w25q_read_id(&flash, &id);
-    if (st == BUS_OK &&
-        (id.manufacturer != W25Q32_JEDEC_MANUFACTURER || id.memory_type != W25Q32_JEDEC_TYPE ||
-         id.capacity != W25Q32_JEDEC_CAPACITY)) {
-        st = BUS_ERR_ID;
-    }
-    out("CAP,w25q32_jedec,%s,jedec=%02X%02X%02X", cap_status(st), id.manufacturer,
-        id.memory_type, id.capacity);
-}
-
-/* WREN -> sector erase -> WREN -> page program 16 bytes -> read back and compare. */
-static void cmd_spi_write(void)
-{
-    w25q_t flash = { .spi = board_spi_flash(), .clk = board_clock() };
-    uint8_t pattern[FLASH_TEST_LEN], back[FLASH_TEST_LEN] = { 0 };
-    for (unsigned i = 0; i < FLASH_TEST_LEN; i++) {
-        pattern[i] = (uint8_t)(FLASH_TEST_FIRST + i);
-    }
-
-    wait_for_flash();
-    bus_status_t st = w25q_sector_erase(&flash, FLASH_TEST_ADDR);
-    if (st == BUS_OK) {
-        st = w25q_page_program(&flash, FLASH_TEST_ADDR, pattern, sizeof pattern);
-    }
-    if (st == BUS_OK) {
-        st = w25q_read(&flash, FLASH_TEST_ADDR, back, sizeof back);
-    }
-    if (st == BUS_OK && memcmp(back, pattern, sizeof back) != 0) {
-        st = BUS_ERR_DATA;
-    }
-
-    char data[2 * FLASH_TEST_LEN + 1];
-    hex(data, back, sizeof back);
-    if (st == BUS_OK) {
-        out("CAP,w25q32_write,OK,addr=0x%06lX,read=%s", (unsigned long)FLASH_TEST_ADDR, data);
-    } else {
-        out("CAP,w25q32_write,FAIL,addr=0x%06lX,read=%s,err=%s", (unsigned long)FLASH_TEST_ADDR,
-            data, bus_status_str(st));
-    }
 }
 
 /* Deliberate anomaly: an address with no device on the bus -> NACK. */
@@ -293,125 +214,7 @@ static void cmd_snap(void)
 }
 
 /* ------------------------------------------------------- product commands */
-static void print_state(void)
-{
-    const settings_t *s = product.settings;
-    out("CFG,OK,mode=%s,armed=%u,sealed=%u", s->cfg.mode == MODE_SITE ? "site" : "cargo",
-        (unsigned)s->cfg.armed, (unsigned)s->sealed);
-}
-
-static void cmd_config(void)
-{
-    print_state();
-    if (product.settings->locked) {
-        out("CFG,WARN,settings not read, locked");
-    }
-    const char *name;
-    int32_t value;
-    for (size_t i = 0; settings_value_at(product.settings, i, &name, &value); i++) {
-        out("CFG,%s=%ld", name, (long)value);
-    }
-}
-
-/* Reports the outcome of a change and stores it. restart: the detectors have to
- * forget the old pose and history. */
-static void apply(set_status_t st, bool restart)
-{
-    if (st != SET_OK) {
-        out("CFG,FAIL,err=%s", settings_status_str(st));
-        return;
-    }
-    controller_config(&product.settings->cfg, restart);
-    const bus_status_t saved =
-        product.flash != NULL ? settings_save(product.settings, product.flash) : BUS_ERR_IO;
-    if (saved != BUS_OK) {
-        out("CFG,WARN,not stored,err=%s", bus_status_str(saved));
-    }
-    print_state();
-}
-
-static void cmd_set(const char *args)
-{
-    char name[LINE_MAX];
-    const char *space = strchr(args, ' ');
-    if (space == NULL) {
-        out("CFG,FAIL,err=%s", settings_status_str(SET_UNKNOWN));
-        return;
-    }
-    const size_t n = (size_t)(space - args);
-    memcpy(name, args, n);
-    name[n] = '\0';
-    char *end = NULL;
-    const long value = strtol(space + 1, &end, 10);
-    if (end == space + 1 || *end != '\0') {
-        out("CFG,FAIL,err=%s", settings_status_str(SET_RANGE));
-        return;
-    }
-    apply(settings_set_value(product.settings, name, (int32_t)value), false);
-}
-
 /* --------------------------------------------------------------- reports */
-#define DUMP_LINE 32U
-
-static void cmd_log(void)
-{
-    journal_t *j = product.journal;
-    if (!j->ok) {
-        out("LOG,FAIL,err=UNAVAILABLE");
-        return;
-    }
-    const uint32_t count = journal_count(j);
-    out("LOG,count=%lu", (unsigned long)count);
-    for (uint32_t n = 0; n < count; n++) {
-        journal_record_t r;
-        const bus_status_t st = journal_get(j, n, &r);
-        if (st != BUS_OK) {
-            out("LOG,n=%lu,FAIL,err=%s", (unsigned long)n, bus_status_str(st));
-            continue;
-        }
-        char event[96];
-        event_format(event, sizeof event, &r.event);
-        out("LOG,n=%lu,seq=%lu,image=%lu,%s", (unsigned long)n, (unsigned long)r.seq,
-            (unsigned long)r.image_len, event);
-    }
-}
-
-/* Snapshot of record n: "D,<offset>,<hex>" lines, then the CRC check of what
- * was read against the CRC in the record header. */
-static void cmd_dump(const char *arg)
-{
-    char *end = NULL;
-    const unsigned long n = strtoul(arg, &end, 10);
-    journal_record_t r;
-    bus_status_t st = BUS_ERR_PARAM;
-    if (end != arg && *end == '\0' && product.journal->ok) {
-        st = journal_get(product.journal, (uint32_t)n, &r);
-    }
-    if (st != BUS_OK) {
-        out("DUMP,FAIL,err=%s", bus_status_str(st));
-        return;
-    }
-    out("DUMP,n=%lu,len=%lu,crc=%08lX", n, (unsigned long)r.image_len,
-        (unsigned long)r.image_crc);
-    uint32_t crc = 0;
-    for (uint32_t offset = 0; offset < r.image_len && st == BUS_OK; offset += DUMP_LINE) {
-        uint8_t data[DUMP_LINE];
-        const uint32_t left = r.image_len - offset;
-        const size_t len = left < DUMP_LINE ? left : DUMP_LINE;
-        st = journal_read_image(product.journal, &r, offset, data, len);
-        if (st == BUS_OK) {
-            crc = crc32_update(crc, data, len);
-            char text[2 * DUMP_LINE + 1];
-            hex(text, data, len);
-            out("D,%05lX,%s", (unsigned long)offset, text);
-        }
-    }
-    if (st == BUS_OK && crc != r.image_crc) {
-        st = BUS_ERR_DATA;
-    }
-    out("DUMP,end,%s", bus_status_str(st));
-}
-
 static void cmd_stats(void)
 {
     sched_report(product.sched, print_line, NULL);
@@ -419,7 +222,8 @@ static void cmd_stats(void)
         (unsigned long)product.sensors->errors, (unsigned long)*product.events_dropped,
         (unsigned long)board_console_overflows(), (unsigned long)console_print_lost());
     out("COUNT journal_written=%lu journal_dropped=%lu journal_errors=%lu",
-        (unsigned long)product.journal->written, (unsigned long)product.journal->dropped,
+        (unsigned long)product.journal->written,
+        (unsigned long)(product.journal->dropped + journal_requests_lost()),
         (unsigned long)product.journal->errors);
     out("COUNT snap_taken=%lu snap_limited=%lu snap_busy=%lu snap_failed=%lu",
         (unsigned long)product.snapshot->taken, (unsigned long)product.snapshot->limited,
@@ -455,68 +259,26 @@ static bool report_command(const char *s)
     if (product.journal == NULL || product.sched == NULL) {
         out("CFG,FAIL,err=UNAVAILABLE");
     } else if (strcmp(s, "log") == 0) {
-        flash_begin();
-        cmd_log();
+        flash_command(FLASH_CMD_LOG, NULL);
     } else if (strcmp(s, "stats") == 0) {
         cmd_stats();
     } else if (strcmp(s, "stats_reset") == 0) {
         sched_reset_stats(product.sched);
         out("STAT,reset");
     } else {
-        flash_begin();
-        cmd_dump(s + 5);
+        flash_command(FLASH_CMD_DUMP, s + 5);
     }
     return true;
 }
 
-/* Settings that could not be read are tried again before the next command. */
-static void retry_locked_settings(void)
-{
-    if (!product.settings->locked || product.flash == NULL) {
-        return;
-    }
-    wait_for_flash();
-    if (settings_open(product.settings, product.flash, board_spi_flash(), board_clock()) ==
-        BUS_OK) {
-        reset_detectors();
-    }
-}
-
-/* True if s is a product command. */
+/* True if s is a product command: the settings live in the flash, the
+ * Journal runs it (flash_cmd.c). */
 static bool product_command(const char *s)
 {
-    const bool known = strcmp(s, "config") == 0 || strcmp(s, "arm") == 0 ||
-                       strcmp(s, "disarm") == 0 || strncmp(s, "mode ", 5) == 0 ||
-                       strncmp(s, "set ", 4) == 0 || strncmp(s, "seal ", 5) == 0 ||
-                       strncmp(s, "unseal ", 7) == 0;
-    if (!known) {
+    if (!flash_cmd_is_settings(s)) {
         return false;
     }
-    if (product.settings == NULL) {
-        out("CFG,FAIL,err=UNAVAILABLE");
-        return true;
-    }
-    flash_begin(); /* the settings live in the same chip */
-    retry_locked_settings();
-    if (strcmp(s, "config") == 0) {
-        cmd_config();
-    } else if (strcmp(s, "arm") == 0) {
-        apply(settings_set_armed(product.settings, true), true);
-    } else if (strcmp(s, "disarm") == 0) {
-        apply(settings_set_armed(product.settings, false), true);
-    } else if (strcmp(s, "mode cargo") == 0) {
-        apply(settings_set_mode(product.settings, MODE_CARGO), true);
-    } else if (strcmp(s, "mode site") == 0) {
-        apply(settings_set_mode(product.settings, MODE_SITE), true);
-    } else if (strncmp(s, "mode ", 5) == 0) {
-        out("CFG,FAIL,err=%s", settings_status_str(SET_UNKNOWN));
-    } else if (strncmp(s, "set ", 4) == 0) {
-        cmd_set(s + 4);
-    } else if (strncmp(s, "seal ", 5) == 0) {
-        apply(settings_seal(product.settings, s + 5), false);
-    } else {
-        apply(settings_unseal(product.settings, s + 7), false);
-    }
+    flash_command(FLASH_CMD_SETTINGS, s);
     return true;
 }
 
@@ -524,13 +286,24 @@ static bool product_command(const char *s)
 void cli_bind(const cli_product_t *p)
 {
     product = p != NULL ? *p : (cli_product_t){ 0 };
+    const flash_cmd_product_t f = {
+        .journal = product.journal,
+        .settings = product.settings,
+        .settings_flash = product.flash,
+    };
+    flash_cmd_bind(&f);
 }
 
+/* LR5: the I2C part here, the w25q32 line and the summary from the Journal,
+ * the owner of the flash (a JEDEC read during an erase would fail). */
 static void cmd_selftest(void)
 {
-    wait_for_flash();
     const selftest_env_t e = env();
-    (void)selftest_run(&e);
+    selftest_count_t c = { 0U, 0U };
+    selftest_run_i2c(&e, &c);
+    char counts[24];
+    (void)snprintf(counts, sizeof counts, "%u %u", c.pass, c.fail);
+    flash_command(FLASH_CMD_SELFTEST, counts);
     env_restart(); /* the self-test measured too: the BMP180 result is not ours */
 }
 
@@ -547,9 +320,9 @@ void cli_exec(const char *s)
     } else if (strcmp(s, "sccb") == 0) {
         cmd_sccb();
     } else if (strcmp(s, "spi_id") == 0) {
-        cmd_spi_id();
+        flash_command(FLASH_CMD_SPI_ID, NULL);
     } else if (strcmp(s, "spi_write") == 0) {
-        cmd_spi_write();
+        flash_command(FLASH_CMD_SPI_WRITE, NULL);
     } else if (strcmp(s, "bad_addr") == 0) {
         cmd_bad_addr();
     } else if (strcmp(s, "spi_slow") == 0) {
@@ -578,7 +351,6 @@ void cli_exec(const char *s)
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
         out("unknown command: %s (try help)", s);
     }
-    flash_end();
 
     marker_release();
 }

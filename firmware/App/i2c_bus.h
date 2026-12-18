@@ -8,6 +8,12 @@
  * After I2C_BUS_FAILURES failed exchanges in a row the bus goes to fault: it
  * resets the I2C peripheral and answers every request at once with
  * BUS_ERR_BUSY, so nobody waits for a dead bus, then serves again.
+ *
+ * LR5 step 6: the bus starts in starting. I2C_START (StartEvt) runs the
+ * start-up hook of the product in one step: camera reset, bus release, scan,
+ * the I2C part of the self-test. The result goes back as I2C_READY (ReadyEvt)
+ * and the bus serves from then on. Without a hook (host tests) it serves at
+ * once.
  */
 #ifndef APP_I2C_BUS_H
 #define APP_I2C_BUS_H
@@ -20,6 +26,7 @@
 #include "l3gd20.h"
 #include "lsm303d.h"
 #include "qpc.h"
+#include "selftest.h"
 #include "vec3.h"
 
 #define I2C_BUS_FAILURES   3U  /* failed exchanges in a row before fault */
@@ -59,7 +66,14 @@ typedef struct {
 
 extern QActive * const AO_I2cBus;
 
-/** Constructor: call once before QActive_start(). bus is I2C1 with the GY-89. */
-void I2cBus_ctor(const i2c_bus_t *bus);
+/* The start-up of the bus; it adds its self-test checks to c. */
+typedef struct {
+    void (*run)(void *ctx, selftest_count_t *c);
+    void *ctx;
+} i2c_bus_startup_t;
+
+/** Constructor: call once before QActive_start(). bus is I2C1 with the GY-89;
+ *  startup NULL: no start-up, the bus serves at once. */
+void I2cBus_ctor(const i2c_bus_t *bus, const i2c_bus_startup_t *startup);
 
 #endif /* APP_I2C_BUS_H */

@@ -66,13 +66,6 @@ static void MX_SPI2_Init(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-/* LR5: the start-up of LR4 in its task, then the AOs may use the buses
- * (until step 6 of the migration moves the start-up into the AOs). */
-static void start_up(void)
-{
-  app_run();
-  aos_go();
-}
 /* USER CODE END 0 */
 
 /**
@@ -111,8 +104,9 @@ int main(void)
   /* Everything after CubeMX initialisation lives in Platform/ and App/. */
   board_init();
   QF_init();   /* LR5: QP/C on the FreeRTOS kernel */
+  app_init();  /* the product without buses: tables, camera task, commands */
   aos_start(); /* active objects: queues and tasks, static */
-  board_start_os(start_up); /* LR4: app_run() as a FreeRTOS task; never returns */
+  board_start_os(); /* the AOs run the start-up from here; never returns */
   /* USER CODE END 2 */
 
   /* Infinite loop */

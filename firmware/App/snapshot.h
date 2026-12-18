@@ -1,9 +1,9 @@
 /*
  * Snapshot of an incident (FR-09): 160x120 grayscale, at most one every 3 s.
  * The pixels come from board_camera_capture(); the buffer stays untouched while
- * the journal still writes it. DBG_MARKER is high during the capture, so the
- * analyzer can measure the capture time; it rises after detection, not at the
- * incident itself.
+ * the journal still writes it (buffer_busy). DBG_MARKER is high during the
+ * capture, so the analyzer can measure the capture time; it rises after
+ * detection, not at the incident itself.
  */
 #ifndef APP_SNAPSHOT_H
 #define APP_SNAPSHOT_H
@@ -27,9 +27,10 @@ typedef struct {
 void snapshot_init(snapshot_t *s);
 
 /*
- * Captures a frame if the rate limit and the buffer allow it. Blocks for the
- * whole frame. Returns the frame, or NULL (the counters say why).
+ * Captures a frame if the rate limit and the buffer allow it (buffer_busy: a
+ * record of the journal still reads it). Blocks for the whole frame. Returns
+ * the frame, or NULL (the counters say why).
  */
-const uint8_t *snapshot_take(snapshot_t *s, const journal_t *journal, uint32_t now_ms);
+const uint8_t *snapshot_take(snapshot_t *s, bool buffer_busy, uint32_t now_ms);
 
 #endif /* APP_SNAPSHOT_H */

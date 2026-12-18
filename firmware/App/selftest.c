@@ -271,7 +271,34 @@ unsigned selftest_run(const selftest_env_t *env)
     check_l3gd20(&run, ok[1]);
     check_bmp180(&run, ok[2]);
 
-    print(env, "SELFTEST,summary,%s,pass=%u,fail=%u", run.fail == 0U ? "OK" : "FAIL", run.pass,
-          run.fail);
+    const selftest_count_t c = { run.pass, run.fail };
+    selftest_summary(env, &c);
     return run.fail;
+}
+
+void selftest_run_i2c(const selftest_env_t *env, selftest_count_t *c)
+{
+    run_t run = { .env = env, .pass = 0, .fail = 0 };
+    bool ok[3] = { false, false, false };
+    identify(&run, SELFTEST_ID_GY89 | SELFTEST_ID_CAMERA, ok);
+    check_lsm303d(&run, ok[0]);
+    check_l3gd20(&run, ok[1]);
+    check_bmp180(&run, ok[2]);
+    c->pass += run.pass;
+    c->fail += run.fail;
+}
+
+void selftest_run_flash(const selftest_env_t *env, selftest_count_t *c)
+{
+    run_t run = { .env = env, .pass = 0, .fail = 0 };
+    bool ok[3] = { false, false, false };
+    identify(&run, SELFTEST_ID_FLASH, ok);
+    c->pass += run.pass;
+    c->fail += run.fail;
+}
+
+void selftest_summary(const selftest_env_t *env, const selftest_count_t *c)
+{
+    print(env, "SELFTEST,summary,%s,pass=%u,fail=%u", c->fail == 0U ? "OK" : "FAIL", c->pass,
+          c->fail);
 }
