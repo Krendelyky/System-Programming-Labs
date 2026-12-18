@@ -1,5 +1,4 @@
 #include "metrics.h"
-#include "marker.h"
 
 #include <stdio.h>
 
@@ -17,6 +16,21 @@ static os_task_info_t tasks[OS_MAX_TASKS];
 #define PROBE_STACK_WORDS   128U
 
 static os_task_t probe;
+static const metrics_marker_t *marker;
+
+static void marker_drop(void)
+{
+    if (marker != NULL) {
+        marker->drop();
+    }
+}
+
+static void marker_raise(void)
+{
+    if (marker != NULL) {
+        marker->raise();
+    }
+}
 static volatile uint32_t probe_cycles;
 static volatile bool probe_ran;
 
@@ -140,8 +154,9 @@ static void probe_task(void *arg)
 }
 /* LCOV_EXCL_STOP */
 
-void metrics_start(void)
+void metrics_start(const metrics_marker_t *m)
 {
+    marker = m;
     probe = os_task_create(probe_task, "swprobe", PROBE_STACK_WORDS, PROBE_PRIORITY, NULL);
 }
 

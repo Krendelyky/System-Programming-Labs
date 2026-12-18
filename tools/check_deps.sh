@@ -4,15 +4,16 @@
 #   Devices/<drv>/ may include: its own directory, Devices/common/,
 #                               Platform/bus.h, the C library.
 #   App/           may include: App/, Devices/, Platform/bus.h,
-#                               Platform/board.h, Platform/os.h, the C library,
+#                               Platform/board.h, Platform/metrics.h,
+#                               Platform/experiments.h, the C library,
 #                               qpc.h (LR5: QP/C, which reaches the FreeRTOS
 #                               headers through its port).
 #   Platform/      must not include anything from Devices/ or App/.
 #
 # HAL, CMSIS, main.h, board_config.h, bus_hal.h and the FreeRTOS headers are
-# forbidden in App/ and Devices/: App/ sees the kernel only through os.h (LR4)
-# and the QP/C API (LR5), never by including a FreeRTOS header itself.
-# board.h and os.h are forbidden in Devices/.
+# forbidden in App/ and Devices/: App/ sees the kernel only through the QP/C
+# API (LR5 step 8: os.h is no longer allowed there), never by including a
+# FreeRTOS header itself. board.h and os.h are forbidden in Devices/.
 #
 # Usage: check_deps.sh [firmware-dir]
 set -u
@@ -66,7 +67,7 @@ report() {
 }
 
 for file in $(sources "$root/App"); do
-    report "$(text_check "$file" "$hal|$rtos")"
+    report "$(text_check "$file" "$hal|$rtos|(^|/)os\.h$")"
 done
 for file in $(sources "$root/Devices"); do
     report "$(text_check "$file" "$hal|$rtos|(^|/)(board|os)\.h$")"
@@ -130,7 +131,7 @@ done
 for file in $(sources "$root/App"); do
     # shellcheck disable=SC2086
     check_file "$file" "$root/App" "$root/Devices" "$root/Platform/bus.h" "$root/Platform/board.h" \
-        "$root/Platform/os.h" $qp_allowed
+        "$root/Platform/metrics.h" "$root/Platform/experiments.h" $qp_allowed
 done
 
 [ "$status" -eq 0 ] && echo "check-deps: OK (layer rules of docs/contracts.md hold)"

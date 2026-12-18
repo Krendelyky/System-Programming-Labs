@@ -122,6 +122,15 @@ uint32_t board_ms_to_ticks(uint32_t ms);
  *  time events), for periods on a grid of ticks. */
 uint32_t board_ticks(void);
 
+/** LR5 step 8: the kernel time as a sys_clock_t (os_clock() of os.h, which
+ *  App/ no longer includes): delay_ms() blocks the task instead of spinning. */
+const sys_clock_t *board_kernel_clock(void);
+
+/** LR5 step 8: CPU microseconds of the calling task and of the idle task
+ *  (kernel run-time stats, os.h), for the STAT and LOAD lines. */
+uint64_t board_task_cpu_us(void);
+uint64_t board_idle_us(void);
+
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 

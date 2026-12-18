@@ -21,7 +21,8 @@ reset_tree() {
     printf '#include "bus.h"\n#include "util.h"\n' >"$tmp/fw/Devices/drv/drv.h"
     echo '#include "drv.h"' >"$tmp/fw/Devices/drv/drv.c"
     echo '#include "bus.h"' >"$tmp/fw/Devices/other/other.h"
-    printf '#include "board.h"\n#include "drv.h"\n#include "os.h"\n#include "other.h"\n' \
+    echo '#include "board.h"' >"$tmp/fw/Platform/metrics.h"
+    printf '#include "board.h"\n#include "drv.h"\n#include "metrics.h"\n#include "other.h"\n' \
         >"$tmp/fw/App/app.c"
 }
 
@@ -66,6 +67,15 @@ done
 reset_tree
 echo '#include "os.h"' >>"$tmp/fw/Devices/drv/drv.c"
 expect fail "Devices includes os.h"
+
+# LR5 step 8: App/ reaches the kernel through QP/C only, os.h is gone from it.
+reset_tree
+echo '#include "os.h"' >>"$tmp/fw/App/app.c"
+expect fail "App includes os.h"
+
+reset_tree
+echo '#include "os.h"' >>"$tmp/fw/Platform/metrics.h"
+expect fail "App reaches os.h through a Platform header"
 
 reset_tree
 echo '#include "other.h"' >>"$tmp/fw/Devices/drv/drv.c"

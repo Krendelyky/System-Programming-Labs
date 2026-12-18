@@ -2,9 +2,12 @@
  * OS metrics of LR4 as console lines; the formats and their regular
  * expressions are in docs/contracts.md, section 6. Called by the Console AO
  * only (LR5): the work buffers are static.
+ *
+ * LR5 step 8: in Platform/, beside os.h, so App/ needs no kernel API; App/
+ * includes only this header (no FreeRTOS, no HAL).
  */
-#ifndef APP_METRICS_H
-#define APP_METRICS_H
+#ifndef PLATFORM_METRICS_H
+#define PLATFORM_METRICS_H
 
 typedef void (*metrics_print_t)(void *ctx, const char *line);
 
@@ -29,8 +32,17 @@ void metrics_trace(metrics_print_t print, void *ctx);
  */
 void metrics_tick_cost(metrics_print_t print, void *ctx);
 
-/* Creates the task metrics_switch_cost() wakes. Once, at start. */
-void metrics_start(void);
+/* DBG_MARKER as the product shares it (App/marker.h): swcost draws its pulses
+ * inside the hold of the console command without cutting the hold of another
+ * user. */
+typedef struct {
+    void (*drop)(void);
+    void (*raise)(void);
+} metrics_marker_t;
+
+/* Creates the task metrics_switch_cost() wakes. Once, at start. marker must
+ * stay valid. */
+void metrics_start(const metrics_marker_t *marker);
 
 /*
  * "SWITCH n=.. min_cycles=.. avg_cycles=.. max_cycles=.. min_ns=.. avg_ns=..
@@ -43,4 +55,4 @@ void metrics_switch_cost(metrics_print_t print, void *ctx);
 /* What the woken task does; public for the host tests, which run no tasks. */
 void metrics_probe_woken(void);
 
-#endif /* APP_METRICS_H */
+#endif /* PLATFORM_METRICS_H */

@@ -8,6 +8,7 @@
 #include "task.h"
 #include "board_config.h"
 #include "bus_hal.h"
+#include "os.h"
 #include "line_edit.h"
 #include "mem_scan.h"
 
@@ -541,6 +542,21 @@ const gpio_line_t *board_status_led(void)
 uint32_t board_ticks(void)
 {
     return (uint32_t)xTaskGetTickCount();
+}
+
+const sys_clock_t *board_kernel_clock(void)
+{
+    return os_clock();
+}
+
+uint64_t board_task_cpu_us(void)
+{
+    return os_task_cpu_us();
+}
+
+uint64_t board_idle_us(void)
+{
+    return os_idle_us();
 }
 
 uint32_t board_ms_to_ticks(uint32_t ms)

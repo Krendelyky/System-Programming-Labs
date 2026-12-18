@@ -12,8 +12,9 @@
 #include <string.h>
 
 #include "board.h"
-#include "console.h"
 #include "os.h"
+
+static void (*exp_print)(const char *line);
 
 /* "EXP,<name>,..." as one console line. */
 __attribute__((format(printf, 1, 2)))
@@ -28,7 +29,9 @@ static void exp_line(const char *fmt, ...)
     va_start(args, fmt);
     (void)vsnprintf(&buf[n], sizeof buf - 2U - (size_t)n, fmt, args);
     va_end(args);
-    console_print(buf); /* LR5: a PRINT event, cut to CONSOLE_PRINT_MAX */
+    if (exp_print != NULL) {
+        exp_print(buf); /* LR5: a PRINT event of the Console */
+    }
 }
 
 /* Keeps the CPU for us microseconds without blocking (work, not waiting). */
@@ -272,19 +275,21 @@ static void start(void)
 }
 
 #else
-#error "unknown EXP: see the list in App/experiments.c and docs/rtos-design.md"
+#error "unknown EXP: see the list in Platform/experiments.c and docs/rtos-design.md"
 #endif
 
-void experiments_start(void)
+void experiments_start(void (*print)(const char *line))
 {
+    exp_print = print;
     exp_line("build");
     start();
 }
 
 #else /* !EXPERIMENT */
 
-void experiments_start(void)
+void experiments_start(void (*print)(const char *line))
 {
+    (void)print;
 }
 
 #endif

@@ -13,7 +13,6 @@
 #include "journal.h"
 #include "journal_ao.h"
 #include "camera.h"
-#include "os.h"
 #include "ov7670.h"
 #include "sched.h"
 #include "selftest.h"
@@ -265,12 +264,12 @@ static void i2c_startup(void *ctx, selftest_count_t *c)
     const selftest_env_t env = {
         .i2c = board_i2c_sensors(),
         .flash = NULL,
-        .clk = os_clock(),
+        .clk = board_kernel_clock(),
         .print = console_line,
         .print_ctx = NULL,
     };
     /* The camera answers on SCCB only after power-up and reset. */
-    (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), os_clock());
+    (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), board_kernel_clock());
     /* A reset of the MCU in the middle of an exchange leaves a slave holding
      * SDA low: nine clocks and a STOP give the bus back (seen on the stand as
      * "No I2C ACK" at boot). */
@@ -288,7 +287,7 @@ static void flash_startup(void *ctx, selftest_count_t *c, uint32_t *boot, config
     const selftest_env_t env = {
         .i2c = NULL,
         .flash = board_spi_flash(),
-        .clk = os_clock(),
+        .clk = board_kernel_clock(),
         .print = console_line,
         .print_ctx = NULL,
     };
@@ -315,7 +314,7 @@ static void flash_startup(void *ctx, selftest_count_t *c, uint32_t *boot, config
 static void started(void *ctx)
 {
     (void)ctx;
-    experiments_start(); /* nothing unless built with EXP=<name> */
+    experiments_start(console_print); /* nothing unless built with EXP=<name> */
     static const console_hooks_t console_hooks = {
         .start = cli_start, .line = app_console_line, .event = app_console_event
     };
@@ -370,11 +369,14 @@ void app_init(void)
     };
     cli_bind(&product);
     assign("console", GROUP_CONSOLE);
-    metrics_start(); /* the task the swcost command measures against */
+    /* The task the swcost command measures against; its pulses go through
+     * the holds of marker.c. */
+    static const metrics_marker_t metrics_marker = { marker_drop, marker_raise };
+    metrics_start(&metrics_marker);
     button_init(&button);
     /* Periods on the kernel clock: a task woken on a tick is never "early". */
-    sched_init(&sched, tasks, TASK_COUNT, os_clock(), board_micros);
-    sched_use_kernel_time(&sched, os_task_cpu_us, os_idle_us);
+    sched_init(&sched, tasks, TASK_COUNT, board_kernel_clock(), board_micros);
+    sched_use_kernel_time(&sched, board_task_cpu_us, board_idle_us);
     rows(); /* after sched_init(): the rows are looked up in the table */
 }
 

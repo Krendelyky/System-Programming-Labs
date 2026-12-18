@@ -3,13 +3,14 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "os.h"
+#include "qpc.h" /* LR5 step 8: QF_CRIT_*, not os.h */
 
 /* LR4: the counters are written by several tasks; the reset comes from the
  * Console AO (LR5). A reset is a few microseconds of memset, so it is done whole. */
 void sched_reset_stats(sched_t *s)
 {
-    os_critical_enter();
+    QF_CRIT_STAT
+    QF_CRIT_ENTRY();
     for (size_t i = 0; i < s->count; i++) {
         sched_task_t *t = &s->tasks[i];
         t->runs = 0;
@@ -23,7 +24,7 @@ void sched_reset_stats(sched_t *s)
     s->busy_us = 0;
     s->load_pct = 0;
     s->load_max_pct = 0;
-    os_critical_exit();
+    QF_CRIT_EXIT();
 }
 
 void sched_init(sched_t *s, sched_task_t *tasks, size_t count, const sys_clock_t *clk,
@@ -75,7 +76,8 @@ static void close_load_window(sched_t *s, uint64_t now_us)
     if (now_us - s->window_start_us < SCHED_LOAD_WINDOW_US) {
         return;
     }
-    os_critical_enter();
+    QF_CRIT_STAT
+    QF_CRIT_ENTRY();
     const uint64_t window = now_us - s->window_start_us;
     if (window >= SCHED_LOAD_WINDOW_US) {
         uint64_t busy = s->busy_us;
@@ -92,7 +94,7 @@ static void close_load_window(sched_t *s, uint64_t now_us)
         }
         s->window_start_us = now_us;
     }
-    os_critical_exit();
+    QF_CRIT_EXIT();
 }
 
 /* Runs t if it is due; true if it did work. */
@@ -122,9 +124,10 @@ static bool run_if_due(sched_t *s, sched_task_t *t)
     const uint32_t spent = (uint32_t)(s->cpu_us() - cpu_start);
     perf_add(&t->time, spent);
     /* Several tasks add to the same sum (LR4). */
-    os_critical_enter();
+    QF_CRIT_STAT
+    QF_CRIT_ENTRY();
     s->busy_us += spent;
-    os_critical_exit();
+    QF_CRIT_EXIT();
     return true;
 }
 
@@ -169,9 +172,10 @@ void sched_note_start(sched_t *s, sched_task_t *t, uint64_t start_us, uint32_t m
 void sched_note_spent(sched_t *s, sched_task_t *t, uint32_t spent_us)
 {
     perf_add(&t->time, spent_us);
-    os_critical_enter();
+    QF_CRIT_STAT
+    QF_CRIT_ENTRY();
     s->busy_us += spent_us;
-    os_critical_exit();
+    QF_CRIT_EXIT();
 }
 
 bool sched_set_group(sched_task_t *tasks, size_t count, const char *name, uint8_t group)

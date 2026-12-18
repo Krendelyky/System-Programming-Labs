@@ -114,7 +114,7 @@ def run_of(text=LOG):
     return parse_log.parse(io.StringIO(text))
 
 
-# The lines of the FreeRTOS firmware (tests/test_cli.c, App/experiments.c).
+# The lines of the FreeRTOS firmware (tests/test_cli.c, Platform/experiments.c).
 OS_LOG = """\
 RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=32768
 TASKS n=2 t_us=10000000

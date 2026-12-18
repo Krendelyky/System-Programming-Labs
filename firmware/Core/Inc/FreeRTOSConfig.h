@@ -39,7 +39,7 @@ void rtos_assert_failed(const char *file, int line);
  * peak measured on the board is 37 744 B (3 216 B least free), and 32 KB stopped
  * the start with "heap exhausted". */
 #ifdef EXPERIMENT
-/* The experiment tasks (App/experiments.c) are created during the start, while
+/* The experiment tasks (Platform/experiments.c) are created during the start, while
  * the start task still holds its 6 KB: the three inversion tasks found only
  * 408 B left with 40 KB and stopped the start. The product keeps 40 KB. */
 #define configTOTAL_HEAP_SIZE                   (44U * 1024U)
@@ -60,10 +60,9 @@ void rtos_assert_failed(const char *file, int line);
 #define configQUEUE_REGISTRY_SIZE               0
 #define configUSE_EVENT_GROUPS                  1
 #define configUSE_STREAM_BUFFERS                1
-#define configUSE_TIMERS                        1
-#define configTIMER_TASK_PRIORITY               (configMAX_PRIORITIES - 1)
-#define configTIMER_QUEUE_LENGTH                8
-#define configTIMER_TASK_STACK_DEPTH            256
+/* LR5 step 8: no software timers (the "Tmr Svc" task was never used; the
+ * periods are QP time events), so the timer task and its stack are gone. */
+#define configUSE_TIMERS                        0
 
 /* ------------------------------------------- hooks and diagnostics */
 #define configUSE_IDLE_HOOK                     0
