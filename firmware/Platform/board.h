@@ -131,6 +131,13 @@ const sys_clock_t *board_kernel_clock(void);
 uint64_t board_task_cpu_us(void);
 uint64_t board_idle_us(void);
 
+/** LR5 step 9 (QSTAT): keep the deepest fill of the queue of ao, a started AO
+ *  (the QP port for FreeRTOS does not); false if no more can be watched. */
+bool board_ao_queue_watch(QActive const *ao);
+
+/** The most events the queue of ao has held at once since it was watched. */
+uint16_t board_ao_queue_max_used(QActive const *ao);
+
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 

@@ -204,6 +204,54 @@ void os_trace_switched_in(uint32_t task_number)
     }
 }
 
+/* LR5 step 9: the deepest fill of the AO queues (QSTAT). The QP port for
+ * FreeRTOS keeps no minimum of free entries (QActive_getQueueMin() is 0), so
+ * the kernel's send trace does it: a short look-up inside the send. */
+static void *watched[OS_QUEUE_WATCH];
+static uint16_t watched_max[OS_QUEUE_WATCH];
+static volatile uint32_t watched_count;
+
+bool os_queue_watch(void *queue)
+{
+    bool ok = false;
+    taskENTER_CRITICAL();
+    if (watched_count < OS_QUEUE_WATCH) {
+        watched[watched_count] = queue;
+        watched_max[watched_count] = (uint16_t)uxQueueMessagesWaiting((QueueHandle_t)queue);
+        watched_count++;
+        ok = true;
+    }
+    taskEXIT_CRITICAL();
+    return ok;
+}
+
+uint16_t os_queue_max_used(const void *queue)
+{
+    uint16_t max = 0U;
+    taskENTER_CRITICAL();
+    for (uint32_t i = 0; i < watched_count; i++) {
+        if (watched[i] == queue) {
+            max = watched_max[i];
+            break;
+        }
+    }
+    taskEXIT_CRITICAL();
+    return max;
+}
+
+/* From the kernel, inside the send's critical section: short, no kernel calls. */
+void os_trace_queue_send(void *queue, uint32_t waiting)
+{
+    for (uint32_t i = 0; i < watched_count; i++) {
+        if (watched[i] == queue) {
+            if (waiting + 1U > watched_max[i]) {
+                watched_max[i] = (uint16_t)(waiting + 1U);
+            }
+            return;
+        }
+    }
+}
+
 void os_trace_start(void)
 {
     taskENTER_CRITICAL();

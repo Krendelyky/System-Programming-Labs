@@ -82,6 +82,14 @@ void rtos_assert_failed(const char *file, int line);
 void os_trace_switched_in(uint32_t task_number);
 #define traceTASK_SWITCHED_IN() os_trace_switched_in((uint32_t)pxCurrentTCB->uxTCBNumber)
 
+/* LR5 step 9: the deepest fill of the AO queues for QSTAT
+ * (Platform/os_freertos.c); called with the count before the item goes in. */
+void os_trace_queue_send(void *queue, uint32_t waiting);
+#define traceQUEUE_SEND(pxQueue) \
+    os_trace_queue_send((void *)(pxQueue), (uint32_t)(pxQueue)->uxMessagesWaiting)
+#define traceQUEUE_SEND_FROM_ISR(pxQueue) \
+    os_trace_queue_send((void *)(pxQueue), (uint32_t)(pxQueue)->uxMessagesWaiting)
+
 #define configASSERT(x)                                                                            \
     do {                                                                                           \
         if ((x) == 0) {                                                                            \

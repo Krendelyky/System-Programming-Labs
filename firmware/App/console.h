@@ -59,6 +59,9 @@ void console_start(const console_hooks_t *hooks);
  *  caller never waits. Longer lines are cut to CONSOLE_PRINT_MAX. */
 void console_print(const char *line);
 
+/* LR5 step 9: the queue of deferred PRINTs, for QSTAT. */
+QEQueue const *console_deferred(void);
+
 /**
  * The same with a credit (LR5, dump and log of the Journal): once the line is
  * in the transmit ring, or lost inside the Console, notify gets the static
