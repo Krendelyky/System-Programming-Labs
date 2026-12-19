@@ -66,6 +66,7 @@ void camera_snap_done(void)
 static bool snap_done(Camera * const me, bus_status_t st, const board_cam_frame_info_t *info,
                       const uint8_t *frame)
 {
+    Q_UNUSED_PAR(me); /* the sender of a post is only used by QS, which is off */
     SnapDoneEvt * const d = Q_NEW_X(SnapDoneEvt, 1U, SNAP_DONE_SIG);
     if (d == NULL) {
         return false;
