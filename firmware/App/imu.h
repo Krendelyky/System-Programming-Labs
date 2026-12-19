@@ -24,7 +24,7 @@
 
 #define IMU_PERIOD_MS     10U   /* accel and gyro */
 #define IMU_MAG_PERIOD_MS 160U  /* magnetometer, its 6.25 Hz data rate */
-#define IMU_RETRY_MS      1000U /* probe of a lost device */
+#define IMU_RETRY_MS      100U  /* probe of a lost device (9.3.7: back within 100 ms) */
 
 typedef enum { IMU_ACCEL = 0, IMU_GYRO, IMU_MAG, IMU_BUS_WAIT, IMU_KIND_COUNT } imu_kind_t;
 

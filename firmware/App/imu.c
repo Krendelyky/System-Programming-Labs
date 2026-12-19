@@ -90,8 +90,9 @@ static QState Imu_starting(Imu * const me, QEvt const * const e)
 {
     switch (e->sig) {
     case IMU_START_SIG: {
-        const uint32_t retry = board_ms_to_ticks(IMU_RETRY_MS);
-        QTimeEvt_armX(&me->retry, retry, retry);
+        /* one-shot, re-armed in its handler: no probes pile up in the queue
+         * while the camera holds the scheduler (docs/qp-design.md) */
+        QTimeEvt_armX(&me->retry, board_ms_to_ticks(IMU_RETRY_MS), 0U);
         request(me, I2C_BUS_ACC_INIT);
         request(me, I2C_BUS_GYRO_INIT);
         return Q_TRAN(&Imu_running);
@@ -319,6 +320,7 @@ static QState Imu_active(Imu * const me, QEvt const * const e)
         return Q_HANDLED();
 #endif
     case IMU_RETRY_SIG:
+        QTimeEvt_armX(&me->retry, board_ms_to_ticks(IMU_RETRY_MS), 0U);
         if (!me->acc.ok) {
             request(me, I2C_BUS_ACC_INIT);
         }
