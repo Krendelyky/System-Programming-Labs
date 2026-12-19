@@ -136,6 +136,10 @@ TASK name=imu num=1 prio=6 state=B cpu_us=3300000 cpu_pct=16.5
 TASK name=Tmr Svc num=2 prio=7 state=B cpu_us=100 cpu_pct=0.0
 STACK name=imu size=1536 used=736 free=800
 STACK name=total size=1536 used=736 free=800
+QSTAT kind=queue name=imu len=8 max_used=3 min_free=5
+QSTAT kind=queue name=controller len=16 max_used=16 min_free=0
+QSTAT kind=pool name=small len=32 max_used=9 min_free=23
+QSTAT kind=defer name=journal len=4 max_used=0 min_free=4
 """
 
 
@@ -193,9 +197,31 @@ class OsLinesTest(unittest.TestCase):
                          (2, 18000, 19000, 20000))
         self.assertFalse(any(r["key"] == "lock" for r in rows))
 
+    def test_qstat_rows_and_fill(self):
+        run = run_of(OS_LOG)
+        self.assertEqual(run["other"], 0)
+        rows = {(r["kind"], r["name"]): r for r in parse_log.qstat_table(run["qstat"])}
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[("queue", "imu")]["fill_pct"], 38)
+        self.assertEqual(rows[("pool", "small")]["max_used"], 9)
+        self.assertEqual(rows[("defer", "journal")]["fill_pct"], 0)
+
+    def test_the_last_qstat_output_wins(self):
+        text = OS_LOG + "QSTAT kind=queue name=imu len=8 max_used=6 min_free=2\n"
+        rows = parse_log.qstat_table(run_of(text)["qstat"])
+        self.assertEqual(next(r for r in rows if r["name"] == "imu")["max_used"], 6)
+        self.assertEqual(len(rows), 4)
+
+    def test_a_full_queue_is_named_under_the_table(self):
+        text = "\n".join(parse_log.markdown("S3", run_of(OS_LOG)))
+        self.assertIn("Заповнено до кінця: queue controller.", text)
+        quiet = "\n".join(parse_log.markdown("S3", run_of(
+            "QSTAT kind=queue name=imu len=8 max_used=3 min_free=5\n")))
+        self.assertNotIn("Заповнено до кінця", quiet)
+
     def test_markdown_has_the_os_sections(self):
         text = "\n".join(parse_log.markdown("S1", run_of(OS_LOG)))
-        for title in ("TASK", "STACK", "HEAP", "SWITCH", "TICK", "TRACE", "EXP"):
+        for title in ("TASK", "STACK", "HEAP", "SWITCH", "TICK", "TRACE", "EXP", "QSTAT"):
             self.assertIn(f"({title})", text)
 
 

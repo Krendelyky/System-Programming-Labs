@@ -36,6 +36,11 @@ static Journal l_journal;
 
 QActive * const AO_Journal = &l_journal.super;
 
+QEQueue const *journal_deferred(void)
+{
+    return &l_journal.deferred;
+}
+
 static volatile uint32_t requests_lost;
 
 static QState Journal_initial(Journal * const me, void const * const par);

@@ -197,7 +197,7 @@ static void test_start_creates_the_tasks(void)
     /* LR5 step 7: only the probe of the swcost measurement is left. */
     const os_task_t probe = fake_os_task("swprobe");
     TEST_ASSERT_NOT_NULL(probe);
-    TEST_ASSERT_EQUAL(7, probe->priority);
+    TEST_ASSERT_EQUAL(4, probe->priority); /* free: no AO has it */
     static const char *const gone[] = { "imu",     "baro",   "recovery", "events", "button",
                                         "console", "logger", "app",      "camera" };
     for (size_t i = 0; i < sizeof gone / sizeof gone[0]; i++) {

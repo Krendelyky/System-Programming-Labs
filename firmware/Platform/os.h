@@ -126,6 +126,23 @@ os_switch_t os_trace_get(size_t index); /* index < os_trace_count() */
 /* Switches to another task since the start of the kernel. */
 uint32_t os_switch_count(void);
 
+/* ----------------------------------------------------------- queue fill */
+/* LR5 (QSTAT): queues whose deepest fill is kept, the AO queues. */
+#define OS_QUEUE_WATCH 12U
+
+/** Starts keeping the deepest fill of queue (a QueueHandle_t); false if the
+ *  table is full. Fills before this call are not seen. */
+bool os_queue_watch(void *queue);
+
+/** The most items queue has held at once since os_queue_watch(); 0 if it is
+ *  not watched. */
+uint16_t os_queue_max_used(const void *queue);
+
+/** From traceQUEUE_RECEIVE (FreeRTOSConfig.h), inside the critical section of
+ *  the receive, with the count of items still in the queue (the one being
+ *  taken included). */
+void os_trace_queue_rx(void *queue, uint32_t waiting);
+
 /* ------------------------------------------------------------------- tick */
 /* Core cycles spent in the tick interrupt: the kernel's tick handler with the
  * tick hook, without exception entry and the context switch it may ask for. */

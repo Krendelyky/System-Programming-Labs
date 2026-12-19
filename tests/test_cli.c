@@ -72,7 +72,8 @@ static void test_help(void)
         "          uart\r\n"
         "          config, mode cargo|site, set <name> <value>, arm, disarm,\r\n"
         "          seal <password>, unseal <password>\r\n"
-        "          log, dump <n>, stats, stats_reset, mem, tasks, trace, swcost, tickcost\r\n",
+        "          log, dump <n>, stats, stats_reset, mem, tasks, trace, swcost, tickcost,\r\n"
+        "          qstat\r\n",
         out());
 }
 

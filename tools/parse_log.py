@@ -10,7 +10,8 @@ min / avg / max / p99 of their value and the shortest interval between two
 events of the same name. For the FreeRTOS firmware (LR4) also the CPU share
 and stack of every OS task (TASK, STACK), the kernel heap (HEAP), the context
 switch cost (SWITCH), tick cost (TICK), a summary of the last switch trace (TRACE) and the
-experiment lines (EXP). With --csv the same tables also go to
+experiment lines (EXP). For the QP/C firmware (LR5) the fill of the AO queues, the
+event pools and the defer queues (QSTAT). With --csv the same tables also go to
 DIR/<log name>_tasks.csv and DIR/<log name>_events.csv.
 
 --compare prints one table set for two runs of the same scenario, such as the
@@ -50,6 +51,8 @@ SWITCH_TO = re.compile(r"^TRACE t_us=(\d+) task=(.+)$")
 SWITCH = re.compile(r"^SWITCH((?: [a-z0-9_]+=\d+)+)$")
 TICK = re.compile(r"^TICK((?: [a-z0-9_]+=\d+)+)$")
 EXP = re.compile(r"^EXP,([a-z0-9_]+),(.+)$")
+QSTAT = re.compile(r"^QSTAT kind=(queue|pool|defer) name=(\S+) len=(\d+) max_used=(\d+) "
+                   r"min_free=(\d+)$")
 
 TASK_FIELDS = ["name", "n", "min_us", "avg_us", "max_us", "period_ms", "jit_max_us", "missed"]
 EVENT_FIELDS = ["name", "count", "value_min", "value_avg", "value_max", "value_p99",
@@ -57,6 +60,7 @@ EVENT_FIELDS = ["name", "count", "value_min", "value_avg", "value_max", "value_p
 CPU_FIELDS = ["name", "prio", "cpu_us", "cpu_pct"]
 STACK_FIELDS = ["name", "size", "used", "free"]
 TRACE_FIELDS = ["name", "runs", "time_us", "share_pct"]
+QSTAT_FIELDS = ["kind", "name", "len", "max_used", "min_free", "fill_pct"]
 EXP_FIELDS = ["experiment", "key", "count", "min", "avg", "max", "last"]
 
 
@@ -69,7 +73,7 @@ def parse(lines):
     run = {"header": {}, "tasks": {}, "load": None, "count": {}, "count_first": None,
            "mem": None, "events": [], "other": 0,
            "rtos": None, "heap": None, "snapshots": [], "stacks": {}, "trace": None,
-           "switch": None, "tick": None, "exp": []}
+           "switch": None, "tick": None, "exp": [], "qstat": {}}
     in_count = False
     for raw in lines:
         line = raw.rstrip("\r\n")
@@ -117,6 +121,9 @@ def parse(lines):
             run["switch"] = pairs(m[1])
         elif m := TICK.match(line):
             run["tick"] = pairs(m[1])
+        elif m := QSTAT.match(line):
+            run["qstat"][(m[1], m[2])] = {"kind": m[1], "name": m[2], "len": int(m[3]),
+                                         "max_used": int(m[4]), "min_free": int(m[5])}
         elif m := EXP.match(line):
             values = dict(p.split("=", 1) for p in m[2].split(",") if "=" in p)
             run["exp"].append((m[1], values))
@@ -181,6 +188,16 @@ def trace_table(trace):
     return sorted(rows.values(), key=lambda r: -r["time_us"])
 
 
+def qstat_table(qstat):
+    """The last QSTAT output: how full each queue or pool has been since the start
+    of the board. A row that was filled to the end (min_free 0) is where the next
+    event would have been lost or have reached Q_onError."""
+    rows = []
+    for r in qstat.values():
+        rows.append(dict(r, fill_pct=round(r["max_used"] * 100 / r["len"]) if r["len"] else None))
+    return rows
+
+
 def exp_table(lines):
     """Every numeric key of every experiment: min, avg, max over its lines."""
     values = {}
@@ -220,6 +237,13 @@ def os_markdown(run):
         out += [f"### Трасування (TRACE): {len(trace['records'])} перемикань за "
                 f"{trace['span_us']} мкс", ""]
         out += md_table(TRACE_FIELDS, trace_table(trace)) + [""]
+    if run["qstat"]:
+        rows = qstat_table(run["qstat"])
+        out += ["### Заповненість черг і пулів (QSTAT), від старту плати", ""]
+        out += md_table(QSTAT_FIELDS, rows) + [""]
+        full = [f"{r['kind']} {r['name']}" for r in rows if r["min_free"] == 0]
+        if full:
+            out += ["Заповнено до кінця: " + ", ".join(full) + ".", ""]
     if run["exp"]:
         out += ["### Експерименти (EXP)", ""]
         out += md_table(EXP_FIELDS, exp_table(run["exp"])) + [""]
