@@ -12,6 +12,7 @@
 #include "i2c_bus.h"
 #include "imu.h"
 #include "journal_ao.h"
+#include "qstat.h"
 #include "signals.h"
 
 /* Stack sizes in bytes. uint32_t keeps the 4-byte alignment the port needs
@@ -131,4 +132,18 @@ void aos_start(void)
     QActive_setAttr(AO_Console, TASK_NAME_ATTR, "console");
     QActive_start(AO_Console, CONSOLE_PRIO, console_queue, Q_DIM(console_queue), console_stack,
                   sizeof console_stack, (void *)0);
+
+    /* LR5: what the qstat command reports, after every AO started. */
+    qstat_add_queue("i2cbus", AO_I2cBus, Q_DIM(i2c_bus_queue));
+    qstat_add_queue("imu", AO_Imu, Q_DIM(imu_queue));
+    qstat_add_queue("journal", AO_Journal, Q_DIM(journal_queue));
+    qstat_add_queue("env", AO_Env, Q_DIM(env_queue));
+    qstat_add_queue("controller", AO_Controller, Q_DIM(controller_queue));
+    qstat_add_queue("camera", AO_Camera, Q_DIM(camera_queue));
+    qstat_add_queue("heartbeat", AO_Heartbeat, Q_DIM(heartbeat_queue));
+    qstat_add_queue("console", AO_Console, Q_DIM(console_queue));
+    qstat_add_pool("small", 1U, Q_DIM(small_pool));
+    qstat_add_pool("large", 2U, Q_DIM(large_pool));
+    qstat_add_defer("console", console_deferred());
+    qstat_add_defer("journal", journal_deferred());
 }

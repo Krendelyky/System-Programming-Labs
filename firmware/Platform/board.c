@@ -559,6 +559,16 @@ uint64_t board_idle_us(void)
     return os_idle_us();
 }
 
+bool board_ao_queue_watch(QActive const *ao)
+{
+    return os_queue_watch((void *)ao->eQueue);
+}
+
+uint16_t board_ao_queue_max_used(QActive const *ao)
+{
+    return os_queue_max_used((const void *)ao->eQueue);
+}
+
 uint32_t board_ms_to_ticks(uint32_t ms)
 {
     const uint64_t t = ((uint64_t)ms * configTICK_RATE_HZ + 999U) / 1000U;

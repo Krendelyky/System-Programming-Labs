@@ -84,6 +84,14 @@ void rtos_assert_failed(const char *file, int line);
 void os_trace_switched_in(uint32_t task_number);
 #define traceTASK_SWITCHED_IN() os_trace_switched_in((uint32_t)pxCurrentTCB->uxTCBNumber)
 
+/* LR5: the deepest fill of the AO queues for QSTAT (Platform/os_freertos.c).
+ * Called when a task takes an event, with the count still in the queue: the
+ * count only grows while the AO task is not running, so the largest value seen
+ * here is the deepest fill. */
+void os_trace_queue_rx(void *queue, uint32_t waiting);
+#define traceQUEUE_RECEIVE(pxQueue) \
+    os_trace_queue_rx((void *)(pxQueue), (uint32_t)(pxQueue)->uxMessagesWaiting)
+
 #define configASSERT(x)                                                                            \
     do {                                                                                           \
         if ((x) == 0) {                                                                            \
