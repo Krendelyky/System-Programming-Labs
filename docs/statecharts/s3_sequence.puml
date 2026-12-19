@@ -1,0 +1,100 @@
+@startuml s3_sequence
+' S3 (docs/lab3-report.md, 3.2; tools/run_log.py):
+'   run_log.py S3 --send arm --send snap --send log --flood 100 --duration 180
+' The order of the events as the code of LR5 (after step 8) handles them; not a
+' record of a run on the stand.
+title S3 - maximum load (LR5)
+
+actor "run_log.py\nand the operator" as op
+participant "ISR USART2" as uart
+participant Console
+participant Journal
+participant Controller
+participant Imu
+participant I2cBus
+participant Camera
+participant "ISR VSYNC" as vsync
+participant "ISR B1" as b1
+
+== start of the run: tasks, stats_reset, stats ==
+op -> uart : "tasks", "stats_reset", "stats"
+uart -> Console : LINE (each)
+Console -> Console : cli_exec, reply with console_reply()
+
+== arm ==
+op -> uart : "arm"
+uart -> Console : LINE
+Console -> Journal : FLASH_REQ (SETTINGS "arm")
+Journal -> Controller : CONFIG (restart)
+Controller -> Controller : operating -> cargo / site (monitor_reset)
+Journal -> Journal : settings_save
+Journal -> Console : PRINT (CFG line)
+Console -> Journal : PRINT_NEXT
+
+== snap ==
+op -> uart : "snap"
+uart -> Console : LINE
+Console -> Camera : CAMERA_SNAP
+Camera -> Camera : idle -> waiting
+vsync -> Camera : CAMERA_FRAME
+Camera -> Camera : read the frame (one step)
+Camera -> Console : SNAP_DONE (frame lent)
+Camera -> Camera : waiting -> storing
+Console -> Console : print the frame (console_reply)
+Console -> Camera : STORE_DONE
+Camera -> Camera : storing -> idle
+
+== log ==
+op -> uart : "log"
+uart -> Console : LINE
+Console -> Journal : FLASH_REQ (LOG)
+Journal -> Journal : idle -> answering
+loop one line per credit
+  Journal -> Console : PRINT
+  Console -> Journal : PRINT_NEXT
+end
+
+== flood: 100 x "config" without pauses ==
+loop 100
+  op -> uart : "config"
+  alt line event and queue room
+    uart -> Console : LINE
+    Console -> Journal : FLASH_REQ (SETTINGS "config")
+    alt Journal idle
+      Journal -> Console : PRINT (reply lines)
+    else Journal busy / retry / answering
+      Journal -> Journal : defer (queue JOURNAL_DEFER_LEN)
+      note right of Journal : defer queue full:\n"journal busy, command dropped"
+    end
+  else no event or no room
+    uart -> uart : rx_lost += bytes
+  end
+end
+
+== 180 s: periods, incidents (as in S2_cargo), B1 ==
+loop every 10 ms
+  Imu -> I2cBus : I2C_REQ (reads due)
+  I2cBus -> Imu : I2C_DONE
+  Imu -> Controller : IMU_SAMPLE (publish)
+end
+Controller -> Controller : detectors (monitor_run)
+Controller -> Console : PRINT (EVT line)
+Controller -> Camera : INCIDENT (publish)
+Controller -> Journal : INCIDENT (publish)
+alt snapshot allowed and Camera idle
+  Camera -> Camera : idle -> waiting
+  vsync -> Camera : CAMERA_FRAME
+  Camera -> Console : PRINT (capture_done)
+  Camera -> Journal : LOG_REQ (record, frame)
+  Journal -> Journal : erase / program steps (JOURNAL_POLL)
+  Journal -> Camera : STORE_DONE
+else rate limit, or a picture under way
+  Camera -> Journal : LOG_REQ (record without picture)
+end
+b1 -> Controller : BUTTON
+Controller -> Console : PRINT (EVT name=button)
+
+== end of the run: stats, mem, tasks ==
+op -> uart : "stats", "mem", "tasks"
+uart -> Console : LINE (each)
+@enduml
