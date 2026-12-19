@@ -1,0 +1,218 @@
+# scenario=lr5_exp_ao_starve
+# git=2f9217c-dirty
+# date=2026-12-19T20:06:07
+# port=/dev/ttyACM0
+# cmd=run_log.py lr5_exp_ao_starve --out docs/metrics/logs --send arm --duration 60
+tasks
+TASKS n=10 t_us=15329201
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=2900875 cpu_pct=18.9
+TASK name=imu num=3 prio=8 state=B cpu_us=182184 cpu_pct=1.1
+TASK name=journal num=4 prio=7 state=B cpu_us=32371 cpu_pct=0.2
+TASK name=env num=5 prio=5 state=B cpu_us=3634 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=74751 cpu_pct=0.4
+TASK name=camera num=7 prio=2 state=B cpu_us=1209 cpu_pct=0.0
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=931 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=842 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=12131650 cpu_pct=79.1
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=792 free=744
+STACK name=camera size=1024 used=316 free=708
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=752 free=2320
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=4988 free=7812
+> stats_reset
+STAT,reset
+> stats
+STAT name=accel n=47 min_us=930 avg_us=930 max_us=930 period_ms=10 jit_max_us=2 missed=0
+STAT name=gyro n=52 min_us=840 avg_us=840 max_us=840 period_ms=10 jit_max_us=2 missed=0
+STAT name=mag n=4 min_us=840 avg_us=840 max_us=840 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=52 min_us=6 avg_us=13 max_us=15 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=1 min_us=69 avg_us=69 max_us=69 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=108 min_us=909 avg_us=1447 max_us=2778 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0 print_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0 journal_cmd_dropped=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> arm
+> CFG,OK,mode=cargo,armed=1,sealed=0
+
+FATAL qp qf_port:130
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-12,y_mg=9,z_mg=-915,acc_mg=915
+SELFTEST,lsm303d_mag,OK,x_mgauss=743,y_mgauss=-328,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1558,y_mdps=-630,z_mdps=-753
+SELFTEST,bmp180_data,OK,t_c=26.3,p_pa=97004
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+JOURNAL,OK,boot=236,records=23
+SELFTEST,summary,OK,pass=10,fail=0
+========================================
+EXP,ao_starve,build
+
+console ready, type help
+> 
+FATAL qp qf_port:130
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-13,y_mg=8,z_mg=-917,acc_mg=917
+SELFTEST,lsm303d_mag,OK,x_mgauss=743,y_mgauss=-327,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1435,y_mdps=-420,z_mdps=-928
+SELFTEST,bmp180_data,OK,t_c=26.3,p_pa=97001
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+JOURNAL,OK,boot=237,records=23
+SELFTEST,summary,OK,pass=10,fail=0
+========================================
+EXP,ao_starve,build
+
+console ready, type help
+> 
+FATAL qp qf_port:130
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-12,y_mg=5,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=743,y_mgauss=-327,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1330,y_mdps=-508,z_mdps=-1085
+SELFTEST,bmp180_data,OK,t_c=26.3,p_pa=97001
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+JOURNAL,OK,boot=238,records=23
+SELFTEST,summary,OK,pass=10,fail=0
+========================================
+EXP,ao_starve,build
+
+console ready, type help
+> 
+> stats
+STAT name=accel n=1811 min_us=930 avg_us=930 max_us=931 period_ms=10 jit_max_us=5 missed=0
+STAT name=gyro n=1919 min_us=840 avg_us=840 max_us=840 period_ms=10 jit_max_us=5 missed=0
+STAT name=mag n=120 min_us=840 avg_us=840 max_us=841 period_ms=160 jit_max_us=5 missed=0
+STAT name=baro n=19 min_us=283 avg_us=283 max_us=284 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=57 min_us=4 avg_us=451 max_us=773 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=19 min_us=2010 avg_us=2010 max_us=2010 period_ms=1000 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=1957 min_us=3 avg_us=13 max_us=18 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=141 min_us=16 avg_us=19 max_us=65 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=1 min_us=32 avg_us=32 max_us=32 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=3960 min_us=910 avg_us=1439 max_us=4628 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=20 max_pct=20
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0 print_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0 journal_cmd_dropped=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> 
+FATAL qp qf_port:130
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=7,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=744,y_mgauss=-329,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1470,y_mdps=-420,z_mdps=-1050
+SELFTEST,bmp180_data,OK,t_c=26.3,p_pa=97001
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+JOURNAL,OK,boot=239,records=23
+SELFTEST,summary,OK,pass=10,fail=0
+========================================
+EXP,ao_starve,build
+
+console ready, type help
+> mem
+MEM static=104844 heap=0 stack_reserved=2048 stack_used=504 stack_free=25720
+HEAP total=45056 free=43352 min_ever_free=43352
+> tasks
+TASKS n=10 t_us=1542492
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=242728 cpu_pct=15.7
+TASK name=imu num=3 prio=8 state=B cpu_us=12880 cpu_pct=0.8
+TASK name=journal num=4 prio=7 state=B cpu_us=32388 cpu_pct=2.0
+TASK name=env num=5 prio=5 state=B cpu_us=349 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=5443 cpu_pct=0.3
+TASK name=camera num=7 prio=2 state=B cpu_us=130 cpu_pct=0.0
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=109 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=1733 cpu_pct=0.1
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=1245991 cpu_pct=80.7
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=792 free=744
+STACK name=camera size=1024 used=316 free=708
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=920 free=2152
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=5156 free=7644
+> qstat
+QSTAT kind=queue name=i2cbus len=12 max_used=1 min_free=11
+QSTAT kind=queue name=imu len=8 max_used=3 min_free=5
+QSTAT kind=queue name=journal len=16 max_used=1 min_free=15
+QSTAT kind=queue name=env len=8 max_used=1 min_free=7
+QSTAT kind=queue name=controller len=16 max_used=1 min_free=15
+QSTAT kind=queue name=camera len=8 max_used=1 min_free=7
+QSTAT kind=queue name=heartbeat len=4 max_used=1 min_free=3
+QSTAT kind=queue name=console len=24 max_used=10 min_free=14
+QSTAT kind=pool name=small len=32 max_used=4 min_free=28
+QSTAT kind=pool name=large len=24 max_used=10 min_free=14
+QSTAT kind=defer name=console len=17 max_used=0 min_free=17
+QSTAT kind=defer name=journal len=3 max_used=0 min_free=3

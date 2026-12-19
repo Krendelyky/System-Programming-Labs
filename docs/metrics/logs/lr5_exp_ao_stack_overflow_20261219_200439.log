@@ -1,0 +1,23 @@
+# scenario=lr5_exp_ao_stack_overflow
+# git=2f9217c-dirty
+# date=2026-12-19T20:04:39
+# port=/dev/ttyACM0
+# cmd=con.py, boot captured from the reset (the firmware stops at the FATAL line, run_log.py came after it)
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=5,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=747,y_mgauss=-325,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1488,y_mdps=-613,z_mdps=-770
+FATAL stack overflow in controller
