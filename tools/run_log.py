@@ -13,8 +13,8 @@ expressions of docs/contracts.md apply to it as they are.
 The run: tasks, stats_reset and stats (the COUNT counters are not reset, so
 parse_log.py takes the difference to this first output), the --send commands
 one by one, --flood N copies of "config" without pauses (console flood
-scenario), then --duration seconds of listening, then stats, mem and tasks
-at the end. Before the final commands an empty line and a pause let the console
+scenario), then --duration seconds of listening, then stats, mem, tasks and
+qstat at the end. Before the final commands an empty line and a pause let the console
 finish what the flood left in its receive buffer, so stats is not glued to a
 half command. Needs pyserial.
 """
@@ -29,7 +29,8 @@ import time
 # "tasks" exists since LR4; older firmware answers "unknown command". It stops
 # the scheduler to scan the stacks, so it comes before stats_reset.
 START = ["tasks", "stats_reset", "stats"]
-FINISH = ["stats", "mem", "tasks"]
+# "qstat" exists since LR5; the firmware of LR3 and LR4 answers "unknown command".
+FINISH = ["stats", "mem", "tasks", "qstat"]
 FLOOD_COMMAND = "config"
 SETTLE_S = 2.0
 
