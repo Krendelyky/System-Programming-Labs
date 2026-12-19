@@ -79,7 +79,9 @@ bool console_print_to(const char *line, QActive *notify);
  */
 void console_reply(const char *buf, size_t len);
 
-/** PRINT lines lost since boot: no free event, full queue or defer queue. */
+/** PRINT lines lost since boot: no free event, full queue or defer queue. A
+ *  line of console_print_to() that could not be posted is not counted: its
+ *  sender sends it again. */
 uint32_t console_print_lost(void);
 
 #endif /* APP_CONSOLE_H */

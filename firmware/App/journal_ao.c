@@ -42,6 +42,7 @@ QEQueue const *journal_deferred(void)
 }
 
 static volatile uint32_t requests_lost;
+static volatile uint32_t commands_dropped;
 
 static QState Journal_initial(Journal * const me, void const * const par);
 static QState Journal_opening(Journal * const me, QEvt const * const e);
@@ -67,6 +68,7 @@ void Journal_ctor(journal_t *j, const journal_meter_t *meter, const journal_star
     me->frame_owner = (QActive *)0;
     me->line_ready = false;
     requests_lost = 0U;
+    commands_dropped = 0U;
 }
 
 /* ---------------------------------------------------------------- clients */
@@ -107,6 +109,15 @@ bool journal_store(const event_t *e, const uint8_t *image, size_t len, QActive *
     return send(e, image, image != NULL ? len : 0U, image != NULL ? owner : (QActive *)0);
 }
 
+/* A command that never reached the Journal (no event, full queue). */
+static void command_lost(void)
+{
+    QF_CRIT_STAT
+    QF_CRIT_ENTRY();
+    commands_dropped++;
+    QF_CRIT_EXIT();
+}
+
 bool journal_command(flash_cmd_op_t op, const char *arg)
 {
     if (l_journal.super.prio == 0U) {
@@ -121,11 +132,21 @@ bool journal_command(flash_cmd_op_t op, const char *arg)
     }
     FlashReqEvt *r = Q_NEW_X(FlashReqEvt, 1U, FLASH_REQ_SIG);
     if (r == NULL) {
+        command_lost();
         return false;
     }
     r->op = (uint8_t)op;
     (void)snprintf(r->arg, sizeof r->arg, "%s", arg != NULL ? arg : "");
-    return QACTIVE_POST_X(AO_Journal, &r->super, 1U, NULL);
+    if (!QACTIVE_POST_X(AO_Journal, &r->super, 1U, NULL)) {
+        command_lost();
+        return false;
+    }
+    return true;
+}
+
+uint32_t journal_commands_dropped(void)
+{
+    return commands_dropped;
 }
 
 uint32_t journal_requests_lost(void)
@@ -229,9 +250,13 @@ static QState start_command(Journal * const me, FlashReqEvt const * const r)
     return send_line(me) ? Q_TRAN(&Journal_answering) : Q_HANDLED();
 }
 
+/* A command waits while the flash works or a reply goes out; with the defer
+ * queue full it is dropped and counted (COUNT journal_cmd_dropped), as the
+ * console counts the bytes it cannot take (rx_lost). */
 static void defer(Journal * const me, QEvt const * const e)
 {
     if (!QActive_defer(&me->super, &me->deferred, e)) {
+        commands_dropped++; /* only the Journal writes it */
         console_print("journal busy, command dropped");
     }
 }

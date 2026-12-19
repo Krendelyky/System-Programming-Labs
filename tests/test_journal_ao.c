@@ -312,6 +312,32 @@ static void test_incidents_are_left_to_the_camera(void)
     TEST_ASSERT_EQUAL(EVENT_SENSOR_LOST, r.event.type);
 }
 
+/* A flood of commands while the flash works: the defer queue keeps what fits
+ * (JOURNAL_DEFER_LEN and the front), the rest is dropped and counted; the
+ * commands kept are answered once the flash rests. */
+static void test_commands_that_do_not_fit_are_counted(void)
+{
+    const uint32_t before = journal_commands_dropped();
+    const event_t e = event(EVENT_DOOR, 200);
+    TEST_ASSERT_TRUE(journal_log(&e));
+    (void)qp_harness_run();
+    TEST_ASSERT_FALSE(journal_idle(&j));
+    fake_board_reset();
+    fake_board_flash = &chip.dev;
+    for (int i = 0; i < 6; i++) {
+        TEST_ASSERT_TRUE(journal_command(FLASH_CMD_SPI_ID, NULL));
+    }
+    (void)qp_harness_run();
+    const uint32_t dropped = journal_commands_dropped() - before;
+    TEST_ASSERT_EQUAL_UINT32(6U - (JOURNAL_DEFER_LEN + 1U), dropped);
+    settle(5000);
+    size_t answers = 0;
+    for (const char *q = fake_board_console; (q = strstr(q, "CAP,w25q32_jedec,OK")) != NULL; q++) {
+        answers++;
+    }
+    TEST_ASSERT_EQUAL_size_t(JOURNAL_DEFER_LEN + 1U, answers);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -326,5 +352,6 @@ int main(void)
     RUN_TEST(test_a_record_during_a_reply_is_written_after);
     RUN_TEST(test_the_start_up_opens_the_journal);
     RUN_TEST(test_incidents_are_left_to_the_camera);
+    RUN_TEST(test_commands_that_do_not_fit_are_counted);
     return UNITY_END();
 }

@@ -99,9 +99,13 @@ bool console_print_to(const char *line, QActive *notify)
         }
         return true;
     }
+    /* A line with a credit that finds no room is sent again by its sender
+     * (console_print_to returns false): it is not lost, so not counted. */
     PrintEvt *e = Q_NEW_X(PrintEvt, PRINT_POOL_MARGIN, PRINT_SIG);
     if (e == NULL) {
-        lost_one();
+        if (notify == NULL) {
+            lost_one();
+        }
         return false;
     }
     memcpy(e->text, line, n);
@@ -109,7 +113,9 @@ bool console_print_to(const char *line, QActive *notify)
     e->notify = notify;
     /* On failure QP recycles the event itself. */
     if (!QACTIVE_POST_X(AO_Console, &e->super, PRINT_QUEUE_MARGIN, NULL)) {
-        lost_one();
+        if (notify == NULL) {
+            lost_one();
+        }
         return false;
     }
     return true;
