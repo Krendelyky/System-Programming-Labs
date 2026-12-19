@@ -1,4 +1,4 @@
-@startuml Camera
+@startuml camera
 ' firmware/App/camera.c
 title Camera (OV7670 frame buffer)
 [*] --> starting

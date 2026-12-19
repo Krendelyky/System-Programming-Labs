@@ -1,4 +1,4 @@
-@startuml Heartbeat
+@startuml heartbeat
 ' firmware/App/heartbeat.c
 title Heartbeat
 [*] --> off

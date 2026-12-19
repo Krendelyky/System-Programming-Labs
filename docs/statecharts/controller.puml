@@ -1,4 +1,4 @@
-@startuml Controller
+@startuml controller
 ' firmware/App/controller.c
 title Controller
 [*] --> starting

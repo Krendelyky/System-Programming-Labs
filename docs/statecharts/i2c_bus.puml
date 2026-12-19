@@ -1,4 +1,4 @@
-@startuml I2cBus
+@startuml i2c_bus
 ' firmware/App/i2c_bus.c
 title I2cBus (owner of I2C1)
 [*] --> starting : [startup != NULL]

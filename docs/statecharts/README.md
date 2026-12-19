@@ -1,6 +1,7 @@
 # Діаграми станів AO (ЛР5)
 
-PlantUML, по одній на AO; імена станів і сигналів ті самі, що в коді (`App/<ao>.c`) і в
+PlantUML (`.puml`) і SVG поруч (`.svg`, PlantUML 1.2026.10 з Graphviz:
+`java -jar plantuml.jar -tsvg docs/statecharts/*.puml`), по одній на AO; імена станів і сигналів ті самі, що в коді (`App/<ao>.c`) і в
 [docs/qp-design.md](../qp-design.md). Події без переходу записано всередині стану (`подія [умова] / дія`).
 
 | AO | Діаграма | Код |

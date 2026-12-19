@@ -1,4 +1,4 @@
-@startuml Imu
+@startuml imu
 ' firmware/App/imu.c
 title Imu
 [*] --> starting
