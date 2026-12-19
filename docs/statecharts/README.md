@@ -13,3 +13,6 @@ PlantUML, по одній на AO; імена станів і сигналів �
 | `Journal` | [journal.puml](journal.puml) | `App/journal_ao.c` |
 | `Camera` | [camera.puml](camera.puml) | `App/camera.c` |
 | `Console` | [console.puml](console.puml) | `App/console.c` |
+
+Взаємодія AO (хто кому які події надсилає, суцільна лінія — `QACTIVE_POST`, пунктир — публікація):
+[interaction.puml](interaction.puml).
