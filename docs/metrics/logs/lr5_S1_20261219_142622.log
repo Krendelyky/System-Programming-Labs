@@ -1,0 +1,110 @@
+# scenario=lr5_S1
+# git=82b893f
+# date=2026-12-19T14:26:22
+# port=/dev/ttyACM0
+# cmd=run_log.py lr5_S1 --out /home/tokariuk/w4/l5c/docs/metrics/logs --duration 300
+tasks
+TASKS n=10 t_us=15377690
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=2912146 cpu_pct=18.9
+TASK name=imu num=3 prio=8 state=B cpu_us=177672 cpu_pct=1.1
+TASK name=journal num=4 prio=7 state=B cpu_us=32307 cpu_pct=0.2
+TASK name=env num=5 prio=5 state=B cpu_us=3606 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=75329 cpu_pct=0.4
+TASK name=camera num=7 prio=2 state=B cpu_us=1190 cpu_pct=0.0
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=936 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=824 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=12172910 cpu_pct=79.1
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=608 free=928
+STACK name=camera size=1024 used=316 free=708
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=752 free=2320
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=4804 free=7996
+> stats_reset
+STAT,reset
+> stats
+STAT name=accel n=40 min_us=930 avg_us=930 max_us=930 period_ms=10 jit_max_us=1 missed=0
+STAT name=gyro n=52 min_us=840 avg_us=840 max_us=840 period_ms=10 jit_max_us=1 missed=0
+STAT name=mag n=3 min_us=840 avg_us=840 max_us=841 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=52 min_us=6 avg_us=12 max_us=15 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=1 min_us=68 avg_us=68 max_us=68 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=107 min_us=906 avg_us=1432 max_us=2776 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0 print_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> EVT t_us=62520650 name=temperature boot=180 value=259
+EVT t_us=63235599 name=capture_done
+
+> stats
+STAT name=accel n=28786 min_us=930 avg_us=930 max_us=932 period_ms=10 jit_max_us=388712 missed=37
+STAT name=gyro n=30631 min_us=839 avg_us=840 max_us=842 period_ms=10 jit_max_us=388712 missed=37
+STAT name=mag n=1914 min_us=840 avg_us=840 max_us=841 period_ms=160 jit_max_us=338712 missed=2
+STAT name=baro n=307 min_us=283 avg_us=283 max_us=284 period_ms=1000 jit_max_us=13056 missed=0
+STAT name=baro_poll n=921 min_us=4 avg_us=451 max_us=774 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=307 min_us=2010 avg_us=2010 max_us=2010 period_ms=1000 jit_max_us=13055 missed=0
+STAT name=snapshot n=1 min_us=392935 avg_us=392935 max_us=392935 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=31245 min_us=3 avg_us=13 max_us=29 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=140 avg_us=140 max_us=140 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=217 min_us=16 avg_us=220 max_us=25333 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=3 min_us=33 avg_us=787 max_us=2262 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=63179 min_us=906 avg_us=1435 max_us=2781 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=21 max_pct=21
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0 print_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=62500 heap=0 stack_reserved=2048 stack_used=504 stack_free=68064
+HEAP total=4096 free=2392 min_ever_free=2392
+> tasks
+TASKS n=10 t_us=324672790
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=62561323 cpu_pct=19.2
+TASK name=imu num=3 prio=8 state=B cpu_us=3862683 cpu_pct=1.1
+TASK name=journal num=4 prio=7 state=B cpu_us=81448 cpu_pct=0.0
+TASK name=env num=5 prio=5 state=B cpu_us=81668 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=1640831 cpu_pct=0.5
+TASK name=camera num=7 prio=2 state=B cpu_us=416545 cpu_pct=0.1
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=19671 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=10893 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=255997048 cpu_pct=78.8
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=768 free=768
+STACK name=camera size=1024 used=680 free=344
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=1224 free=1848
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=5800 free=7000
+> qstat
+QSTAT kind=queue name=i2cbus len=12 max_used=1 min_free=11
+QSTAT kind=queue name=imu len=8 max_used=3 min_free=5
+QSTAT kind=queue name=journal len=16 max_used=1 min_free=15
+QSTAT kind=queue name=env len=8 max_used=1 min_free=7
+QSTAT kind=queue name=controller len=16 max_used=3 min_free=13
+QSTAT kind=queue name=camera len=8 max_used=1 min_free=7
+QSTAT kind=queue name=heartbeat len=4 max_used=1 min_free=3
+QSTAT kind=queue name=console len=16 max_used=10 min_free=6
+QSTAT kind=pool name=small len=32 max_used=6 min_free=26
+QSTAT kind=pool name=large len=12 max_used=10 min_free=2
+QSTAT kind=defer name=console len=17 max_used=0 min_free=17
+QSTAT kind=defer name=journal len=3 max_used=0 min_free=3

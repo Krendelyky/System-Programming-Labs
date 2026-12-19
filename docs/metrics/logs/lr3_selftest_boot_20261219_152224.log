@@ -1,0 +1,79 @@
+# scenario=lr3_selftest_boot
+# git=cf51c42
+# date=2026-12-19T15:22:24
+# port=/dev/ttyACM0
+# cmd=run_log.py lr3_selftest_boot --out /home/tokariuk/w4/l5c/docs/metrics/logs --duration 60
+tasks
+unknown command: tasks (try help)
+> stats_reset
+STAT,reset
+> 
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+SELFTEST,lsm303d_acc,OK,x_mg=-9,y_mg=-34,z_mg=-920,acc_mg=920
+SELFTEST,lsm303d_mag,OK,x_mgauss=802,y_mgauss=-202,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1453,y_mdps=-630,z_mdps=-893
+SELFTEST,bmp180_data,OK,t_c=26.1,p_pa=96989
+SELFTEST,summary,OK,pass=10,fail=0
+JOURNAL,OK,boot=185,records=23
+========================================
+
+console ready, type help
+> stats
+STAT name=accel n=1 min_us=932 avg_us=932 max_us=932 period_ms=10 jit_max_us=0 missed=0
+STAT name=gyro n=1 min_us=845 avg_us=845 max_us=845 period_ms=10 jit_max_us=0 missed=0
+STAT name=mag n=1 min_us=846 avg_us=846 max_us=846 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=1 min_us=287 avg_us=287 max_us=287 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=1 min_us=2014 avg_us=2014 max_us=2014 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=1 min_us=13 avg_us=13 max_us=13 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=1 min_us=50 avg_us=50 max_us=50 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> 
+> EVT t_us=62122774 name=capture_done
+EVT t_us=61598583 name=temperature boot=185 value=261
+stats
+STAT name=accel n=5836 min_us=932 avg_us=932 max_us=933 period_ms=10 jit_max_us=547149 missed=65
+STAT name=gyro n=6225 min_us=841 avg_us=845 max_us=849 period_ms=10 jit_max_us=547150 missed=65
+STAT name=mag n=392 min_us=842 avg_us=846 max_us=847 period_ms=160 jit_max_us=467163 missed=2
+STAT name=baro n=63 min_us=283 avg_us=286 max_us=288 period_ms=1000 jit_max_us=2870 missed=0
+STAT name=baro_poll n=126 min_us=578 avg_us=675 max_us=774 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=63 min_us=2011 avg_us=2013 max_us=2014 period_ms=1000 jit_max_us=2647 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=4952 missed=0
+STAT name=monitor n=6471 min_us=4 avg_us=14 max_us=31 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=532278 avg_us=532278 max_us=532278 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=7440 min_us=16 avg_us=22 max_us=19269 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=7 min_us=3 avg_us=17544 max_us=122402 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=2080776 min_us=21 avg_us=27 max_us=552173
+LOAD pct=73 max_pct=73
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=42576 heap=0 stack_reserved=2048 stack_used=1064 stack_free=87432
+> tasks
+unknown command: tasks (try help)
+> qstat
+unknown command: qstat (try help)
