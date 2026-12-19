@@ -259,20 +259,6 @@ TICK n=<тіків> min_cycles=.. avg_cycles=.. max_cycles=.. avg_ns=.. max_ns=.
   `^TRACE n=(\d+) span_us=(\d+) switches=(\d+)$`, `^TRACE t_us=(\d+) task=(.+)$`,
   `^SWITCH((?: [a-z0-9_]+=\d+)+)$`. Назви задач ядра містять пробіл (`Tmr Svc`).
 
-### Заповненість черг QP: `QSTAT` (ЛР5)
-
-```text
-QSTAT kind=<queue|pool|defer> name=<ім'я> len=<місць> max_used=<найбільше зайнято> min_free=<найменше вільно>   # qstat
-```
-
-- `queue` — черга AO (`aos.c`); на платі найбільше заповнення рахує `traceQUEUE_SEND`
-  (`Platform/os_freertos.c`), бо порт QP для FreeRTOS його не веде (`QActive_getQueueMin()` дає 0).
-- `pool` — пул подій QF (`small` — 1, `large` — 2), `QF_getPoolMin()`.
-- `defer` — черга відкладених подій (`console`, `journal`), `nMin` її `QEQueue`; `len` — кільце й
-  передній елемент.
-- Значення від старту, не скидаються.
-- Регулярний вираз: `^QSTAT kind=(queue|pool|defer) name=(\S+) len=(\d+) max_used=(\d+) min_free=(\d+)$`.
-
 ### Старт ядра: `RTOS` (ЛР4)
 
 ```text
