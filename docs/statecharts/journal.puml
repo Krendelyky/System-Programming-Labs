@@ -1,4 +1,4 @@
-@startuml Journal
+@startuml journal
 ' firmware/App/journal_ao.c
 title Journal (owner of SPI2 and the W25Q32)
 [*] --> opening : [startup != NULL]
