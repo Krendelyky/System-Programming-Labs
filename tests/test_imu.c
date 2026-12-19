@@ -153,8 +153,8 @@ static void test_without_devices_periods_go_on_without_reads(void)
     start(); /* both inits NACK: lost, and no event for a device missing at boot */
     TEST_ASSERT_EQUAL_UINT32(0, qp_spy.lost);
     const size_t exchanges = i2c.count;
-    qp_harness_tick(200);
-    TEST_ASSERT_EQUAL_UINT32(20, seen.runs[IMU_ACCEL]);
+    qp_harness_tick(IMU_RETRY_MS - 10U); /* up to the next probe */
+    TEST_ASSERT_EQUAL_UINT32((IMU_RETRY_MS - 10U) / 10U, seen.runs[IMU_ACCEL]);
     TEST_ASSERT_EQUAL_UINT32(0, seen.missed[IMU_ACCEL]);
     TEST_ASSERT_EQUAL_UINT32(0, seen.spent[IMU_ACCEL]);
     TEST_ASSERT_EQUAL_UINT32(0, qp_spy.imu);

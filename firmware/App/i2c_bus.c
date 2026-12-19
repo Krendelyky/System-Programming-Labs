@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "experiments.h"
 #include "console.h"
 #include "env.h"
 #include "journal_ao.h"
@@ -190,8 +191,36 @@ static bus_status_t baro_collect(I2cBus * const me, I2cDoneEvt * const d)
 }
 
 /* One exchange of a driver: the RTC step of the owner (≈ 0.9 ms at 100 kHz). */
+#if defined(EXP_SENSOR_FAULT)
+/* 9.3.7: the LSM303D does not answer from 20 s to 40 s after the boot, as if
+ * it were unplugged (without touching the stand). */
+#define FAULT_FROM_MS 20000U
+#define FAULT_TO_MS   40000U
+
+static bool sensor_fault_now(uint8_t op)
+{
+    static bool said_on, said_off;
+    const uint64_t ms = board_micros() / 1000U;
+    const bool on = ms >= FAULT_FROM_MS && ms < FAULT_TO_MS;
+    if (on && !said_on) {
+        said_on = true;
+        console_print("EXP,sensor_fault,on");
+    }
+    if (ms >= FAULT_TO_MS && !said_off) {
+        said_off = true;
+        console_print("EXP,sensor_fault,off");
+    }
+    return on && (op == I2C_BUS_ACC_INIT || op == I2C_BUS_ACCEL || op == I2C_BUS_MAG);
+}
+#endif
+
 static bus_status_t exchange(I2cBus * const me, uint8_t op, I2cDoneEvt * const d)
 {
+#if defined(EXP_SENSOR_FAULT)
+    if (sensor_fault_now(op)) {
+        return BUS_ERR_NACK;
+    }
+#endif
     switch (op) {
     case I2C_BUS_ACC_INIT:
         return lsm303d_init(&me->acc, me->bus, BOARD_ADDR_LSM303D);
@@ -281,6 +310,14 @@ static QState I2cBus_serving(I2cBus * const me, QEvt const * const e)
         I2cDoneEvt * const d = new_done();
         const uint64_t start = board_micros();
         const bus_status_t st = exchange(me, r->op, d);
+#if defined(EXP_BLOCK_BUS)
+        if (r->op == I2C_BUS_ACCEL) {
+            /* 9.3.2: 5 ms waited for in the owner on every accelerometer read
+             * (as if it waited for a sample): the gyro and the magnetometer of
+             * the same period wait behind it. */
+            exp_block_ms(5U);
+        }
+#endif
         reply(me, r, st, (uint32_t)(board_micros() - start), d);
         if (st == BUS_OK) {
             me->failures = 0U;

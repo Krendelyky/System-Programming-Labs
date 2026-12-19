@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "experiments.h"
 #include "console.h"
 #include "i2c_bus.h"
 #include "journal_ao.h"
@@ -149,6 +150,14 @@ static void detect(Controller * const me)
 
 static void on_imu(Controller * const me, ImuSampleEvt const * const s)
 {
+#if defined(EXP_LONG_STEP)
+    /* 9.3.3: 30 ms of work, without blocking, in every 10th sample step: a
+     * press that comes meanwhile waits for the step to end. */
+    static unsigned samples;
+    if (++samples % 10U == 0U) {
+        exp_busy_us(30000U);
+    }
+#endif
     if ((s->have & IMU_HAS_ACCEL) != 0U) {
         me->input.accel_mg = s->accel_mg;
         me->input.accel_count++;

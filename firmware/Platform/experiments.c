@@ -1,18 +1,30 @@
 /*
- * OS scenarios of LR4. Built only with `make build EXP=<name>`
+ * OS scenarios of LR4 and LR5. Built only with `make build EXP=<name>`
  * (firmware/Makefile defines EXPERIMENT and EXP_<NAME>); the product build and
  * the host tests see an empty experiments_start().
  */
 #include "experiments.h"
+
+#include "board.h"
+#include "os.h"
+
+void exp_block_ms(uint32_t ms)
+{
+    os_delay_ms(ms);
+}
+
+void exp_busy_us(uint32_t us)
+{
+    const uint64_t start = board_micros();
+    while (board_micros() - start < us) {
+    }
+}
 
 #ifdef EXPERIMENT
 
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-
-#include "board.h"
-#include "os.h"
 
 static void (*exp_print)(const char *line);
 
@@ -46,8 +58,9 @@ static void busy_us(uint32_t us)
 /* ------------------------------------------------------------------ empty */
 #if defined(EXP_EMPTY)
 /* Checks the build itself: the product with nothing added but the EXP line. */
-static void start(void)
+static bool start(void)
 {
+    return false;
 }
 
 /* ---------------------------------------------------- priority inversion */
@@ -137,12 +150,13 @@ static void high_task(void *arg)
     }
 }
 
-static void start(void)
+static bool start(void)
 {
     lock_create();
     (void)os_task_create(low_task, "exp_low", INV_STACK_WORDS, INV_LOW_PRIORITY, NULL);
     (void)os_task_create(mid_task, "exp_mid", INV_STACK_WORDS, INV_MID_PRIORITY, NULL);
     (void)os_task_create(high_task, "exp_high", INV_STACK_WORDS, INV_HIGH_PRIORITY, NULL);
+    return false;
 }
 
 /* ------------------------------------------------------------ starvation */
@@ -194,10 +208,11 @@ static void probe_task(void *arg)
     }
 }
 
-static void start(void)
+static bool start(void)
 {
     (void)os_task_create(hog_task, "exp_hog", STARVE_STACK_WORDS, HOG_PRIORITY, NULL);
     (void)os_task_create(probe_task, "exp_probe", STARVE_STACK_WORDS, PROBE_PRIORITY, NULL);
+    return false;
 }
 
 /* ---------------------------------------------------------- stack, heap */
@@ -240,9 +255,10 @@ static void stack_task(void *arg)
     }
 }
 
-static void start(void)
+static bool start(void)
 {
     (void)os_task_create(stack_task, "exp_stack", DEEP_STACK_WORDS, DEEP_PRIORITY, NULL);
+    return false;
 }
 
 #elif defined(EXP_HEAP_EXHAUST)
@@ -269,27 +285,229 @@ static void heap_task(void *arg)
     }
 }
 
-static void start(void)
+static bool start(void)
 {
     (void)os_task_create(heap_task, "exp_heap", HEAP_STACK_WORDS, HEAP_PRIORITY, NULL);
+    return false;
+}
+
+/* ------------------------------------------- LR5 9.3.1: mutex vs owner */
+#elif defined(EXP_BUS_MUTEX) || defined(EXP_BUS_MUTEX_HOG) || defined(EXP_BUS_OWNER_HOG)
+/*
+ * LR5, methodology 9.3.1: the I2C bus under a mutex, as in LR4, against the
+ * owner AO I2cBus of the product.
+ *
+ * bus_mutex: Imu, Env and Camera do not start (experiments_start() says so);
+ * two tasks use I2C1 directly under one mutex instead:
+ *   sensor (8, as Imu): every 10 ms reads the accelerometer and the gyro and
+ *     measures how long it waited for the mutex, its lateness on the 10 ms
+ *     grid and the periods it came a whole period late (missed);
+ *   logger (2): once a second a whole BMP180 measurement (about 30 ms of
+ *     conversions with 8 samples) and keeps the mutex all the time, as the
+ *     logger of LR4 kept the flash until its write was over.
+ * One line a second: EXP,bus_mutex,wait_max_us=..,jit_max_us=..,missed=..,
+ * reads=..,hold_max_us=.. (wait, lateness and missed periods of the sensor,
+ * its good reads, the longest time the logger kept the mutex)
+ *
+ * bus_mutex_hog adds the priority inversion of 9.2: a task of priority 5
+ * between the two works 200 ms of every 2 s without blocking.
+ * bus_owner_hog is the product as it is (Imu, Env through I2cBus) with the
+ * same hog: compare STAT accel and i2c_wait with bus_mutex_hog.
+ */
+/* Plain register exchanges, as the drivers do them (Platform/ does not see
+ * Devices/; only the bus time matters here, not the values). */
+#define LSM303D_CTRL1 0x20U
+#define LSM303D_CTRL2 0x21U
+#define LSM303D_STATUS_A 0x27U
+#define L3GD20_CTRL1  0x20U
+#define L3GD20_CTRL4  0x23U
+#define L3GD20_OUT_X_L 0x28U
+#define I2C_AUTO_INC  0x80U
+#define BMP180_CTRL_MEAS 0xF4U
+#define BMP180_OUT_MSB   0xF6U
+#define BMP180_CMD_TEMP  0x2EU
+#define BMP180_CMD_PRESS_OSS3 0xF4U /* 0x34 | 3 << 6: 8 samples, as Env */
+#define BMP180_TEMP_MS   5U
+#define BMP180_PRESS_MS  26U
+
+#define BUS_HOG_PRIORITY   5U
+#define BUS_HOG_EVERY_MS   2000U
+#define BUS_HOG_WORK_US    200000U
+#define BUS_STACK_WORDS    384U
+
+__attribute__((unused)) /* bus_mutex has no hog */
+static void hog_task(void *arg)
+{
+    (void)arg;
+    os_delay_ms(EXP_START_DELAY_MS);
+    exp_line("hog=on,priority=%u,work_ms=%lu,every_ms=%lu", BUS_HOG_PRIORITY,
+             (unsigned long)(BUS_HOG_WORK_US / 1000U), (unsigned long)BUS_HOG_EVERY_MS);
+    os_period_t p;
+    os_period_start(&p);
+    for (;;) {
+        busy_us(BUS_HOG_WORK_US);
+        os_period_wait(&p, BUS_HOG_EVERY_MS);
+    }
+}
+
+#if defined(EXP_BUS_OWNER_HOG)
+static bool start(void)
+{
+    (void)os_task_create(hog_task, "exp_hog", BUS_STACK_WORDS, BUS_HOG_PRIORITY, NULL);
+    return false; /* the product keeps its sensors */
+}
+#else
+#define BUS_SENSOR_PRIORITY 8U
+#define BUS_LOGGER_PRIORITY 2U
+#define BUS_SENSOR_PERIOD_US 10000U
+#define BUS_LOGGER_PERIOD_MS 1000U
+#define BUS_REPORT_PERIODS   100U
+
+static os_mutex_t bus;
+static volatile uint32_t logger_hold_max_us; /* reset by the sensor at each report */
+
+static void bus_take(void)
+{
+    (void)os_mutex_take(bus, OS_WAIT_FOREVER);
+}
+
+static void bus_give(void)
+{
+    os_mutex_give(bus);
+}
+
+static void sensor_task(void *arg)
+{
+    (void)arg;
+    const i2c_bus_t *i2c = board_i2c_sensors();
+    os_delay_ms(EXP_START_DELAY_MS);
+    bus_take(); /* the configuration of the drivers: 100 Hz, +-8 g, +-500 dps */
+    (void)i2c_write_reg(i2c, BOARD_ADDR_LSM303D, LSM303D_CTRL2, 0x18U);
+    (void)i2c_write_reg(i2c, BOARD_ADDR_LSM303D, LSM303D_CTRL1, 0x6FU);
+    (void)i2c_write_reg(i2c, BOARD_ADDR_L3GD20, L3GD20_CTRL4, 0x90U);
+    (void)i2c_write_reg(i2c, BOARD_ADDR_L3GD20, L3GD20_CTRL1, 0x0FU);
+    bus_give();
+    uint32_t wait_max = 0U, jit_max = 0U, missed = 0U, reads = 0U, periods = 0U;
+    os_period_t p;
+    os_period_start(&p);
+    uint64_t due = board_micros();
+    for (;;) {
+        os_period_wait(&p, BUS_SENSOR_PERIOD_US / 1000U);
+        due += BUS_SENSOR_PERIOD_US;
+        const uint64_t now = board_micros();
+        const uint32_t late = now > due ? (uint32_t)(now - due) : 0U;
+        if (late > jit_max) {
+            jit_max = late;
+        }
+        if (late >= BUS_SENSOR_PERIOD_US) {
+            missed++;
+        }
+        bus_take();
+        const uint32_t waited = (uint32_t)(board_micros() - now);
+        uint8_t raw[7];
+        if (i2c_read_regs(i2c, BOARD_ADDR_LSM303D, LSM303D_STATUS_A | I2C_AUTO_INC, raw, 7) ==
+                BUS_OK &&
+            i2c_read_regs(i2c, BOARD_ADDR_L3GD20, L3GD20_OUT_X_L | I2C_AUTO_INC, raw, 6) ==
+                BUS_OK) {
+            reads++;
+        }
+        bus_give();
+        if (waited > wait_max) {
+            wait_max = waited;
+        }
+        if (++periods == BUS_REPORT_PERIODS) {
+            /* short keys: the Console cuts a PRINT at 96 characters */
+            exp_line("wait_max_us=%lu,jit_max_us=%lu,missed=%lu,reads=%lu,hold_max_us=%lu",
+                     (unsigned long)wait_max, (unsigned long)jit_max, (unsigned long)missed,
+                     (unsigned long)reads, (unsigned long)logger_hold_max_us);
+            wait_max = jit_max = missed = reads = periods = 0U;
+            logger_hold_max_us = 0U;
+        }
+    }
+}
+
+static void logger_task(void *arg)
+{
+    (void)arg;
+    const i2c_bus_t *i2c = board_i2c_sensors();
+    os_delay_ms(EXP_START_DELAY_MS + 3U);
+    os_period_t p;
+    os_period_start(&p);
+    for (;;) {
+        uint8_t raw[3];
+        bus_take();
+        const uint64_t t = board_micros();
+        /* the temperature, then the pressure with 8 samples, waiting for each
+         * conversion with the mutex held (bmp180_measure() of LR3 and LR4) */
+        (void)i2c_write_reg(i2c, BOARD_ADDR_BMP180, BMP180_CTRL_MEAS, BMP180_CMD_TEMP);
+        os_delay_ms(BMP180_TEMP_MS);
+        (void)i2c_read_regs(i2c, BOARD_ADDR_BMP180, BMP180_OUT_MSB, raw, 2);
+        (void)i2c_write_reg(i2c, BOARD_ADDR_BMP180, BMP180_CTRL_MEAS, BMP180_CMD_PRESS_OSS3);
+        os_delay_ms(BMP180_PRESS_MS);
+        (void)i2c_read_regs(i2c, BOARD_ADDR_BMP180, BMP180_OUT_MSB, raw, 3);
+        const uint32_t held = (uint32_t)(board_micros() - t);
+        bus_give();
+        if (held > logger_hold_max_us) {
+            logger_hold_max_us = held;
+        }
+        os_period_wait(&p, BUS_LOGGER_PERIOD_MS);
+    }
+}
+
+static bool start(void)
+{
+    bus = os_mutex_create();
+    (void)os_task_create(sensor_task, "exp_sensor", BUS_STACK_WORDS, BUS_SENSOR_PRIORITY, NULL);
+    (void)os_task_create(logger_task, "exp_logger", BUS_STACK_WORDS, BUS_LOGGER_PRIORITY, NULL);
+#if defined(EXP_BUS_MUTEX_HOG)
+    (void)os_task_create(hog_task, "exp_hog", BUS_STACK_WORDS, BUS_HOG_PRIORITY, NULL);
+#endif
+    return true; /* Imu, Env and Camera stay off the bus */
+}
+#endif
+
+/* ------------------------------------------ LR5 9.3.2-9.3.7: inside AOs */
+#elif defined(EXP_BLOCK_JOURNAL) || defined(EXP_BLOCK_BUS) || defined(EXP_LONG_STEP) ||       \
+    defined(EXP_ISR_NO_MARGIN) || defined(EXP_SMALL_POOL) || defined(EXP_SHORT_TIMEOUT) ||      \
+    defined(EXP_SENSOR_FAULT) || defined(EXP_AO_STACK_OVERFLOW) || defined(EXP_AO_STARVE)
+/*
+ * These change an AO itself (the EXP_ blocks in App/ and Platform/board.c):
+ *   block_journal (9.3.2): the Journal waits for the flash in its handler,
+ *     exp_block_ms(1) in a loop, instead of a POLL time event;
+ *   block_bus (9.3.2): I2cBus waits 5 ms in the handler of every ACCEL read;
+ *   long_step (9.3.3): 30 ms of work in every 10th IMU_SAMPLE step of the Controller;
+ *   isr_no_margin (9.3.4): the console interrupt posts LINE without a margin;
+ *   small_pool (9.3.5): the pool of the small events has 1 block;
+ *   short_timeout (9.3.6): the Camera gives up a frame after 60 ms and leaves
+ *     the VSYNC interrupt on, so a frame start comes late, in idle;
+ *   sensor_fault (9.3.7): the LSM303D does not answer from 20 s to 40 s;
+ *   ao_stack_overflow (9.2): the Controller gets 512 bytes of stack (768 used);
+ *   ao_starve (9.2): Imu (8) posts itself an event after every step for 3 s
+ *     of every 10 s, its task never blocks.
+ * Nothing to start here.
+ */
+static bool start(void)
+{
+    return false;
 }
 
 #else
 #error "unknown EXP: see the list in Platform/experiments.c and docs/rtos-design.md"
 #endif
 
-void experiments_start(void (*print)(const char *line))
+bool experiments_start(void (*print)(const char *line))
 {
     exp_print = print;
     exp_line("build");
-    start();
+    return start();
 }
 
 #else /* !EXPERIMENT */
 
-void experiments_start(void (*print)(const char *line))
+bool experiments_start(void (*print)(const char *line))
 {
     (void)print;
+    return false;
 }
 
 #endif

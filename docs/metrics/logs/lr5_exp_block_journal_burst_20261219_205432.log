@@ -1,0 +1,137 @@
+# scenario=lr5_exp_block_journal_burst
+# git=90f5df8
+# cmd=burst.py: arm, on name=capture_done 20 x config at once, then stats, qstat
+,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTES> CFG,OK,mode=cargo,armed=1,sealed=0
+EVT t_us=76520745 name=temperature boot=251 value=263
+EVT t_us=77230116 name=capture_done
+config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+journal busy, command dropped
+> config
+journal busy, command dropped
+> config
+journal busy, command dropped
+> config
+journal busy, command dropped
+> config
+journal busy, command dropped
+> EXP,block_journal,record_us=120897
+CFG,OK,mode=cargo,armed=1,sealed=0
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+stats
+STAT name=accel n=8619 min_us=930 avg_us=930 max_us=932 period_ms=10 jit_max_us=383113 missed=37
+STAT name=gyro n=9166 min_us=839 avg_us=840 max_us=842 period_ms=10 jit_max_us=383113 missed=37
+STAT name=mag n=575 min_us=840 avg_us=840 max_us=843 period_ms=160 jit_max_us=253113 missed=1
+STAT name=baro n=92 min_us=283 avg_us=283 max_us=284 period_ms=1000 jit_max_us=13034 missed=0
+STAT name=baro_poll n=276 min_us=4 avg_us=451 max_us=773 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=92 min_us=2010 avg_us=2010 max_us=2010 period_ms=1000 jit_max_us=13036 missed=0
+STAT name=snapshot n=1 min_us=392957 avg_us=392957 max_us=392957 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=9350 min_us=3 avg_us=13 max_us=28 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=140 avg_us=140 max_us=140 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=385 min_us=16 avg_us=127 max_us=23391 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=21 min_us=55 avg_us=61 max_us=84 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=18911 min_us=906 avg_us=1435 max_us=4629 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=21 max_pct=21
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0 print_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0 journal_cmd_dropped=16
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> qstat
+QSTAT kind=queue name=i2cbus len=12 max_used=1 min_free=11
+QSTAT kind=queue name=imu len=8 max_used=4 min_free=4
+QSTAT kind=queue name=journal len=16 max_used=15 min_free=1
+QSTAT kind=queue name=env len=8 max_used=1 min_free=7
+QSTAT kind=queue name=controller len=16 max_used=4 min_free=12
+QSTAT kind=queue name=camera len=8 max_used=1 min_free=7
+QSTAT kind=queue name=heartbeat len=4 max_used=1 min_free=3
+QSTAT kind=queue name=console len=24 max_used=12 min_free=12
+QSTAT kind=pool name=small len=32 max_used=10 min_free=22
+QSTAT kind=pool name=large len=24 max_used=16 min_free=8
+QSTAT kind=defer name=console len=17 max_used=1 min_free=16
+QSTAT kind=defer name=journal len=3 max_used=3 min_free=0

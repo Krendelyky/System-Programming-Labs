@@ -90,8 +90,9 @@ static QState Imu_starting(Imu * const me, QEvt const * const e)
 {
     switch (e->sig) {
     case IMU_START_SIG: {
-        const uint32_t retry = board_ms_to_ticks(IMU_RETRY_MS);
-        QTimeEvt_armX(&me->retry, retry, retry);
+        /* one-shot, re-armed in its handler: no probes pile up in the queue
+         * while the camera holds the scheduler (docs/qp-design.md) */
+        QTimeEvt_armX(&me->retry, board_ms_to_ticks(IMU_RETRY_MS), 0U);
         request(me, I2C_BUS_ACC_INIT);
         request(me, I2C_BUS_GYRO_INIT);
         return Q_TRAN(&Imu_running);
@@ -261,6 +262,30 @@ static bool any_ok(Imu const * const me)
     return me->acc.ok || me->gyro.ok;
 }
 
+#if defined(EXP_AO_STARVE)
+/* 9.2, starvation: from 20 s on, 3 s of every 10 s Imu posts itself an event
+ * after every step, so its task never blocks; below priority 8 only the
+ * idle time is left to the others. */
+#include "console.h"
+#define STARVE_FROM_MS  20000U
+#define STARVE_EVERY_MS 10000U
+#define STARVE_FOR_MS   3000U
+
+static bool spinning;
+
+static bool starving_now(void)
+{
+    const uint64_t ms = board_micros() / 1000U;
+    return ms >= STARVE_FROM_MS && (ms - STARVE_FROM_MS) % STARVE_EVERY_MS < STARVE_FOR_MS;
+}
+
+static void spin(Imu * const me)
+{
+    static QEvt const ev = QEVT_INITIALIZER(IMU_SPIN_SIG);
+    QACTIVE_POST(&me->super, &ev, &me->super);
+}
+#endif
+
 static QState Imu_active(Imu * const me, QEvt const * const e)
 {
     switch (e->sig) {
@@ -276,8 +301,26 @@ static QState Imu_active(Imu * const me, QEvt const * const e)
         return Q_HANDLED();
     case IMU_TICK_SIG:
         on_tick(me);
+#if defined(EXP_AO_STARVE)
+        if (!spinning && starving_now()) {
+            spinning = true;
+            console_print("EXP,ao_starve,spin=on");
+            spin(me);
+        }
+#endif
         return Q_HANDLED();
+#if defined(EXP_AO_STARVE)
+    case IMU_SPIN_SIG:
+        if (starving_now()) {
+            spin(me);
+        } else {
+            spinning = false;
+            console_print("EXP,ao_starve,spin=off");
+        }
+        return Q_HANDLED();
+#endif
     case IMU_RETRY_SIG:
+        QTimeEvt_armX(&me->retry, board_ms_to_ticks(IMU_RETRY_MS), 0U);
         if (!me->acc.ok) {
             request(me, I2C_BUS_ACC_INIT);
         }

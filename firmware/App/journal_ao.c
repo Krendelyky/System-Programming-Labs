@@ -7,6 +7,7 @@
 #include <stdio.h>
 
 #include "board.h"
+#include "experiments.h"
 #include "console.h"
 #include "signals.h"
 
@@ -179,14 +180,29 @@ static void release_frame(Journal * const me)
  * An INCIDENT is recorded here only if it is no incident (a sensor lost or
  * back): the Camera records an incident with its picture. True if a record
  * was queued. */
+#if defined(EXPERIMENT)
+static void record_began(Journal * const me);
+#endif
+
 static bool take(Journal * const me, QEvt const * const e)
 {
     if (e->sig == INCIDENT_SIG) {
         const event_t *ev = &Q_EVT_CAST(IncidentEvt)->event;
-        return !event_is_incident(ev->type) && journal_add(me->j, ev, NULL, 0U);
+        if (event_is_incident(ev->type) || !journal_add(me->j, ev, NULL, 0U)) {
+            return false;
+        }
+#if defined(EXPERIMENT)
+        record_began(me);
+#endif
+        return true;
     }
     LogReqEvt const * const r = Q_EVT_CAST(LogReqEvt);
     const bool added = journal_add(me->j, &r->event, r->image, r->len);
+#if defined(EXPERIMENT)
+    if (added) {
+        record_began(me);
+    }
+#endif
     if (r->image != NULL) {
         if (added) {
             me->frame = r->image;
@@ -199,10 +215,41 @@ static bool take(Journal * const me, QEvt const * const e)
 }
 
 /* One flash step: start an erase or a program, or poll the running one. */
+#if defined(EXPERIMENT)
+/* 9.3.2: from the record that found the queue empty to the end of its write
+ * (LOG_REQ to "LOG_DONE"), one line per record in the experiment builds. */
+static uint64_t record_from_us;
+
+static void record_began(Journal * const me)
+{
+    if (me->j->count == 1U) {
+        record_from_us = board_micros();
+    }
+}
+
+static void record_ended(Journal * const me, uint32_t written_before)
+{
+    if (me->j->written == written_before) {
+        return;
+    }
+    char line[64];
+    (void)snprintf(line, sizeof line, "EXP,%s,record_us=%lu", EXPERIMENT,
+                   (unsigned long)(board_micros() - record_from_us));
+    console_print(line);
+    record_from_us = board_micros(); /* the next one, if queued, starts now */
+}
+#endif
+
 static void step(Journal * const me)
 {
     const uint64_t start_us = board_micros();
+#if defined(EXPERIMENT)
+    const uint32_t written_before = me->j->written;
+#endif
     const bool worked = journal_task(me->j);
+#if defined(EXPERIMENT)
+    record_ended(me, written_before);
+#endif
     if (worked) {
         me->meter->ran(me->meter->ctx, start_us, (uint32_t)(board_micros() - start_us));
     }
@@ -213,6 +260,14 @@ static void step(Journal * const me)
  * written and the spare slot erased, else the kind of the running step. */
 static QState after_step(Journal * const me)
 {
+#if defined(EXP_BLOCK_JOURNAL)
+    /* 9.3.2: the flash waited for in the handler, as the logger task of LR4
+     * did; the queue of the Journal waits meanwhile. */
+    while (!me->j->backing_off && me->j->ok && !journal_idle(me->j)) {
+        exp_block_ms(JOURNAL_POLL_MS);
+        step(me);
+    }
+#endif
     if (me->j->backing_off) {
         return Q_TRAN(&Journal_retry);
     }

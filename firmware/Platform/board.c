@@ -49,7 +49,12 @@ static bus_hal_gpio_t dbg_marker_ctx = { BOARD_DBG_MARKER_PORT, BOARD_DBG_MARKER
  * two for it); it leaves two queue entries for TX_DONE, which has no margin.
  */
 #define LINE_POOL_MARGIN  0U
+#if defined(EXP_ISR_NO_MARGIN)
+/* 9.3.4: no margin, a full Console queue is a broken contract: Q_onError */
+#define LINE_QUEUE_MARGIN QF_NO_MARGIN
+#else
 #define LINE_QUEUE_MARGIN 2U
+#endif
 
 _Static_assert(BOARD_CONSOLE_LINE_MAX == LINE_EDIT_MAX, "line event and line editor differ");
 

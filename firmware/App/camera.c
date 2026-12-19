@@ -197,6 +197,12 @@ static QState Camera_idle(Camera * const me, QEvt const * const e)
     case Q_ENTRY_SIG:
         me->for_console = false;
         return Q_HANDLED();
+#if defined(EXP_SHORT_TIMEOUT)
+    case CAMERA_FRAME_SIG: /* 9.3.6: a frame start after its timeout: not a picture */
+        board_camera_wait_frame(false);
+        console_print("EXP,short_timeout,late_frame=ignored_in_idle");
+        return Q_HANDLED();
+#endif
     case CAMERA_SNAP_SIG: /* no rate limit and no record: a frame to look at */
         me->for_console = true;
         return Q_TRAN(&Camera_waiting);
@@ -227,7 +233,9 @@ static QState Camera_waiting(Camera * const me, QEvt const * const e)
         board_camera_wait_frame(true);
         return Q_HANDLED();
     case Q_EXIT_SIG:
+#if !defined(EXP_SHORT_TIMEOUT) /* 9.3.6: the frame start may still come, in idle */
         board_camera_wait_frame(false);
+#endif
         (void)QTimeEvt_disarm(&me->timeout);
         return Q_HANDLED();
     case CAMERA_FRAME_SIG: {

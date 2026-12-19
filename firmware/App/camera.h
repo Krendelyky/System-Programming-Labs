@@ -44,7 +44,11 @@
 #define LIGHT_PERIOD_MS 1000U
 
 /* No frame start within this time: the picture failed. */
+#if defined(EXP_SHORT_TIMEOUT)
+#define CAMERA_FRAME_WAIT_MS 60U /* 9.3.6: shorter than the wait for a frame */
+#else
 #define CAMERA_FRAME_WAIT_MS 1000U
+#endif
 
 /* What the Camera counts in the rows of the task table. */
 typedef enum { CAMERA_SNAPSHOT = 0, CAMERA_LIGHT, CAMERA_KIND_COUNT } camera_kind_t;

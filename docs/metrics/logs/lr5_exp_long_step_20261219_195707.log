@@ -1,0 +1,221 @@
+# scenario=lr5_exp_long_step
+# git=aceb69b-dirty
+# date=2026-12-19T19:57:07
+# port=/dev/ttyACM0
+# cmd=run_log.py lr5_exp_long_step --out docs/metrics/logs --send arm --duration 120
+tasks
+TASKS n=10 t_us=20856856
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=3972515 cpu_pct=19.0
+TASK name=imu num=3 prio=8 state=B cpu_us=241109 cpu_pct=1.1
+TASK name=journal num=4 prio=7 state=B cpu_us=32575 cpu_pct=0.1
+TASK name=env num=5 prio=5 state=B cpu_us=5270 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=4968650 cpu_pct=23.8
+TASK name=camera num=7 prio=2 state=B cpu_us=1714 cpu_pct=0.0
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=1255 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=2342 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=11630678 cpu_pct=55.7
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=792 free=744
+STACK name=camera size=1024 used=316 free=708
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=752 free=2320
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=4988 free=7812
+> EVT t_us=21208298 name=button boot=232 value=7820
+stats_reset
+STAT,reset
+> stats
+STAT name=accel n=54 min_us=930 avg_us=930 max_us=931 period_ms=10 jit_max_us=0 missed=0
+STAT name=gyro n=54 min_us=840 avg_us=840 max_us=840 period_ms=10 jit_max_us=0 missed=0
+STAT name=mag n=3 min_us=840 avg_us=840 max_us=841 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=1 min_us=283 avg_us=283 max_us=283 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=3 min_us=4 avg_us=451 max_us=773 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=1 min_us=2010 avg_us=2010 max_us=2010 period_ms=1000 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=56 min_us=3 avg_us=13 max_us=18 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=1 min_us=68 avg_us=68 max_us=68 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=111 min_us=908 avg_us=1431 max_us=2776 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0 print_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0 journal_cmd_dropped=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=21 button_handled=21 button_lost=0 button_bounces=0 button_latency_max_us=29682
+> EVT t_us=22211277 name=button boot=232 value=4841
+arm
+> CFG,OK,mode=cargo,armed=1,sealed=0
+EVT t_us=23379622 name=button boot=232 value=23
+EVT t_us=24407406 name=button boot=232 value=8712
+EVT t_us=26167703 name=button boot=232 value=23
+EVT t_us=27829064 name=button boot=232 value=23
+EVT t_us=28933984 name=button boot=232 value=22
+EVT t_us=29988041 name=button boot=232 value=28020
+EVT t_us=31400594 name=button boot=232 value=15495
+EVT t_us=32397252 name=button boot=232 value=18838
+EVT t_us=33538263 name=button boot=232 value=23
+EVT t_us=35039133 name=button boot=232 value=23
+EVT t_us=36499535 name=button boot=232 value=16561
+EVT t_us=37926224 name=button boot=232 value=23
+EVT t_us=39202333 name=button boot=232 value=14631
+EVT t_us=40379932 name=button boot=232 value=23
+EVT t_us=42200855 name=button boot=232 value=15235
+EVT t_us=44171855 name=button boot=232 value=23
+EVT t_us=45281170 name=button boot=232 value=23
+EVT t_us=46503302 name=button boot=232 value=12793
+EVT t_us=47896174 name=button boot=232 value=19916
+EVT t_us=49117511 name=button boot=232 value=23
+EVT t_us=49642463 name=button boot=232 value=24
+EVT t_us=50101729 name=button boot=232 value=14361
+EVT t_us=51125929 name=button boot=232 value=105
+EVT t_us=52094833 name=button boot=232 value=21228
+EVT t_us=53217421 name=button boot=232 value=23
+EVT t_us=54311485 name=button boot=232 value=4634
+EVT t_us=55316792 name=button boot=232 value=22
+EVT t_us=56330540 name=button boot=232 value=23
+EVT t_us=57299304 name=button boot=232 value=16786
+EVT t_us=58254865 name=button boot=232 value=2066
+EVT t_us=59189830 name=button boot=232 value=27125
+EVT t_us=60142926 name=button boot=232 value=23
+EVT t_us=61096718 name=button boot=232 value=19372
+EVT t_us=62026963 name=button boot=232 value=23
+EVT t_us=62984653 name=button boot=232 value=1371
+EVT t_us=63845459 name=button boot=232 value=565
+EVT t_us=64949845 name=button boot=232 value=23
+EVT t_us=66490720 name=button boot=232 value=25346
+EVT t_us=67652648 name=button boot=232 value=23
+EVT t_us=69213946 name=button boot=232 value=2172
+EVT t_us=70338278 name=button boot=232 value=23
+EVT t_us=71497316 name=button boot=232 value=18779
+EVT t_us=72523485 name=button boot=232 value=22
+EVT t_us=73602853 name=button boot=232 value=14130
+EVT t_us=75050661 name=button boot=232 value=23
+EVT t_us=76396512 name=button boot=232 value=19578
+EVT t_us=77545224 name=button boot=232 value=800
+EVT t_us=79883056 name=button boot=232 value=22
+EVT t_us=80816851 name=button boot=232 value=169
+EVT t_us=81796698 name=button boot=232 value=19372
+EVT t_us=82876102 name=button boot=232 value=23
+EVT t_us=83549737 name=temperature boot=232 value=264
+EVT t_us=83969953 name=button boot=232 value=57379
+EVT t_us=84027511 name=capture_done
+EVT t_us=84911908 name=button boot=232 value=23
+EVT t_us=86626816 name=button boot=232 value=208
+EVT t_us=89086589 name=button boot=232 value=10501
+EVT t_us=91354345 name=button boot=232 value=23
+EVT t_us=93541624 name=button boot=232 value=23
+EVT t_us=95324468 name=button boot=232 value=25
+EVT t_us=96801973 name=button boot=232 value=23
+EVT t_us=98201159 name=button boot=232 value=23
+EVT t_us=99672547 name=button boot=232 value=24515
+EVT t_us=100983290 name=button boot=232 value=13799
+EVT t_us=102358290 name=button boot=232 value=22
+EVT t_us=103527353 name=button boot=232 value=1798
+EVT t_us=104848936 name=button boot=232 value=23
+EVT t_us=106160802 name=button boot=232 value=22
+EVT t_us=107334331 name=button boot=232 value=22
+EVT t_us=108329393 name=button boot=232 value=22
+EVT t_us=109364829 name=button boot=232 value=23
+EVT t_us=110613237 name=button boot=232 value=22
+EVT t_us=111615680 name=button boot=232 value=1341
+EVT t_us=113048615 name=button boot=232 value=23
+EVT t_us=114169643 name=button boot=232 value=27419
+EVT t_us=115384928 name=button boot=232 value=12161
+EVT t_us=116421019 name=button boot=232 value=22
+EVT t_us=117516824 name=button boot=232 value=200
+EVT t_us=118548482 name=button boot=232 value=23
+EVT t_us=119565551 name=button boot=232 value=1473
+EVT t_us=120569206 name=button boot=232 value=27855
+EVT t_us=121592753 name=button boot=232 value=4365
+EVT t_us=122522894 name=button boot=232 value=23
+EVT t_us=123571064 name=button boot=232 value=25997
+EVT t_us=124561287 name=button boot=232 value=22
+EVT t_us=125535475 name=button boot=232 value=1549
+EVT t_us=126471816 name=button boot=232 value=25245
+EVT t_us=127482222 name=button boot=232 value=14868
+EVT t_us=128409529 name=button boot=232 value=22
+EVT t_us=129337568 name=button boot=232 value=22
+EVT t_us=130455005 name=button boot=232 value=23
+EVT t_us=131542085 name=button boot=232 value=23
+EVT t_us=132530116 name=button boot=232 value=23
+EVT t_us=133557412 name=button boot=232 value=22
+EVT t_us=134567815 name=button boot=232 value=29246
+EVT t_us=135618700 name=button boot=232 value=23
+EVT t_us=136766371 name=button boot=232 value=653
+EVT t_us=138220608 name=button boot=232 value=23
+EVT t_us=139194895 name=button boot=232 value=2223
+EVT t_us=140160376 name=button boot=232 value=23
+EVT t_us=141233202 name=button boot=232 value=23
+EVT t_us=142174242 name=button boot=232 value=22802
+EVT t_us=143336762 name=button boot=232 value=262
+
+> EVT t_us=144581084 name=button boot=232 value=16006
+EVT t_us=145580363 name=button boot=232 value=16727
+stats
+STAT name=accel n=11710 min_us=930 avg_us=930 max_us=932 period_ms=10 jit_max_us=380390 missed=37
+STAT name=gyro n=12474 min_us=839 avg_us=839 max_us=842 period_ms=10 jit_max_us=380390 missed=37
+STAT name=mag n=781 min_us=840 avg_us=840 max_us=841 period_ms=160 jit_max_us=330390 missed=1
+STAT name=baro n=125 min_us=283 avg_us=283 max_us=286 period_ms=1000 jit_max_us=18096 missed=0
+STAT name=baro_poll n=383 min_us=4 avg_us=442 max_us=773 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=125 min_us=2010 avg_us=2010 max_us=2017 period_ms=1000 jit_max_us=10535 missed=0
+STAT name=snapshot n=1 min_us=391431 avg_us=391431 max_us=391431 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=12724 min_us=3 avg_us=13 max_us=82 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=140 avg_us=140 max_us=140 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=104 min_us=71 avg_us=110 max_us=2048 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=220 min_us=16 avg_us=212 max_us=24367 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=4 min_us=39 avg_us=618 max_us=2302 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=25731 min_us=906 avg_us=1435 max_us=2787 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=45 max_pct=47
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0 print_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0 journal_cmd_dropped=0
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=125 button_handled=125 button_lost=0 button_bounces=2 button_latency_max_us=57379
+> EVT t_us=146724432 name=button boot=232 value=23
+mem
+MEM static=104852 heap=0 stack_reserved=2048 stack_used=504 stack_free=25712
+HEAP total=45056 free=43352 min_ever_free=43352
+> EVT t_us=147822073 name=button boot=232 value=22
+tasks
+TASKS n=10 t_us=148542529
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=28559063 cpu_pct=19.2
+TASK name=imu num=3 prio=8 state=B cpu_us=1746913 cpu_pct=1.1
+TASK name=journal num=4 prio=7 state=B cpu_us=107244 cpu_pct=0.0
+TASK name=env num=5 prio=5 state=B cpu_us=38169 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=36119086 cpu_pct=24.3
+TASK name=camera num=7 prio=2 state=B cpu_us=400934 cpu_pct=0.2
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=8929 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=19895 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=81541616 cpu_pct=54.8
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=884 free=652
+STACK name=camera size=1024 used=680 free=344
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=1192 free=1880
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=5884 free=6916
+> EVT t_us=148845904 name=button boot=232 value=1120
+qstat
+QSTAT kind=queue name=i2cbus len=12 max_used=1 min_free=11
+QSTAT kind=queue name=imu len=8 max_used=4 min_free=4
+QSTAT kind=queue name=journal len=16 max_used=1 min_free=15
+QSTAT kind=queue name=env len=8 max_used=1 min_free=7
+QSTAT kind=queue name=controller len=16 max_used=4 min_free=12
+QSTAT kind=queue name=camera len=8 max_used=1 min_free=7
+QSTAT kind=queue name=heartbeat len=4 max_used=1 min_free=3
+QSTAT kind=queue name=console len=24 max_used=10 min_free=14
+QSTAT kind=pool name=small len=32 max_used=8 min_free=24
+QSTAT kind=pool name=large len=24 max_used=10 min_free=14
+QSTAT kind=defer name=console len=17 max_used=0 min_free=17
+QSTAT kind=defer name=journal len=3 max_used=0 min_free=3
+> EVT t_us=149899489 name=button boot=232 value=22
