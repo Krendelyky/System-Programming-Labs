@@ -1,0 +1,534 @@
+# scenario=lr5_bus_mutex_S3
+# git=414286e
+# date=2026-12-19T20:45:34
+# port=/dev/ttyACM0
+# cmd=run_log.py lr5_bus_mutex_S3 --out docs/metrics/logs --send arm --send log --flood 100 --duration 180
+tasks
+TASKS n=12 t_us=15320202
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=32461 cpu_pct=0.2
+TASK name=imu num=3 prio=8 state=B cpu_us=17 cpu_pct=0.0
+TASK name=journal num=4 prio=7 state=B cpu_us=34077 cpu_pct=0.2
+TASK name=env num=5 prio=5 state=B cpu_us=16 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=367 cpu_pct=0.0
+TASK name=camera num=7 prio=2 state=B cpu_us=16 cpu_pct=0.0
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=946 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=1550 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=13463634 cpu_pct=87.8
+TASK name=exp_sensor num=11 prio=8 state=B cpu_us=1769462 cpu_pct=11.5
+TASK name=exp_logger num=12 prio=2 state=B cpu_us=16669 cpu_pct=0.1
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=148 free=876
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=148 free=876
+STACK name=controller size=1536 used=792 free=744
+STACK name=camera size=1024 used=148 free=876
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=752 free=2320
+STACK name=IDLE size=512 used=52 free=460
+STACK name=exp_sensor size=1536 used=656 free=880
+STACK name=exp_logger size=1536 used=272 free=1264
+STACK name=total size=15872 used=5412 free=10460
+> EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+stats_reset
+STAT,reset
+> stats
+STAT name=accel n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=0 missed=0
+STAT name=gyro n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=0 missed=0
+STAT name=mag n=0 min_us=0 avg_us=0 max_us=0 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=1 min_us=69 avg_us=69 max_us=69 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0 print_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0 journal_cmd_dropped=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+arm
+> CFG,OK,mode=cargo,armed=1,sealed=0
+log
+> LOG,count=23
+LOG,n=0,seq=667,image=19200,EVT t_us=76520745 name=temperature boot=247 value=263
+LOG,n=1,seq=666,image=19200,EVT t_us=76520745 name=temperature boot=246 value=262
+LOG,n=2,seq=665,image=19200,EVT t_us=78520748 name=temperature boot=245 value=262
+LOG,n=3,seq=664,image=0,EVT t_us=40083692 name=sensor_back boot=245 value=29
+LOG,n=4,seq=663,image=0,EVT t_us=20015134 name=sensor_lost boot=245 value=29
+LOG,n=5,seq=662,image=19200,EVT t_us=75520653 name=temperature boot=244 value=263
+LOG,n=6,seq=661,image=19200,EVT t_us=78522565 name=temperature boot=241 value=264
+LOG,n=7,seq=660,image=19200,EVT t_us=78520653 name=temperature boot=240 value=264
+LOG,n=8,seq=659,image=19200,EVT t_us=75520653 name=temperature boot=233 value=265
+LOG,n=9,seq=658,image=19200,EVT t_us=83549737 name=temperature boot=232 value=264
+LOG,n=10,seq=657,image=19200,EVT t_us=224557792 name=temperature boot=230 value=261
+LOG,n=11,seq=656,image=19200,EVT t_us=82520737 name=temperature boot=230 value=261
+LOG,n=12,seq=655,image=19200,EVT t_us=78520748 name=temperature boot=225 value=260
+LOG,n=13,seq=654,image=0,EVT t_us=40483689 name=sensor_back boot=225 value=29
+EXP,bus_mutex,wait_max_us=23581,jit_max_us=15207,missed=1,reads=100,hold_max_us=31561
+LOG,n=14,seq=653,image=0,EVT t_us=20015133 name=sensor_lost boot=225 value=29
+LOG,n=15,seq=652,image=19200,EVT t_us=78529736 name=temperature boot=224 value=260
+LOG,n=16,seq=651,image=19200,EVT t_us=78520745 name=temperature boot=223 value=259
+LOG,n=17,seq=650,image=19200,EVT t_us=76520653 name=temperature boot=222 value=263
+LOG,n=18,seq=649,image=19200,EVT t_us=76520653 name=temperature boot=219 value=263
+LOG,n=19,seq=648,image=19200,EVT t_us=62520653 name=temperature boot=214 value=267
+LOG,n=20,seq=647,image=0,EVT t_us=125572298 name=sensor_back boot=212 value=119
+LOG,n=21,seq=646,image=0,EVT t_us=125569608 name=sensor_back boot=212 value=107
+LOG,n=22,seq=645,image=0,EVT t_us=125568627 name=sensor_back boot=212 value=29
+config
+> CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+config
+> CFG,altitude_dm=50
+config
+> config
+> config
+> CFG,temp_min_dc=20
+journal busy, command dropped
+config
+> CFG,temp_max_dc=80
+journal busy, command dropped
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+config
+> CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+config
+> CFG,rotation_dps=300
+journal busy, command dropped
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+config
+> CFG,vibration_mg=100
+journal busy, command dropped
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+config
+> CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+config
+> CFG,temp_max_dc=80
+journal busy, command dropped
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+config
+> CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> CFG,tilt_ms=1000
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15209,missed=1,reads=100,hold_max_us=31561
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31561
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31561
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+
+> EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+stats
+STAT name=accel n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=0 missed=0
+STAT name=gyro n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=0 missed=0
+STAT name=mag n=0 min_us=0 avg_us=0 max_us=0 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=100 min_us=33 avg_us=93 max_us=2238 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=18 max_pct=20
+COUNT sensor_errors=0 events_dropped=0 rx_lost=35 print_lost=67
+COUNT journal_written=0 journal_dropped=0 journal_errors=0 journal_cmd_dropped=88
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+mem
+MEM static=104860 heap=0 stack_reserved=2048 stack_used=504 stack_free=25704
+HEAP total=45056 free=37824 min_ever_free=37824
+> EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+tasks
+TASKS n=12 t_us=204257968
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=32461 cpu_pct=0.0
+TASK name=imu num=3 prio=8 state=B cpu_us=17 cpu_pct=0.0
+TASK name=journal num=4 prio=7 state=B cpu_us=76408 cpu_pct=0.0
+TASK name=env num=5 prio=5 state=B cpu_us=16 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=406 cpu_pct=0.0
+TASK name=camera num=7 prio=2 state=B cpu_us=16 cpu_pct=0.0
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=12666 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=40396 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=168004857 cpu_pct=82.2
+TASK name=exp_sensor num=11 prio=8 state=B cpu_us=35758251 cpu_pct=17.5
+TASK name=exp_logger num=12 prio=2 state=B cpu_us=331526 cpu_pct=0.1
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=148 free=876
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=148 free=876
+STACK name=controller size=1536 used=792 free=744
+STACK name=camera size=1024 used=148 free=876
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=1224 free=1848
+STACK name=IDLE size=512 used=52 free=460
+STACK name=exp_sensor size=1536 used=656 free=880
+STACK name=exp_logger size=1536 used=272 free=1264
+STACK name=total size=15872 used=5884 free=9988
+> EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
+qstat
+QSTAT kind=queue name=i2cbus len=12 max_used=1 min_free=11
+QSTAT kind=queue name=imu len=8 max_used=0 min_free=8
+QSTAT kind=queue name=journal len=16 max_used=1 min_free=15
+QSTAT kind=queue name=env len=8 max_used=0 min_free=8
+QSTAT kind=queue name=controller len=16 max_used=1 min_free=15
+QSTAT kind=queue name=camera len=8 max_used=0 min_free=8
+QSTAT kind=queue name=heartbeat len=4 max_used=1 min_free=3
+QSTAT kind=queue name=console len=24 max_used=22 min_free=2
+QSTAT kind=pool name=small len=32 max_used=23 min_free=9
+QSTAT kind=pool name=large len=24 max_used=22 min_free=2
+QSTAT kind=defer name=console len=17 max_used=17 min_free=0
+QSTAT kind=defer name=journal len=3 max_used=3 min_free=0
+> EXP,bus_mutex,wait_max_us=23582,jit_max_us=15207,missed=1,reads=100,hold_max_us=31560
