@@ -15,7 +15,6 @@
 #include "marker.h"
 #include "signals.h"
 #include "metrics.h"
-#include "qstat.h"
 
 #define LINE_MAX BOARD_CONSOLE_LINE_MAX
 
@@ -91,8 +90,7 @@ static void cmd_help(void)
     out("          uart");
     out("          config, mode cargo|site, set <name> <value>, arm, disarm,");
     out("          seal <password>, unseal <password>");
-    out("          log, dump <n>, stats, stats_reset, mem, tasks, trace, swcost, tickcost,");
-    out("          qstat");
+    out("          log, dump <n>, stats, stats_reset, mem, tasks, trace, swcost, tickcost");
 }
 
 /* OV7670 CLKRC: internal clock = XCLK / (n + 1); slows PCLK for the analyzer. */
@@ -284,8 +282,6 @@ void cli_exec(const char *s)
         metrics_switch_cost(print_line, NULL);
     } else if (strcmp(s, "tickcost") == 0) {
         metrics_tick_cost(print_line, NULL);
-    } else if (strcmp(s, "qstat") == 0) {
-        qstat_print(print_line, NULL);
     } else if (s[0] != '\0' && !product_command(s) && !report_command(s)) {
         out("unknown command: %s (try help)", s);
     }

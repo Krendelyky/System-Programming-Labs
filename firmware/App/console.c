@@ -29,11 +29,6 @@ static Console l_console;
 
 QActive * const AO_Console = &l_console.super;
 
-QEQueue const *console_deferred(void)
-{
-    return &l_console.deferred;
-}
-
 static const console_hooks_t *volatile start_hooks; /* set before START is posted */
 static volatile bool running;      /* initial transition done: PRINT goes through the AO */
 static volatile uint32_t print_lost;

@@ -99,9 +99,6 @@ bool journal_store(const event_t *e, const uint8_t *image, size_t len, QActive *
  *  once in the caller. False if it could not be sent (nothing will answer). */
 bool journal_command(flash_cmd_op_t op, const char *arg);
 
-/* LR5 step 9: the queue of deferred commands, for QSTAT. */
-QEQueue const *journal_deferred(void);
-
 /** Records that never reached the Journal. */
 uint32_t journal_requests_lost(void);
 

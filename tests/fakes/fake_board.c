@@ -311,19 +311,6 @@ uint64_t board_idle_us(void)
     return os_idle_us();
 }
 
-/* On the host the AO queue is a QEQueue, which keeps its minimum itself:
- * end + 1 entries with the front one. */
-bool board_ao_queue_watch(QActive const *ao)
-{
-    (void)ao;
-    return true;
-}
-
-uint16_t board_ao_queue_max_used(QActive const *ao)
-{
-    return (uint16_t)((ao->eQueue.end + 1U) - ao->eQueue.nMin);
-}
-
 uint32_t board_ms_to_ticks(uint32_t ms)
 {
     return ms == 0U ? 1U : ms;
