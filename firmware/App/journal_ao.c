@@ -188,7 +188,13 @@ static bool take(Journal * const me, QEvt const * const e)
 {
     if (e->sig == INCIDENT_SIG) {
         const event_t *ev = &Q_EVT_CAST(IncidentEvt)->event;
-        return !event_is_incident(ev->type) && journal_add(me->j, ev, NULL, 0U);
+        if (event_is_incident(ev->type) || !journal_add(me->j, ev, NULL, 0U)) {
+            return false;
+        }
+#if defined(EXPERIMENT)
+        record_began(me);
+#endif
+        return true;
     }
     LogReqEvt const * const r = Q_EVT_CAST(LogReqEvt);
     const bool added = journal_add(me->j, &r->event, r->image, r->len);
