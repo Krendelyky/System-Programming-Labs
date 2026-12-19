@@ -25,7 +25,12 @@
  * console task (3072 B; at most 1152 B used in the LR4 logs of docs/metrics). */
 #define CONSOLE_STACK_BYTES 3072U
 #define ENV_STACK_BYTES     1024U /* a measurement is three short exchanges */
+#if defined(EXP_AO_STACK_OVERFLOW)
+/* 9.2: below the 768 bytes measured with tasks: the kernel check must stop it */
+#define CONTROLLER_STACK_BYTES 512U
+#else
 #define CONTROLLER_STACK_BYTES 1536U /* the detectors and the EVT lines run here */
+#endif
 #define JOURNAL_STACK_BYTES    1536U /* a flash step, journal_init at start */
 #define CAMERA_STACK_BYTES     1024U /* the frame read, the capture_done line */
 

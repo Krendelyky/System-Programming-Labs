@@ -40,6 +40,7 @@ enum AppSignals {
     IMU_START_SIG,                    /* start-up over: Imu may use the bus */
     IMU_TICK_SIG,                     /* time event of Imu: next 10 ms period */
     IMU_RETRY_SIG,                    /* time event of Imu: probe lost devices */
+    IMU_SPIN_SIG,                     /* Imu -> Imu: experiment ao_starve only (static) */
     ENV_START_SIG,                    /* start-up over: Env may use the bus */
     ENV_TICK_SIG,                     /* time event of Env: next measurement */
     ENV_READY_SIG,                    /* time event of Env: the conversion is done */

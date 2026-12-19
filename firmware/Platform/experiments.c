@@ -469,7 +469,7 @@ static bool start(void)
 /* ------------------------------------------ LR5 9.3.2-9.3.7: inside AOs */
 #elif defined(EXP_BLOCK_JOURNAL) || defined(EXP_BLOCK_BUS) || defined(EXP_LONG_STEP) ||       \
     defined(EXP_ISR_NO_MARGIN) || defined(EXP_SMALL_POOL) || defined(EXP_SHORT_TIMEOUT) ||      \
-    defined(EXP_SENSOR_FAULT)
+    defined(EXP_SENSOR_FAULT) || defined(EXP_AO_STACK_OVERFLOW) || defined(EXP_AO_STARVE)
 /*
  * These change an AO itself (the EXP_ blocks in App/ and Platform/board.c):
  *   block_journal (9.3.2): the Journal waits for the flash in its handler,
@@ -480,7 +480,10 @@ static bool start(void)
  *   small_pool (9.3.5): the pool of the small events has 1 block;
  *   short_timeout (9.3.6): the Camera gives up a frame after 60 ms and leaves
  *     the VSYNC interrupt on, so a frame start comes late, in idle;
- *   sensor_fault (9.3.7): the LSM303D does not answer from 20 s to 40 s.
+ *   sensor_fault (9.3.7): the LSM303D does not answer from 20 s to 40 s;
+ *   ao_stack_overflow (9.2): the Controller gets 512 bytes of stack (768 used);
+ *   ao_starve (9.2): Imu (8) posts itself an event after every step for 3 s
+ *     of every 10 s, its task never blocks.
  * Nothing to start here.
  */
 static bool start(void)
