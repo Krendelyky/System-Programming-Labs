@@ -14,10 +14,10 @@ static QEvtPtr queues[HARNESS_MAX_AO][HARNESS_QUEUE];
 static size_t started_count;
 
 /* One pool for every event the tests use; the block fits the largest event of
- * the product (an I2cDoneEvt or a sample). */
+ * the product (a PrintEvt, when a test runs the Console AO). */
 typedef struct {
     QEvt super;
-    uint8_t data[96];
+    uint8_t data[128];
 } harness_evt_t;
 
 static QF_MPOOL_EL(harness_evt_t) pool[64];

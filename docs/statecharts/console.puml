@@ -1,0 +1,17 @@
+@startuml Console
+' firmware/App/console.c
+title Console (owner of the USART2 output)
+[*] --> idle
+
+idle : entry / recall a deferred PRINT
+idle : PRINT / into the ring or defer
+idle : LINE / run the command (hooks)
+idle : SNAP_DONE / hooks->event
+idle : CONSOLE_START / header, lines from the ISR
+idle : TX_DONE / ignored
+idle --> sending : [transmit busy after PRINT, LINE, SNAP_DONE, CONSOLE_START]
+
+sending : PRINT / into the ring or defer
+sending : LINE, SNAP_DONE, CONSOLE_START / as in idle
+sending --> idle : TX_DONE [ring empty]
+@enduml

@@ -13,8 +13,6 @@
 #include "journal.h"
 #include "journal_ao.h"
 #include "camera.h"
-#include "light.h"
-#include "os.h"
 #include "ov7670.h"
 #include "sched.h"
 #include "selftest.h"
@@ -48,10 +46,17 @@ static button_t button;
 
 static const char *console_pending;
 static bool console_pending_too_long;
+static QEvt const *console_pending_evt; /* LR5 step 8: a reply of another AO */
 
 static bool task_console(void *ctx)
 {
     (void)ctx;
+    if (console_pending_evt != NULL) {
+        QEvt const *e = console_pending_evt;
+        console_pending_evt = NULL;
+        cli_event(e);
+        return true;
+    }
     if (console_pending == NULL) {
         return false;
     }
@@ -69,49 +74,38 @@ void app_console_line(const char *text, bool too_long)
     console_pending = NULL;
 }
 
-static bool task_accel(void *ctx)
+void app_console_event(QEvt const *e)
 {
-    return sensors_read_accel(ctx);
+    console_pending_evt = e;
+    (void)sched_run_group(&sched, GROUP_CONSOLE);
+    console_pending_evt = NULL;
 }
 
-static bool task_gyro(void *ctx)
-{
-    return sensors_read_gyro(ctx);
-}
-
-static bool task_mag(void *ctx)
-{
-    return sensors_read_mag(ctx);
-}
-
-/* A row that only carries measurements: nobody runs it on the board. */
-static bool task_none(void *ctx)
-{
-    (void)ctx;
-    return false;
-}
-
-/* The task table (LR3: the super loop). LR4: every entry is run by the OS task
- * of its group, assigned in app_init() (docs/rtos-design.md). */
+/* The task table (LR3: the super loop, LR4: run by the OS tasks). LR5: only
+ * the console entry still runs here, in the Console AO; every other row only
+ * carries the measurements of the AO that does the work (rows()), so the STAT
+ * lines keep the names of LR3 and LR4. */
 static sched_task_t tasks[] = {
-    { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS, .run = task_accel, .ctx = &sensors },
-    { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS, .run = task_gyro, .ctx = &sensors },
-    { .name = "mag", .period_ms = SENSORS_MAG_PERIOD_MS, .run = task_mag, .ctx = &sensors },
-    /* LR5: the rows of the barometer only carry the measurements of the Env AO. */
-    { .name = "baro", .period_ms = ENV_PERIOD_MS, .run = task_none },
-    { .name = "baro_poll", .run = task_none },
-    /* LR5: the rows of the Camera only carry its measurements. */
-    { .name = "light", .period_ms = LIGHT_PERIOD_MS, .run = task_none },
-    /* LR5: the rows of the Controller only carry its measurements. */
-    { .name = "monitor", .run = task_none },
-    { .name = "events", .run = task_none },
-    { .name = "snapshot", .run = task_none },
-    { .name = "button", .run = task_none },
-    /* LR5: the row of the Journal AO only carries its measurements. */
-    { .name = "journal", .run = task_none },
+    /* Imu */
+    { .name = "accel", .period_ms = SENSORS_ACCEL_PERIOD_MS },
+    { .name = "gyro", .period_ms = SENSORS_GYRO_PERIOD_MS },
+    { .name = "mag", .period_ms = SENSORS_MAG_PERIOD_MS },
+    /* Env */
+    { .name = "baro", .period_ms = ENV_PERIOD_MS },
+    { .name = "baro_poll" },
+    /* Camera */
+    { .name = "light", .period_ms = LIGHT_PERIOD_MS },
+    { .name = "snapshot" },
+    /* Controller */
+    { .name = "monitor" },
+    { .name = "events" },
+    { .name = "button" },
+    /* Journal */
+    { .name = "journal" },
+    /* Console: the commands */
     { .name = "console", .run = task_console },
-    /* LR5: from I2C_REQ to I2C_DONE, the wait for the bus (was the I2C mutex). */
-    { .name = "i2c_wait", .run = task_none },
+    /* Imu: from I2C_REQ to I2C_DONE, the wait for the bus (was the I2C mutex). */
+    { .name = "i2c_wait" },
 };
 
 #define TASK_COUNT (sizeof tasks / sizeof tasks[0])
@@ -270,12 +264,12 @@ static void i2c_startup(void *ctx, selftest_count_t *c)
     const selftest_env_t env = {
         .i2c = board_i2c_sensors(),
         .flash = NULL,
-        .clk = os_clock(),
+        .clk = board_kernel_clock(),
         .print = console_line,
         .print_ctx = NULL,
     };
     /* The camera answers on SCCB only after power-up and reset. */
-    (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), os_clock());
+    (void)ov7670_hard_reset(board_cam_reset(), board_cam_pwdn(), board_kernel_clock());
     /* A reset of the MCU in the middle of an exchange leaves a slave holding
      * SDA low: nine clocks and a STOP give the bus back (seen on the stand as
      * "No I2C ACK" at boot). */
@@ -293,7 +287,7 @@ static void flash_startup(void *ctx, selftest_count_t *c, uint32_t *boot, config
     const selftest_env_t env = {
         .i2c = NULL,
         .flash = board_spi_flash(),
-        .clk = os_clock(),
+        .clk = board_kernel_clock(),
         .print = console_line,
         .print_ctx = NULL,
     };
@@ -320,8 +314,10 @@ static void flash_startup(void *ctx, selftest_count_t *c, uint32_t *boot, config
 static void started(void *ctx)
 {
     (void)ctx;
-    experiments_start(); /* nothing unless built with EXP=<name> */
-    static const console_hooks_t console_hooks = { .start = cli_start, .line = app_console_line };
+    experiments_start(console_print); /* nothing unless built with EXP=<name> */
+    static const console_hooks_t console_hooks = {
+        .start = cli_start, .line = app_console_line, .event = app_console_event
+    };
     console_start(&console_hooks); /* banner, then the typed lines run */
     /* B1: the interrupt debounces, the Controller gets every accepted press as
      * BUTTON. Only now: a press before the start is no start signal. */
@@ -360,9 +356,7 @@ void app_init(void)
 {
     marker_init();
     snapshot_init(&snapshot);
-    /* LR5: accel, gyro, mag, baro, baro_poll, monitor, events, button and
-     * journal have no group: the AOs do that work and count it in their rows
-     * (rows()). */
+    /* LR5: only the console entry has a group; the other rows are the AOs'. */
     const cli_product_t product = {
         .settings = &settings,
         .flash = &settings_flash,
@@ -375,23 +369,17 @@ void app_init(void)
     };
     cli_bind(&product);
     assign("console", GROUP_CONSOLE);
-    metrics_start(); /* the task the swcost command measures against */
+    /* The task the swcost command measures against; its pulses go through
+     * the holds of marker.c. */
+    static const metrics_marker_t metrics_marker = { marker_drop, marker_raise };
+    metrics_start(&metrics_marker);
     button_init(&button);
     /* Periods on the kernel clock: a task woken on a tick is never "early". */
-    sched_init(&sched, tasks, TASK_COUNT, os_clock(), board_micros);
-    sched_use_kernel_time(&sched, os_task_cpu_us, os_idle_us);
+    sched_init(&sched, tasks, TASK_COUNT, board_kernel_clock(), board_micros);
+    sched_use_kernel_time(&sched, board_task_cpu_us, board_idle_us);
     rows(); /* after sched_init(): the rows are looked up in the table */
 }
 
-void app_tick(void)
-{
-    sched_run_all(&sched);
-}
-
-const sensors_t *app_sensors(void)
-{
-    return &sensors;
-}
 
 journal_t *app_journal(void)
 {

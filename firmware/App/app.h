@@ -9,6 +9,7 @@
 #include <stdbool.h>
 
 #include "button.h"
+#include "qpc.h"
 #include "journal.h"
 #include "sched.h"
 #include "sensors.h"
@@ -20,15 +21,14 @@
  * below and the Controller, docs/qp-design.md "Старт"). */
 void app_init(void);
 
-/* Host tests: every due task of the table in app.c runs once, in table order.
- * On the board the OS tasks run their groups themselves. */
-void app_tick(void);
-
 /* LR5: one typed line, from the Console AO (or a host test): runs it as the
  * "console" entry of the task table, so stats keep its STAT line. */
 void app_console_line(const char *text, bool too_long);
 
-const sensors_t *app_sensors(void);
+/* LR5 step 8: the reply event of another AO to a command (SNAP_DONE), from the
+ * Console AO; runs as the same "console" entry. */
+void app_console_event(QEvt const *e);
+
 journal_t *app_journal(void);
 const snapshot_t *app_snapshot(void);
 button_t *app_button(void);

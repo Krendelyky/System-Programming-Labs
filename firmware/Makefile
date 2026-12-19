@@ -10,7 +10,7 @@ TARGET    = firmware
 BUILD_DIR = build
 
 # LR4 experiments (docs/rtos-design.md, "Експерименти"): EXP=<name> adds one
-# experiment of App/experiments.c to the product and builds into build-<name>/,
+# experiment of Platform/experiments.c to the product and builds into build-<name>/,
 # so the normal firmware in build/ is never mixed with it.
 EXP ?=
 ifneq ($(EXP),)

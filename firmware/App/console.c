@@ -173,6 +173,13 @@ static void take_print(Console * const me, PrintEvt const *p)
     }
 }
 
+static void take_event(Console * const me, QEvt const * const e)
+{
+    if (me->hooks != NULL && me->hooks->event != NULL) {
+        me->hooks->event(e);
+    }
+}
+
 static void take_line(Console * const me, QEvt const * const e)
 {
     const board_line_evt_t *l = (const board_line_evt_t *)e;
@@ -211,6 +218,9 @@ static QState Console_idle(Console * const me, QEvt const * const e)
     case LINE_SIG:
         take_line(me, e);
         break;
+    case SNAP_DONE_SIG:
+        take_event(me, e);
+        break;
     case CONSOLE_START_SIG:
         take_start(me);
         break;
@@ -231,6 +241,9 @@ static QState Console_sending(Console * const me, QEvt const * const e)
         return Q_HANDLED();
     case LINE_SIG:
         take_line(me, e);
+        return Q_HANDLED();
+    case SNAP_DONE_SIG:
+        take_event(me, e);
         return Q_HANDLED();
     case CONSOLE_START_SIG:
         take_start(me);

@@ -1,0 +1,33 @@
+@startuml Camera
+' firmware/App/camera.c
+title Camera (OV7670 frame buffer)
+[*] --> starting
+starting --> active : CAMERA_START
+
+state active {
+  active : entry / arm light
+  active : exit / disarm light
+  active : CAMERA_LIGHT / arm light, CAM_EXPOSURE to I2cBus
+  active : I2C_DONE [CAM_EXPOSURE OK] / LIGHT_SAMPLE
+  active : INCIDENT / record without picture (busy)
+  active : CAMERA_SNAP / SNAP_DONE BUS_ERR_BUSY
+  [*] --> idle
+
+  idle : entry / for_console = false
+  idle : INCIDENT [rate limit] / record without picture
+  idle --> waiting : INCIDENT [allowed] / keep the event
+  idle --> waiting : CAMERA_SNAP / for_console = true
+
+  waiting : entry / arm timeout, wait for VSYNC
+  waiting : exit / stop waiting, disarm timeout
+  waiting : CAMERA_FRAME [too late] / wait for the next frame
+  waiting : INCIDENT / record without picture (limited)
+  waiting --> storing : CAMERA_FRAME [for_console, frame lent] / SNAP_DONE
+  waiting --> idle : CAMERA_FRAME [for_console, not lent]
+  waiting --> storing : CAMERA_FRAME [OK, LOG_REQ with frame] / capture_done
+  waiting --> idle : CAMERA_FRAME [error or LOG_REQ lost]
+  waiting --> idle : CAMERA_TIMEOUT / SNAP_DONE timeout or record without picture
+
+  storing --> idle : STORE_DONE
+}
+@enduml

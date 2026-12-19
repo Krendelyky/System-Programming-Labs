@@ -21,6 +21,7 @@
 #include <stdbool.h>
 
 #include "button.h"
+#include "qpc.h"
 #include "journal.h"
 #include "sensors.h"
 #include "sched.h"
@@ -33,7 +34,7 @@ typedef struct {
     w25q_t *flash;          /* NULL: settings are not stored */
     journal_t *journal;
     sched_t *sched;
-    const snapshot_t *snapshot;
+    snapshot_t *snapshot;   /* without the Camera AO, snap reads into its frame */
     sensors_t *sensors;
     const volatile uint32_t *events_dropped; /* events lost on the way to the journal */
     const button_t *button; /* NULL: no button counters in stats */
@@ -48,6 +49,10 @@ void cli_start(void);
 /* LR5: one typed line from the Console AO (edited by the USART2 interrupt):
  * echo, the command, new prompt. A too long line is refused, not run. */
 void cli_line(const char *text, bool too_long);
+
+/* LR5 step 8: the reply event of another AO to a command (SNAP_DONE of the
+ * Camera), printed after the prompt like the replies of the Journal. */
+void cli_event(QEvt const *e);
 
 /* Runs one command line (no terminator). Unknown commands print a hint. */
 void cli_exec(const char *line);

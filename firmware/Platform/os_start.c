@@ -21,7 +21,7 @@ void board_start_os(void)
     board_console_write(line, strlen(line));
     /* LR5: QF_run() calls QF_onStartup() and vTaskStartScheduler(). */
     (void)QF_run();
-    /* Only if the idle or timer task could not be created: heap too small. */
+    /* Only if the scheduler could not start (LR5: idle task static, no timers). */
     configASSERT(0);
     for (;;) {
     }

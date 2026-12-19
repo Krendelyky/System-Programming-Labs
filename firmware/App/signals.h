@@ -63,6 +63,10 @@ enum AppSignals {
     FLASH_REQ_SIG,                    /* console -> Journal: FlashReqEvt */
     PRINT_NEXT_SIG,                   /* Console -> Journal: a line is out, send the next (static) */
     JOURNAL_RESEND_SIG,               /* time event of Journal: a line found no room, again */
+    I2C_CMD_SIG,                      /* console -> I2cBus: I2cCmdEvt */
+    I2C_RESEND_SIG,                   /* time event of I2cBus: a reply line found no room, again */
+    CAMERA_SNAP_SIG,                  /* console -> Camera: the snap command (static) */
+    SNAP_DONE_SIG,                    /* Camera -> Console: the frame of snap (SnapDoneEvt) */
 
     MAX_SIG
 };

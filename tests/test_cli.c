@@ -133,9 +133,11 @@ static void wake_probe(os_task_t t)
     metrics_probe_woken();
 }
 
+static const metrics_marker_t test_marker = { marker_drop, marker_raise };
+
 static void test_swcost_times_the_wake_up(void)
 {
-    metrics_start();
+    metrics_start(&test_marker);
     wakes = 0;
     fake_os_on_notify = wake_probe;
     cli_exec("swcost");
@@ -153,7 +155,7 @@ static void test_swcost_times_the_wake_up(void)
 
 static void test_swcost_keeps_the_pulse_of_another_hold(void)
 {
-    metrics_start();
+    metrics_start(&test_marker);
     wakes = 0;
     fake_os_on_notify = wake_probe;
     marker_hold(); /* an incident waiting for its picture */
@@ -308,6 +310,7 @@ static void test_cam_clk_silent_camera(void)
 
 static void test_snap_dumps_a_160x120_frame(void)
 {
+    bind_product(); /* no Camera AO: the frame goes into the snapshot buffer */
     fake_board_camera_fill = 0xA5;
     cli_exec("snap");
     TEST_ASSERT_EQUAL(1, fake_board_captures);
@@ -330,6 +333,7 @@ static void test_snap_dumps_a_160x120_frame(void)
 
 static void test_snap_failure_prints_no_image(void)
 {
+    bind_product();
     fake_board_camera_status = BUS_ERR_TIMEOUT;
     cli_exec("snap");
     TEST_ASSERT_EQUAL_STRING("CAP,cam_snap,FAIL,w=160,h=120,wait_us=0,frame_us=0,lines=0,"

@@ -1,6 +1,6 @@
 /*
  * Console commands that use the W25Q32 (LR5): log, dump <n>, spi_id,
- * spi_write, the product settings (config, arm, disarm, mode, set, seal,
+ * spi_write, spi_slow / spi_fast (the SPI2 clock, step 8), the product settings (config, arm, disarm, mode, set, seal,
  * unseal; FR-11) and the flash part of selftest. They run where the flash is
  * owned: in the Journal AO on the board, directly in the host tests that run
  * no AO.
@@ -35,6 +35,7 @@ typedef enum {
     FLASH_CMD_SPI_WRITE,
     FLASH_CMD_SETTINGS, /* arg: the whole command line */
     FLASH_CMD_SELFTEST, /* arg: "<pass> <fail>" of the I2C part; w25q32 and summary */
+    FLASH_CMD_SPI_SPEED, /* arg: the SPI2 prescaler, 2..256 */
     FLASH_CMD_COUNT
 } flash_cmd_op_t;
 

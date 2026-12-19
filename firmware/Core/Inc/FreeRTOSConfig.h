@@ -34,17 +34,19 @@ void rtos_assert_failed(const char *file, int line);
 #define configSUPPORT_STATIC_ALLOCATION         1 /* LR5: QActive_start() creates AO tasks statically */
 /* LR5: the kernel keeps the idle and timer task memory itself. */
 #define configKERNEL_PROVIDED_STATIC_MEMORY     1
-/* The task stacks of docs/rtos-design.md take 15 872 B, the start task another
- * 6 KB (freed after the start), and every task a TCB with its newlib state: the
- * peak measured on the board is 37 744 B (3 216 B least free), and 32 KB stopped
- * the start with "heap exhausted". */
+/* LR4: the task stacks of docs/rtos-design.md took 15 872 B, the start task
+ * another 6 KB, and every task a TCB with its newlib state (peak 37 744 B, 40 KB).
+ * LR5 step 8: the AO tasks, their queues and the idle task are static and there
+ * is no start task or timer task, so in the product only the swprobe task of
+ * swcost (Platform/metrics.c: 128-word stack and its TCB) comes from the heap.
+ * 4 KB is a first size for it; check HEAP min_ever_free (mem) on the board. */
 #ifdef EXPERIMENT
-/* The experiment tasks (App/experiments.c) are created during the start, while
+/* The experiment tasks (Platform/experiments.c) are created during the start, while
  * the start task still holds its 6 KB: the three inversion tasks found only
  * 408 B left with 40 KB and stopped the start. The product keeps 40 KB. */
 #define configTOTAL_HEAP_SIZE                   (44U * 1024U)
 #else
-#define configTOTAL_HEAP_SIZE                   (40U * 1024U)
+#define configTOTAL_HEAP_SIZE                   (4U * 1024U)
 #endif
 #define configAPPLICATION_ALLOCATED_HEAP        0
 /* snprintf runs in several tasks: each gets its own newlib state (errno etc.). */
@@ -60,10 +62,9 @@ void rtos_assert_failed(const char *file, int line);
 #define configQUEUE_REGISTRY_SIZE               0
 #define configUSE_EVENT_GROUPS                  1
 #define configUSE_STREAM_BUFFERS                1
-#define configUSE_TIMERS                        1
-#define configTIMER_TASK_PRIORITY               (configMAX_PRIORITIES - 1)
-#define configTIMER_QUEUE_LENGTH                8
-#define configTIMER_TASK_STACK_DEPTH            256
+/* LR5 step 8: no software timers (the "Tmr Svc" task was never used; the
+ * periods are QP time events), so the timer task and its stack are gone. */
+#define configUSE_TIMERS                        0
 
 /* ------------------------------------------- hooks and diagnostics */
 #define configUSE_IDLE_HOOK                     0

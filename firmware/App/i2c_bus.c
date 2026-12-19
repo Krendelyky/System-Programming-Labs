@@ -6,12 +6,19 @@
  */
 #include "i2c_bus.h"
 
+#include <stdio.h>
+#include <string.h>
+
 #include "board.h"
+#include "console.h"
+#include "env.h"
+#include "journal_ao.h"
 #include "signals.h"
 
 typedef struct {
     QActive super;
     QTimeEvt recover;
+    QTimeEvt resend; /* one-shot: a reply line found no room in the Console */
     const i2c_bus_t *bus;
     lsm303d_t acc;
     l3gd20_t gyro;
@@ -19,6 +26,11 @@ typedef struct {
     ov7670_t cam;
     uint8_t failures; /* failed exchanges in a row */
     const i2c_bus_startup_t *startup;
+    /* The reply of a console command, sent one line per PRINT_NEXT. */
+    char reply[I2C_BUS_REPLY_LINES][I2C_BUS_LINE_MAX];
+    uint8_t reply_count, reply_next;
+    bool selftest;            /* the reply is the I2C part of selftest */
+    selftest_count_t counts;  /* its checks, for the Journal */
 } I2cBus;
 
 static I2cBus l_bus;
@@ -35,10 +47,103 @@ void I2cBus_ctor(const i2c_bus_t *bus, const i2c_bus_startup_t *startup)
     I2cBus * const me = &l_bus;
     QActive_ctor(&me->super, Q_STATE_CAST(&I2cBus_initial));
     QTimeEvt_ctorX(&me->recover, &me->super, I2C_RECOVER_SIG, 0U);
+    QTimeEvt_ctorX(&me->resend, &me->super, I2C_RESEND_SIG, 0U);
     me->bus = bus;
     me->cam = (ov7670_t){ .bus = bus, .addr = BOARD_ADDR_OV7670 };
     me->failures = 0U;
     me->startup = startup;
+    me->reply_count = 0U;
+    me->reply_next = 0U;
+    me->selftest = false;
+}
+
+/* ------------------------------------------------- console commands */
+/* After the I2C part of selftest: the w25q32 line and the summary come from
+ * the Journal, the owner of the flash; the self-test measured the BMP180 too,
+ * so the Env forgets its measurement. */
+static void selftest_rest(const selftest_count_t *c)
+{
+    char counts[24];
+    (void)snprintf(counts, sizeof counts, "%u %u", c->pass, c->fail);
+    if (!journal_command(FLASH_CMD_SELFTEST, counts)) {
+        console_print("journal busy, command dropped");
+    }
+    env_restart();
+}
+
+static void print_now(void *ctx, const char *line)
+{
+    (void)ctx;
+    console_print(line);
+}
+
+bool i2c_bus_command(i2c_cmd_op_t op, uint8_t arg)
+{
+    if (l_bus.super.prio == 0U) {
+        /* The I2cBus does not run (host tests): the caller owns the bus. */
+        selftest_count_t c = { 0U, 0U };
+        i2c_cmd_run(board_i2c_sensors(), op, arg, &c, print_now, NULL);
+        if (op == I2C_CMD_SELFTEST) {
+            selftest_rest(&c);
+        }
+        return true;
+    }
+    I2cCmdEvt *e = Q_NEW_X(I2cCmdEvt, 1U, I2C_CMD_SIG);
+    if (e == NULL) {
+        return false;
+    }
+    e->op = (uint8_t)op;
+    e->arg = arg;
+    return QACTIVE_POST_X(AO_I2cBus, &e->super, 1U, NULL);
+}
+
+/* Keeps one reply line; past I2C_BUS_REPLY_LINES the rest is dropped. */
+static void keep_line(void *ctx, const char *line)
+{
+    I2cBus * const me = ctx;
+    if (me->reply_count < I2C_BUS_REPLY_LINES) {
+        (void)snprintf(me->reply[me->reply_count], I2C_BUS_LINE_MAX, "%s", line);
+        me->reply_count++;
+    }
+}
+
+static bool answering(I2cBus const * const me)
+{
+    return me->reply_next < me->reply_count;
+}
+
+/* The next reply line to the Console, with a credit; after the last one the
+ * self-test goes on in the Journal. A line that cannot be posted is tried
+ * again after I2C_BUS_RESEND_MS. */
+static void send_line(I2cBus * const me)
+{
+    if (!answering(me)) {
+        if (me->selftest) {
+            me->selftest = false;
+            selftest_rest(&me->counts);
+        }
+        return;
+    }
+    if (console_print_to(me->reply[me->reply_next], &me->super)) {
+        me->reply_next++;
+    } else {
+        QTimeEvt_armX(&me->resend, board_ms_to_ticks(I2C_BUS_RESEND_MS), 0U);
+    }
+}
+
+/* One console command in one step: the exchanges now, the reply line by line. */
+static void run_command(I2cBus * const me, I2cCmdEvt const * const c)
+{
+    if (answering(me)) {
+        console_print("i2c busy, command dropped");
+        return;
+    }
+    me->reply_count = 0U;
+    me->reply_next = 0U;
+    me->counts = (selftest_count_t){ 0U, 0U };
+    me->selftest = c->op == I2C_CMD_SELFTEST;
+    i2c_cmd_run(me->bus, (i2c_cmd_op_t)c->op, c->arg, &me->counts, keep_line, me);
+    send_line(me);
 }
 
 static QState I2cBus_initial(I2cBus * const me, void const * const par)
@@ -160,6 +265,9 @@ static QState I2cBus_starting(I2cBus * const me, QEvt const * const e)
     case I2C_REQ_SIG: /* nobody asks before the start-up is over */
         refuse(me, e, BUS_ERR_BUSY);
         return Q_HANDLED();
+    case I2C_CMD_SIG:
+        console_print("i2c busy, command dropped");
+        return Q_HANDLED();
     default:
         return Q_SUPER(&QHsm_top);
     }
@@ -183,6 +291,13 @@ static QState I2cBus_serving(I2cBus * const me, QEvt const * const e)
         }
         return Q_HANDLED();
     }
+    case I2C_CMD_SIG:
+        run_command(me, Q_EVT_CAST(I2cCmdEvt));
+        return Q_HANDLED();
+    case PRINT_NEXT_SIG:
+    case I2C_RESEND_SIG:
+        send_line(me);
+        return Q_HANDLED();
     default:
         return Q_SUPER(&QHsm_top);
     }
@@ -202,6 +317,13 @@ static QState I2cBus_fault(I2cBus * const me, QEvt const * const e)
         return Q_HANDLED();
     case I2C_REQ_SIG: /* nobody waits for a dead bus */
         refuse(me, e, BUS_ERR_BUSY);
+        return Q_HANDLED();
+    case I2C_CMD_SIG:
+        console_print("i2c busy, command dropped");
+        return Q_HANDLED();
+    case PRINT_NEXT_SIG: /* a reply started before the fault still goes out */
+    case I2C_RESEND_SIG:
+        send_line(me);
         return Q_HANDLED();
     case I2C_RECOVER_SIG:
         return Q_TRAN(&I2cBus_serving);

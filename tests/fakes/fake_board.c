@@ -295,6 +295,22 @@ uint32_t board_ticks(void)
     return fake_board_clock.now_ms;
 }
 
+/* LR5 step 8: the kernel parts of board.h are those of the fake OS. */
+const sys_clock_t *board_kernel_clock(void)
+{
+    return os_clock();
+}
+
+uint64_t board_task_cpu_us(void)
+{
+    return os_task_cpu_us();
+}
+
+uint64_t board_idle_us(void)
+{
+    return os_idle_us();
+}
+
 uint32_t board_ms_to_ticks(uint32_t ms)
 {
     return ms == 0U ? 1U : ms;

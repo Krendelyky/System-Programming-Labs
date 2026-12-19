@@ -115,6 +115,15 @@ static void spi_write(flash_cmd_t *c)
     }
 }
 
+/* The SPI2 clock (APB1 42 MHz / div), between two steps of the journal. */
+static void spi_speed(flash_cmd_t *c, const char *arg)
+{
+    const unsigned long div = arg != NULL ? strtoul(arg, NULL, 10) : 0UL;
+    wait_for_flash();
+    const bus_status_t st = board_spi_flash_set_clock_div((uint16_t)div);
+    add_line(c, "CAP,spi2_speed,%s,prescaler=%lu", cap_status(st), div);
+}
+
 /* ------------------------------------------------------------- settings */
 static void state_line(flash_cmd_t *c)
 {
@@ -330,6 +339,9 @@ void flash_cmd_begin(flash_cmd_t *c, flash_cmd_op_t op, const char *arg)
         break;
     case FLASH_CMD_SELFTEST:
         selftest_flash(c, arg);
+        break;
+    case FLASH_CMD_SPI_SPEED:
+        spi_speed(c, arg);
         break;
     default:
         break;

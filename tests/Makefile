@@ -35,7 +35,8 @@ WARNINGS = -Wall -Wextra -Werror
 # FreeRTOS port attributes): it is the board start, not product logic.
 APP_SOURCES  = $(filter-out $(FW)/App/aos.c,$(wildcard $(FW)/App/*.c))
 FW_SOURCES   = $(wildcard $(FW)/Devices/*/*.c) $(APP_SOURCES) $(FW)/Platform/bus.c \
-               $(FW)/Platform/bus_lock.c $(FW)/Platform/mem_scan.c $(FW)/Platform/line_edit.c
+               $(FW)/Platform/mem_scan.c $(FW)/Platform/line_edit.c \
+               $(FW)/Platform/metrics.c $(FW)/Platform/experiments.c
 FAKE_SOURCES = $(wildcard fakes/*.c)
 QPC_SOURCES  = $(wildcard $(QPC)/src/qf/*.c) $(QPC)/ports/posix-qv/qf_port.c
 TEST_SOURCES = $(wildcard test_*.c)

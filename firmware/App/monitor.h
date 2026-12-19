@@ -11,13 +11,19 @@
 #include "detect_motion.h"
 #include "detect_site.h"
 #include "events.h"
-#include "light.h"
 #include "sensors.h"
+
+/* The latest light sample (FR-08): exposure x gain of the camera, as the
+ * Camera AO publishes it in LIGHT_SAMPLE; count grows with every new one. */
+typedef struct {
+    uint32_t darkness;
+    uint32_t count;
+} light_sample_t;
 
 typedef struct {
     const config_t *cfg;
     events_t *events;
-    const light_sensor_t *light; /* NULL: no camera, FR-08 off */
+    const light_sample_t *light; /* NULL: no camera, FR-08 off */
     uint32_t seen_accel, seen_rate, seen_mag, seen_air, seen_light; /* samples already processed */
     peak_t shock, rotation;
     tilt_t tilt;

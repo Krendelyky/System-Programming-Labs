@@ -6,8 +6,8 @@
  * Output: one line per measurement, "EXP,<name>,<key>=<value>,...". The run log
  * (tools/run_log.py) keeps them next to the STAT and COUNT lines.
  */
-#ifndef APP_EXPERIMENTS_H
-#define APP_EXPERIMENTS_H
+#ifndef PLATFORM_EXPERIMENTS_H
+#define PLATFORM_EXPERIMENTS_H
 
 /* The experiment tasks start this long after the boot: the product is up and
  * the run logger has sent stats_reset by then. */
@@ -16,7 +16,9 @@
 /*
  * Called once the start-up is over. Prints "EXP,<name>,build" and creates the
  * tasks of the experiment of this build. Without EXP it does nothing.
+ * LR5 step 8: in Platform/, beside os.h (the experiments are about FreeRTOS
+ * tasks); print is how a line reaches the console (console_print of App/).
  */
-void experiments_start(void);
+void experiments_start(void (*print)(const char *line));
 
-#endif /* APP_EXPERIMENTS_H */
+#endif /* PLATFORM_EXPERIMENTS_H */
