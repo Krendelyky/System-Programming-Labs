@@ -1,4 +1,4 @@
-@startuml Console
+@startuml console
 ' firmware/App/console.c
 title Console (owner of the USART2 output)
 [*] --> idle
