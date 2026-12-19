@@ -1,0 +1,55 @@
+# scenario=lr3_stress_sda
+# git=cf51c42
+# date=2026-12-19T16:50:09
+# port=/dev/ttyACM0
+# cmd=run_log.py lr3_stress_sda --out /home/tokariuk/w4/l5c/docs/metrics/logs --duration 90
+tasks
+unknown command: tasks (try help)
+> stats_reset
+STAT,reset
+> stats
+STAT name=accel n=51 min_us=932 avg_us=932 max_us=933 period_ms=10 jit_max_us=868 missed=0
+STAT name=gyro n=51 min_us=841 avg_us=845 max_us=846 period_ms=10 jit_max_us=951 missed=0
+STAT name=mag n=3 min_us=846 avg_us=846 max_us=847 period_ms=160 jit_max_us=5 missed=0
+STAT name=baro n=1 min_us=287 avg_us=287 max_us=287 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=2 min_us=579 avg_us=675 max_us=772 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=1 min_us=2013 avg_us=2013 max_us=2013 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=55 min_us=7 avg_us=15 max_us=17 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=6 min_us=3 avg_us=407 max_us=2429 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=17047 min_us=21 avg_us=27 max_us=4124
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=18 events_dropped=0 rx_lost=0
+COUNT journal_written=3 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> EVT t_us=69283593 name=temperature boot=209 value=266
+
+> stats
+STAT name=accel n=8721 min_us=932 avg_us=932 max_us=933 period_ms=10 jit_max_us=1003979 missed=112
+STAT name=gyro n=9301 min_us=841 avg_us=845 max_us=849 period_ms=10 jit_max_us=1003980 missed=112
+STAT name=mag n=583 min_us=842 avg_us=846 max_us=847 period_ms=160 jit_max_us=964924 missed=6
+STAT name=baro n=94 min_us=283 avg_us=286 max_us=288 period_ms=1000 jit_max_us=44833 missed=0
+STAT name=baro_poll n=188 min_us=578 avg_us=675 max_us=775 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=94 min_us=2010 avg_us=2013 max_us=2015 period_ms=1000 jit_max_us=44834 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=44834 missed=0
+STAT name=monitor n=9863 min_us=4 avg_us=14 max_us=30 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=1008226 avg_us=1008226 max_us=1008226 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=3547 min_us=16 avg_us=17 max_us=123 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=12 min_us=3 avg_us=10611 max_us=124494 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=3116380 min_us=21 avg_us=27 max_us=1008974
+LOAD pct=17 max_pct=75
+COUNT sensor_errors=18 events_dropped=0 rx_lost=0
+COUNT journal_written=4 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=1
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=42576 heap=0 stack_reserved=2048 stack_used=1064 stack_free=87432
+> tasks
+unknown command: tasks (try help)
+> qstat
+unknown command: qstat (try help)
