@@ -12,7 +12,10 @@ static os_task_info_t tasks[OS_MAX_TASKS];
 #define TRACE_WINDOW_MS     1000U
 #define TICK_WINDOW_MS      1000U
 #define SWITCH_SAMPLES      100U
-#define PROBE_PRIORITY      7U   /* above every product task */
+/* A priority no AO has (1..3 and 5..9 are taken, docs/qp-design.md), so the code
+ * on the PB1, PB2, PB4, PB5 pins names it. Imu and I2cBus are above it and can
+ * preempt a sample: swcost keeps the minimum of its samples. */
+#define PROBE_PRIORITY      4U
 #define PROBE_STACK_WORDS   128U
 
 static os_task_t probe;

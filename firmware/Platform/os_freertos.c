@@ -190,12 +190,13 @@ static uint32_t current_number;
 
 /* From the kernel, inside the context switch: short, no calls into the kernel.
  * It also runs when the same task is chosen again; that is not a switch. */
-void os_trace_switched_in(uint32_t task_number)
+void os_trace_switched_in(uint32_t task_number, uint32_t priority)
 {
     if (task_number == current_number) {
         return;
     }
     current_number = task_number;
+    board_prio_pins(priority);
     switches++;
     if (tracing && trace_len < OS_TRACE_LENGTH) {
         trace_t_us[trace_len] = (uint32_t)board_micros();

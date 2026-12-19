@@ -138,6 +138,11 @@ bool board_ao_queue_watch(QActive const *ao);
 /** The most events the queue of ao has held at once since it was watched. */
 uint16_t board_ao_queue_max_used(QActive const *ao);
 
+/** LR5: puts the priority of the task that runs on PB1, PB2, PB4 and PB5 (0 is
+ *  IDLE), for the logic analyzer. One register write; called from the context
+ *  switch of the kernel, so it must stay that short. */
+void board_prio_pins(uint32_t priority);
+
 /** Debug marker on PB0 (Arduino A3): toggled by firmware to mark events for the logic analyzer. */
 const gpio_line_t *board_debug_marker(void);
 

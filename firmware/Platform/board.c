@@ -11,6 +11,7 @@
 #include "os.h"
 #include "line_edit.h"
 #include "mem_scan.h"
+#include "prio_pins.h"
 
 #include <string.h>
 
@@ -393,6 +394,14 @@ void board_init(void)
     HAL_GPIO_Init(BOARD_STATUS_LED_PORT, (GPIO_InitTypeDef *)&led);
     bus_hal_gpio_bind(&status_led, &status_led_ctx);
 
+    /* LR5: the priority of the running task on four free pins of GPIOB. */
+    const GPIO_InitTypeDef prio = { .Pin = PRIO_PINS_MASK,
+                                    .Mode = GPIO_MODE_OUTPUT_PP,
+                                    .Pull = GPIO_NOPULL,
+                                    .Speed = GPIO_SPEED_FREQ_VERY_HIGH };
+    HAL_GPIO_Init(BOARD_PRIO_PINS_PORT, (GPIO_InitTypeDef *)&prio);
+    board_prio_pins(0U);
+
     /* CubeMX sets these levels too; repeat them so board_init() alone defines
      * a safe state: flash deselected, marker low. */
     HAL_GPIO_WritePin(BOARD_FLASH_CS_PORT, BOARD_FLASH_CS_PIN, GPIO_PIN_SET);
@@ -557,6 +566,11 @@ uint64_t board_task_cpu_us(void)
 uint64_t board_idle_us(void)
 {
     return os_idle_us();
+}
+
+void board_prio_pins(uint32_t priority)
+{
+    BOARD_PRIO_PINS_PORT->BSRR = prio_pins_bsrr(priority);
 }
 
 bool board_ao_queue_watch(QActive const *ao)

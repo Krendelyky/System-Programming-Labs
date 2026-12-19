@@ -81,8 +81,9 @@ void rtos_assert_failed(const char *file, int line);
 #define portGET_RUN_TIME_COUNTER_VALUE()        board_micros()
 /* LR4: every switch goes to the trace and the switch counter. The macro is
  * expanded inside tasks.c, where pxCurrentTCB is known. */
-void os_trace_switched_in(uint32_t task_number);
-#define traceTASK_SWITCHED_IN() os_trace_switched_in((uint32_t)pxCurrentTCB->uxTCBNumber)
+void os_trace_switched_in(uint32_t task_number, uint32_t priority);
+#define traceTASK_SWITCHED_IN() \
+    os_trace_switched_in((uint32_t)pxCurrentTCB->uxTCBNumber, (uint32_t)pxCurrentTCB->uxPriority)
 
 /* LR5: the deepest fill of the AO queues for QSTAT (Platform/os_freertos.c).
  * Called when a task takes an event, with the count still in the queue: the

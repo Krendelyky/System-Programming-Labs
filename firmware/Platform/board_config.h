@@ -75,6 +75,12 @@ extern UART_HandleTypeDef huart2;  /* PA2 TX / PA3 RX, AF7, ST-LINK VCP      */
 #define BOARD_DBG_MARKER_PORT  DBG_MARKER_GPIO_Port
 #define BOARD_DBG_MARKER_PIN   DBG_MARKER_Pin
 
+/* ------------------------------------- task priority on pins (LR5) */
+/* PB1, PB2, PB4, PB5: the priority of the running task, bit 0 on PB1 to bit 3
+ * on PB5 (Platform/prio_pins.h). Set up in board.c, not in firmware.ioc.
+ * GPIOB is clocked by MX_GPIO_Init(). */
+#define BOARD_PRIO_PINS_PORT   GPIOB
+
 /* ------------------------------------------------- user button B1 (LR3) */
 /* B1 USER on PC13: pull-up on the NUCLEO board, low while pressed (UM1724).
  * Set up in board.c, not in firmware.ioc, like the console interrupt. Both
