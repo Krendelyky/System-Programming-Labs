@@ -314,7 +314,9 @@ static void flash_startup(void *ctx, selftest_count_t *c, uint32_t *boot, config
 static void started(void *ctx)
 {
     (void)ctx;
-    experiments_start(console_print); /* nothing unless built with EXP=<name> */
+    /* Nothing unless built with EXP=<name>; true: the experiment drives the
+     * sensors itself (bus_mutex), Imu, Env and Camera stay off the bus. */
+    const bool sensors_taken = experiments_start(console_print);
     static const console_hooks_t console_hooks = {
         .start = cli_start, .line = app_console_line, .event = app_console_event
     };
@@ -328,6 +330,9 @@ static void started(void *ctx)
     static const QEvt imu_start = QEVT_INITIALIZER(IMU_START_SIG);
     static const QEvt env_start = QEVT_INITIALIZER(ENV_START_SIG);
     static const QEvt camera_start = QEVT_INITIALIZER(CAMERA_START_SIG);
+    if (sensors_taken) {
+        return;
+    }
     if (AO_Imu->prio != 0U) {
         QACTIVE_POST(AO_Imu, &imu_start, (void *)0);
     }
