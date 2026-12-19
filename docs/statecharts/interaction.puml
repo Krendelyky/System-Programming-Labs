@@ -1,0 +1,66 @@
+@startuml interaction
+' Who sends which events to whom (LR5, after step 8).
+' Sources: QACTIVE_POST / QACTIVE_PUBLISH / QActive_subscribe in firmware/App/*.c,
+' the *_FROM_ISR posts in firmware/Platform/board.c and cam_capture.c.
+title Interaction of the active objects (LR5)
+left to right direction
+
+rectangle "ISR USART2" as uart_isr
+rectangle "ISR EXTI15_10 (B1)" as b1_isr
+rectangle "ISR EXTI9_5 (VSYNC)" as vsync_isr
+rectangle "hook started (app.c)" as started_hook
+
+node Console
+node Controller
+node I2cBus
+node Imu
+node Env
+node Camera
+node Journal
+node Heartbeat
+
+uart_isr --> Console : LINE, TX_DONE
+b1_isr --> Controller : BUTTON
+vsync_isr --> Camera : CAMERA_FRAME
+
+Controller --> I2cBus : I2C_START
+I2cBus --> Controller : I2C_READY
+Controller --> Journal : JOURNAL_START
+Journal --> Controller : JOURNAL_READY
+started_hook --> Imu : IMU_START
+started_hook --> Env : ENV_START
+started_hook --> Camera : CAMERA_START
+started_hook --> Console : CONSOLE_START
+
+Imu --> I2cBus : I2C_REQ
+Env --> I2cBus : I2C_REQ
+Camera --> I2cBus : I2C_REQ (CAM_EXPOSURE)
+I2cBus --> Imu : I2C_DONE
+I2cBus --> Env : I2C_DONE
+I2cBus --> Camera : I2C_DONE
+
+Imu ..> Controller : IMU_SAMPLE, SENSOR_LOST/BACK (publish)
+Env ..> Controller : ENV_SAMPLE, SENSOR_LOST/BACK (publish)
+Camera ..> Controller : LIGHT_SAMPLE (publish)
+Controller ..> Camera : INCIDENT (publish)
+Controller ..> Journal : INCIDENT (publish)
+
+Camera --> Journal : LOG_REQ (record, frame)
+Journal --> Camera : STORE_DONE
+
+Console --> Journal : FLASH_REQ
+Journal --> Controller : CONFIG (settings commands)
+Console --> I2cBus : I2C_CMD
+Console --> Camera : CAMERA_SNAP
+Camera --> Console : SNAP_DONE
+Console --> Camera : STORE_DONE (frame of snap printed)
+
+Controller --> Console : PRINT (EVT, start lines)
+Camera --> Console : PRINT (capture_done)
+Journal --> Console : PRINT (reply lines)
+I2cBus --> Console : PRINT (reply lines)
+Console --> Journal : PRINT_NEXT
+Console --> I2cBus : PRINT_NEXT
+
+Heartbeat --> Heartbeat : HEARTBEAT_TICK
+@enduml
