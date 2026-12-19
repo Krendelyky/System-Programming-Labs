@@ -12,23 +12,25 @@ starting : *_SAMPLE, SENSOR_*, BUTTON, CONFIG / ignored
 starting --> operating : READY of both / summary, hook started
 
 state operating {
-  operating : BUTTON / on_button
-  operating : SENSOR_LOST, SENSOR_BACK / on_sensor
-  operating : CONFIG [not restart] / keep the settings
-  [*] --> disarmed : [not armed]
-  [*] --> cargo : [armed, mode cargo]
-  [*] --> site : [armed, mode site]
-
-  disarmed : entry / monitor_reset
-  disarmed : IMU_SAMPLE, ENV_SAMPLE, LIGHT_SAMPLE / dropped
-
+  state disarmed
   state armed {
-    armed : IMU_SAMPLE / on_imu
-    armed : ENV_SAMPLE / on_env
-    armed : LIGHT_SAMPLE / on_light
+    state cargo
+    state site
     cargo : entry / monitor_reset
     site : entry / monitor_reset
   }
+  armed : IMU_SAMPLE / on_imu
+  armed : ENV_SAMPLE / on_env
+  armed : LIGHT_SAMPLE / on_light
+  disarmed : entry / monitor_reset
+  disarmed : IMU_SAMPLE, ENV_SAMPLE, LIGHT_SAMPLE / dropped
+
+  [*] --> disarmed : [not armed]
+  [*] --> cargo : [armed, mode cargo]
+  [*] --> site : [armed, mode site]
 }
+operating : BUTTON / on_button
+operating : SENSOR_LOST, SENSOR_BACK / on_sensor
+operating : CONFIG [not restart] / keep the settings
 operating --> operating : CONFIG [restart] / state_for(settings)
 @enduml
