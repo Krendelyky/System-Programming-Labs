@@ -1,0 +1,895 @@
+# scenario=lr5_exp_small_pool
+# git=aceb69b-dirty
+# date=2026-12-19T19:47:19
+# port=/dev/ttyACM0
+# cmd=run_log.py lr5_exp_small_pool --out docs/metrics/logs --duration 15
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-13,y_mg=11,z_mg=-923,acc_mg=923
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1575,y_mdps=-560,z_mdps=-1015
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=8,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1523,y_mdps=-630,z_mdps=-928
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-11,y_mg=10,z_mg=-919,acc_mg=919
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1610,y_mdps=-578,z_mdps=-963
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=9,z_mg=-922,acc_mg=922
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1523,y_mdps=-630,z_mdps=-910
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-13,y_mg=8,z_mg=-920,acc_mg=920
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1488,y_mdps=-438,z_mdps=-963
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=7,z_mg=-916,acc_mg=916
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1488,y_mdps=-438,z_mdps=-928
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-11,y_mg=8,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1418,y_mdps=-368,z_mdps=-945
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=11,z_mg=-915,acc_mg=915
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1558,y_mdps=-385,z_mdps=-858
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=10,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1313,y_mdps=-578,z_mdps=-945
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-12,y_mg=7,z_mg=-912,acc_mg=912
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1330,y_mdps=-823,z_mdps=-910
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=8,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1470,y_mdps=-630,z_mdps=-753
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-16,y_mg=11,z_mg=-916,acc_mg=916
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1470,y_mdps=-420,z_mdps=-980
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=8,z_mg=-919,acc_mg=919
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1313,y_mdps=-403,z_mdps=-840
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-18,y_mg=11,z_mg=-917,acc_mg=917
+SELFTEST,lsm303d_mag,OK,x_mgauss=750,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1505,y_mdps=-543,z_mdps=-753
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-12,y_mg=11,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1523,y_mdps=-280,z_mdps=-980
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-11,y_mg=6,z_mg=-920,acc_mg=920
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1610,y_mdps=-473,z_mdps=-998
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-12,y_mg=9,z_mg=-915,acc_mg=915
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1540,y_mdps=-490,z_mdps=-788
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-12,y_mg=8,z_mg=-923,acc_mg=923
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1575,y_mdps=-543,z_mdps=-910
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-16,y_mg=9,z_mg=-922,acc_mg=922
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1558,y_mdps=-613,z_mdps=-1120
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=9,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1435,y_mdps=-560,z_mdps=-963
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=11,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1400,y_mdps=-455,z_mdps=-840
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=9,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1558,y_mdps=-805,z_mdps=-1085
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-16,y_mg=10,z_mg=-917,acc_mg=917
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1488,y_mdps=-595,z_mdps=-1085
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-11,y_mg=8,z_mg=-919,acc_mg=919
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1558,y_mdps=-315,z_mdps=-963
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-16,y_mg=7,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1575,y_mdps=-385,z_mdps=-840
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=9,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1418,y_mdps=-420,z_mdps=-910
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=7,z_mg=-914,acc_mg=914
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1383,y_mdps=-403,z_mdps=-770
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=10,z_mg=-913,acc_mg=913
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1645,y_mdps=-560,z_mdps=-1033
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=9,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1400,y_mdps=-403,z_mdps=-998
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-12,y_mg=11,z_mg=-913,acc_mg=913
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1435,y_mdps=-490,z_mdps=-910
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=9,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=747,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1400,y_mdps=-403,z_mdps=-1033
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=11,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1470,y_mdps=-595,z_mdps=-1033
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-19,y_mg=9,z_mg=-920,acc_mg=920
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-317,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1488,y_mdps=-525,z_mdps=-753
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=8,z_mg=-917,acc_mg=917
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1663,y_mdps=-700,z_mdps=-805
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-13,y_mg=7,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=750,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1575,y_mdps=-420,z_mdps=-840
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=8,z_mg=-917,acc_mg=917
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1435,y_mdps=-613,z_mdps=-963
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-13,y_mg=11,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1540,y_mdps=-700,z_mdps=-980
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-13,y_mg=8,z_mg=-917,acc_mg=917
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1505,y_mdps=-508,z_mdps=-910
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-16,y_mg=8,z_mg=-920,acc_mg=920
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1523,y_mdps=-543,z_mdps=-980
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-17,y_mg=9,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1540,y_mdps=-613,z_mdps=-945
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-12,y_mg=8,z_mg=-917,acc_mg=917
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1488,y_mdps=-315,z_mdps=-893
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-13,y_mg=10,z_mg=-917,acc_mg=917
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-319,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1470,y_mdps=-648,z_mdps=-945
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-14,y_mg=12,z_mg=-916,acc_mg=916
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1418,y_mdps=-385,z_mdps=-1173
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-12,y_mg=8,z_mg=-920,acc_mg=920
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1435,y_mdps=-683,z_mdps=-963
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-17,y_mg=10,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-317,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1383,y_mdps=-368,z_mdps=-1050
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-15,y_mg=7,z_mg=-921,acc_mg=921
+SELFTEST,lsm303d_mag,OK,x_mgauss=748,y_mgauss=-318,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1558,y_mdps=-630,z_mdps=-1033
+
+FATAL qp qf_dyn:630
+RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=45056
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,lsm303d_acc,OK,x_mg=-17,y_mg=10,z_mg=-922,acc_mg=922
+SELFTEST,lsm303d_mag,OK,x_mgauss=749,y_mgauss=-318,z_mgauss=-2621

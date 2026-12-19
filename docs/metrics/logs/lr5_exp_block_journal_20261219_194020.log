@@ -1,0 +1,339 @@
+# scenario=lr5_exp_block_journal
+# git=aceb69b-dirty
+# date=2026-12-19T19:40:20
+# port=/dev/ttyACM0
+# cmd=run_log.py lr5_exp_block_journal --out docs/metrics/logs --send arm --send log --flood 100 --duration 90
+tasks
+TASKS n=10 t_us=15371665
+TASK name=swprobe num=1 prio=4 state=B cpu_us=9 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=2909553 cpu_pct=18.9
+TASK name=imu num=3 prio=8 state=B cpu_us=178643 cpu_pct=1.1
+TASK name=journal num=4 prio=7 state=B cpu_us=30031 cpu_pct=0.1
+TASK name=env num=5 prio=5 state=B cpu_us=3616 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=74476 cpu_pct=0.4
+TASK name=camera num=7 prio=2 state=B cpu_us=1221 cpu_pct=0.0
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=932 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=825 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=12171614 cpu_pct=79.1
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=792 free=744
+STACK name=camera size=1024 used=316 free=708
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=752 free=2320
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=4988 free=7812
+> stats_reset
+STAT,reset
+> stats
+STAT name=accel n=51 min_us=930 avg_us=930 max_us=930 period_ms=10 jit_max_us=0 missed=0
+STAT name=gyro n=51 min_us=840 avg_us=840 max_us=840 period_ms=10 jit_max_us=0 missed=0
+STAT name=mag n=3 min_us=841 avg_us=841 max_us=841 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=51 min_us=14 avg_us=14 max_us=15 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=1 min_us=68 avg_us=68 max_us=68 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=105 min_us=909 avg_us=1433 max_us=2775 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0 print_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0 journal_cmd_dropped=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> arm
+> CFG,OK,mode=cargo,armed=1,sealed=0
+log
+> LOG,count=23
+LOG,n=0,seq=650,image=19200,EVT t_us=76520653 name=temperature boot=222 value=263
+LOG,n=1,seq=649,image=19200,EVT t_us=76520653 name=temperature boot=219 value=263
+LOG,n=2,seq=648,image=19200,EVT t_us=62520653 name=temperature boot=214 value=267
+LOG,n=3,seq=647,image=0,EVT t_us=125572298 name=sensor_back boot=212 value=119
+LOG,n=4,seq=646,image=0,EVT t_us=125569608 name=sensor_back boot=212 value=107
+LOG,n=5,seq=645,image=0,EVT t_us=125568627 name=sensor_back boot=212 value=29
+LOG,n=6,seq=644,image=0,EVT t_us=113589003 name=sensor_lost boot=212 value=119
+LOG,n=7,seq=643,image=0,EVT t_us=110849003 name=sensor_lost boot=212 value=107
+LOG,n=8,seq=642,image=0,EVT t_us=110823003 name=sensor_lost boot=212 value=29
+LOG,n=9,seq=641,image=0,EVT t_us=101572298 name=sensor_back boot=212 value=119
+LOG,n=10,seq=640,image=0,EVT t_us=101569608 name=sensor_back boot=212 value=107
+LOG,n=11,seq=639,image=0,EVT t_us=101568627 name=sensor_back boot=212 value=29
+LOG,n=12,seq=638,image=0,EVT t_us=89589003 name=sensor_lost boot=212 value=119
+LOG,n=13,seq=637,image=0,EVT t_us=87139003 name=sensor_lost boot=212 value=107
+LOG,n=14,seq=636,image=0,EVT t_us=87113003 name=sensor_lost boot=212 value=29
+LOG,n=15,seq=635,image=0,EVT t_us=86591280 name=sensor_back boot=212 value=119
+LOG,n=16,seq=634,image=0,EVT t_us=86588590 name=sensor_back boot=212 value=107
+LOG,n=17,seq=633,image=0,EVT t_us=86587609 name=sensor_back boot=212 value=29
+LOG,n=18,seq=632,image=0,EVT t_us=84589003 name=sensor_lost boot=212 value=119
+LOG,n=19,seq=631,image=0,EVT t_us=82003003 name=sensor_lost boot=212 value=107
+LOG,n=20,seq=630,image=0,EVT t_us=81947003 name=sensor_lost boot=212 value=29
+LOG,n=21,seq=629,image=19200,EVT t_us=61598581 name=temperature boot=212 value=269
+LOG,n=22,seq=628,image=0,EVT t_us=56572303 name=sensor_back boot=212 value=119
+config
+> config
+> config
+> config
+> CFG,OK,mode=cargo,armed=1,sealed=0
+config
+> CFG,shock_mg=3000
+journal busy, command dropped
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+config
+> CFG,temp_min_dc=20
+journal busy, command dropped
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+config
+> CFG,light_pct=200
+journal busy, command dropped
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+config
+> CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+config
+> CFG,temp_ms=60000
+journal busy, command dropped
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+config
+> CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+config
+> CFG,temp_min_dc=20
+journal busy, command dropped
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+config
+> CFG,light_pct=200
+journal busy, command dropped
+config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> CFG,OK,mode=cargo,armed=1,sealed=0
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+EVT t_us=78520745 name=temperature boot=223 value=259
+EVT t_us=79229303 name=capture_done
+
+> stats
+STAT name=accel n=8912 min_us=930 avg_us=930 max_us=940 period_ms=10 jit_max_us=382310 missed=37
+STAT name=gyro n=9491 min_us=839 avg_us=840 max_us=842 period_ms=10 jit_max_us=382310 missed=37
+STAT name=mag n=594 min_us=840 avg_us=840 max_us=842 period_ms=160 jit_max_us=332310 missed=1
+STAT name=baro n=95 min_us=283 avg_us=283 max_us=284 period_ms=1000 jit_max_us=13034 missed=0
+STAT name=baro_poll n=286 min_us=4 avg_us=450 max_us=773 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=95 min_us=2010 avg_us=2010 max_us=2012 period_ms=1000 jit_max_us=13034 missed=0
+STAT name=snapshot n=1 min_us=392945 avg_us=392945 max_us=392945 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=9681 min_us=3 avg_us=13 max_us=28 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=140 avg_us=140 max_us=140 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=238 min_us=16 avg_us=197 max_us=24299 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=101 min_us=33 avg_us=93 max_us=2258 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=19578 min_us=906 avg_us=1435 max_us=2783 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=21 max_pct=23
+COUNT sensor_errors=0 events_dropped=0 rx_lost=28 print_lost=67
+COUNT journal_written=1 journal_dropped=0 journal_errors=0 journal_cmd_dropped=89
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=104844 heap=0 stack_reserved=2048 stack_used=504 stack_free=25720
+HEAP total=45056 free=43352 min_ever_free=43352
+> tasks
+TASKS n=10 t_us=113265331
+TASK name=swprobe num=1 prio=4 state=B cpu_us=9 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=21740747 cpu_pct=19.1
+TASK name=imu num=3 prio=8 state=B cpu_us=1348769 cpu_pct=1.1
+TASK name=journal num=4 prio=7 state=B cpu_us=117552 cpu_pct=0.1
+TASK name=env num=5 prio=5 state=B cpu_us=28417 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=560008 cpu_pct=0.4
+TASK name=camera num=7 prio=2 state=B cpu_us=399535 cpu_pct=0.3
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=6945 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=23890 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=89038784 cpu_pct=78.6
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=792 free=744
+STACK name=camera size=1024 used=680 free=344
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=1192 free=1880
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=5792 free=7008
+> qstat
+QSTAT kind=queue name=i2cbus len=12 max_used=1 min_free=11
+QSTAT kind=queue name=imu len=8 max_used=4 min_free=4
+QSTAT kind=queue name=journal len=16 max_used=1 min_free=15
+QSTAT kind=queue name=env len=8 max_used=1 min_free=7
+QSTAT kind=queue name=controller len=16 max_used=4 min_free=12
+QSTAT kind=queue name=camera len=8 max_used=1 min_free=7
+QSTAT kind=queue name=heartbeat len=4 max_used=1 min_free=3
+QSTAT kind=queue name=console len=24 max_used=22 min_free=2
+QSTAT kind=pool name=small len=32 max_used=26 min_free=6
+QSTAT kind=pool name=large len=24 max_used=22 min_free=2
+QSTAT kind=defer name=console len=17 max_used=17 min_free=0
+QSTAT kind=defer name=journal len=3 max_used=3 min_free=0
