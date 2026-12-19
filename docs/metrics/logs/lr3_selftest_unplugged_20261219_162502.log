@@ -1,0 +1,74 @@
+# scenario=lr3_selftest_unplugged
+# git=cf51c42
+# date=2026-12-19T16:25:02
+# port=/dev/ttyACM0
+# cmd=run_log.py lr3_selftest_unplugged --out /home/tokariuk/w4/l5c/docs/metrics/logs --duration 40
+tasks
+unknown command: tasks (try help)
+> stats_reset
+STAT,reset
+> 
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x21
+SELFTEST,lsm303d,FAIL,id=0x00,exp=0x49,err=NACK
+SELFTEST,l3gd20,FAIL,id=0x00,exp=0xD4,err=NACK
+SELFTEST,bmp180,FAIL,id=0x00,exp=0x55,err=NACK
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+SELFTEST,lsm303d_acc,SKIP
+SELFTEST,lsm303d_mag,SKIP
+SELFTEST,l3gd20_gyro,SKIP
+SELFTEST,bmp180_data,SKIP
+SELFTEST,summary,FAIL,pass=3,fail=3
+JOURNAL,OK,boot=201,records=23
+========================================
+
+console ready, type help
+> stats
+STAT name=accel n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=0 missed=0
+STAT name=gyro n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=0 missed=0
+STAT name=mag n=0 min_us=0 avg_us=0 max_us=0 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=1 min_us=2010 avg_us=2010 max_us=2010 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=1 min_us=380 avg_us=380 max_us=380 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=1 min_us=5 avg_us=5 max_us=5 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=1 min_us=49 avg_us=49 max_us=49 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=0 min_us=0 avg_us=0 max_us=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=6 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> 
+> stats
+STAT name=accel n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=113026 missed=11
+STAT name=gyro n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=113027 missed=11
+STAT name=mag n=0 min_us=0 avg_us=0 max_us=0 period_ms=160 jit_max_us=2411 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=2415 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=44 min_us=2010 avg_us=2011 max_us=2012 period_ms=1000 jit_max_us=838 missed=0
+STAT name=recover n=44 min_us=379 avg_us=380 max_us=381 period_ms=1000 jit_max_us=838 missed=0
+STAT name=monitor n=44 min_us=4 avg_us=4 max_us=5 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=3563 min_us=16 avg_us=17 max_us=65 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=7 min_us=3 avg_us=17278 max_us=120551 period_ms=0 jit_max_us=0 missed=0
+STAT name=loop n=1769738 min_us=21 avg_us=21 max_us=123023
+LOAD pct=0 max_pct=18
+COUNT sensor_errors=135 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=42576 heap=0 stack_reserved=2048 stack_used=1064 stack_free=87432
+> tasks
+unknown command: tasks (try help)
+> qstat
+unknown command: qstat (try help)

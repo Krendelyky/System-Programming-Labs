@@ -1,0 +1,28 @@
+# B1 press (PC13 falls, D5) -> DBG_MARKER rises (PB0, D0) in on_button() of the Controller, LR5 374ad50, 2026-12-19, 1 MHz
+# capture: latency in microseconds (press_<n>.sr); captures 1-4 timed out before the first press
+press_5 22
+press_6 372
+press_7 22
+press_8 706
+press_9 22
+press_10 22
+press_11 505
+press_12 77
+press_13 23
+press_14 22
+press_15 23
+press_16 22
+press_17 22
+press_18 22
+press_19 22
+press_20 22
+press_21 103
+press_22 22
+press_23 22
+press_24 22
+press_25 1521
+press_26 23
+press_27 394
+press_28 23
+press_29 22
+press_30 22
