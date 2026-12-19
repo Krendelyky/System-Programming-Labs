@@ -1,0 +1,672 @@
+# scenario=lr5_stress_flood
+# git=adac4bc
+# date=2026-12-19T15:46:37
+# port=/dev/ttyACM0
+# cmd=run_log.py lr5_stress_flood --out docs/metrics/logs --flood 1000 --duration 60
+tasks
+TASKS n=10 t_us=206925619
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=39773880 cpu_pct=19.2
+TASK name=imu num=3 prio=8 state=B cpu_us=2433538 cpu_pct=1.1
+TASK name=journal num=4 prio=7 state=B cpu_us=110596 cpu_pct=0.0
+TASK name=env num=5 prio=5 state=B cpu_us=52397 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=1023327 cpu_pct=0.4
+TASK name=camera num=7 prio=2 state=B cpu_us=797544 cpu_pct=0.3
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=12411 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=62941 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=162658302 cpu_pct=78.6
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=768 free=768
+STACK name=camera size=1024 used=680 free=344
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=1256 free=1816
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=5832 free=6968
+> stats_reset
+STAT,reset
+> stats
+STAT name=accel n=51 min_us=930 avg_us=930 max_us=931 period_ms=10 jit_max_us=1 missed=0
+STAT name=gyro n=51 min_us=840 avg_us=840 max_us=840 period_ms=10 jit_max_us=1 missed=0
+STAT name=mag n=3 min_us=840 avg_us=840 max_us=841 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=1 min_us=283 avg_us=283 max_us=283 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=3 min_us=4 avg_us=451 max_us=773 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=1 min_us=2010 avg_us=2010 max_us=2010 period_ms=1000 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=53 min_us=4 avg_us=14 max_us=28 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=1 min_us=68 avg_us=68 max_us=68 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=105 min_us=909 avg_us=1433 max_us=2775 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=603 print_lost=4
+COUNT journal_written=1 journal_dropped=0 journal_errors=0 journal_cmd_dropped=9
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> config
+> CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+config
+> CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+config
+> CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+config
+> CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+config
+> CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+config
+> CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+config
+> CFG,temp_max_dc=80
+journal busy, command dropped
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+config
+> CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+config
+> CFG,rotation_dps=300
+journal busy, command dropped
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> configfig
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> config
+> CFG,temp_ms=60000
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+journal busy, command dropped
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+CFG,OK,mode=cargo,armed=1,sealed=0
+CFG,shock_mg=3000
+CFG,tilt_deg=60
+CFG,tilt_ms=1000
+CFG,rotation_dps=300
+CFG,altitude_dm=50
+CFG,temp_min_dc=20
+CFG,temp_max_dc=80
+CFG,temp_ms=60000
+CFG,vibration_mg=100
+CFG,door_mgauss=150
+CFG,light_pct=200
+
+> stats
+STAT name=accel n=6059 min_us=930 avg_us=930 max_us=940 period_ms=10 jit_max_us=9 missed=0
+STAT name=gyro n=6439 min_us=839 avg_us=840 max_us=848 period_ms=10 jit_max_us=9 missed=0
+STAT name=mag n=402 min_us=840 avg_us=840 max_us=849 period_ms=160 jit_max_us=6 missed=0
+STAT name=baro n=65 min_us=283 avg_us=283 max_us=284 period_ms=1000 jit_max_us=1 missed=0
+STAT name=baro_poll n=195 min_us=4 avg_us=451 max_us=774 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=65 min_us=2010 avg_us=2010 max_us=2010 period_ms=1000 jit_max_us=19 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=monitor n=6569 min_us=3 avg_us=14 max_us=35 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=726 min_us=32 avg_us=76 max_us=2311 period_ms=0 jit_max_us=0 missed=0
+STAT name=i2c_wait n=13280 min_us=906 avg_us=1435 max_us=2794 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=21 max_pct=21
+COUNT sensor_errors=0 events_dropped=0 rx_lost=2542 print_lost=713
+COUNT journal_written=1 journal_dropped=0 journal_errors=0 journal_cmd_dropped=725
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=62508 heap=0 stack_reserved=2048 stack_used=504 stack_free=68056
+HEAP total=4096 free=2392 min_ever_free=2392
+> tasks
+TASKS n=10 t_us=273915786
+TASK name=swprobe num=1 prio=4 state=B cpu_us=10 cpu_pct=0.0
+TASK name=i2cbus num=2 prio=9 state=B cpu_us=52714000 cpu_pct=19.2
+TASK name=imu num=3 prio=8 state=B cpu_us=3226500 cpu_pct=1.1
+TASK name=journal num=4 prio=7 state=B cpu_us=141283 cpu_pct=0.0
+TASK name=env num=5 prio=5 state=B cpu_us=69426 cpu_pct=0.0
+TASK name=controller num=6 prio=6 state=B cpu_us=1356804 cpu_pct=0.4
+TASK name=camera num=7 prio=2 state=B cpu_us=803123 cpu_pct=0.2
+TASK name=heartbeat num=8 prio=1 state=B cpu_us=16434 cpu_pct=0.0
+TASK name=console num=9 prio=3 state=R cpu_us=144486 cpu_pct=0.0
+TASK name=IDLE num=10 prio=0 state=Y cpu_us=215443057 cpu_pct=78.6
+STACK name=swprobe size=512 used=116 free=396
+STACK name=i2cbus size=2048 used=1064 free=984
+STACK name=imu size=1024 used=316 free=708
+STACK name=journal size=1536 used=1104 free=432
+STACK name=env size=1024 used=316 free=708
+STACK name=controller size=1536 used=768 free=768
+STACK name=camera size=1024 used=680 free=344
+STACK name=heartbeat size=512 used=160 free=352
+STACK name=console size=3072 used=1296 free=1776
+STACK name=IDLE size=512 used=52 free=460
+STACK name=total size=12800 used=5872 free=6928
+> qstat
+QSTAT kind=queue name=i2cbus len=12 max_used=1 min_free=11
+QSTAT kind=queue name=imu len=8 max_used=3 min_free=5
+QSTAT kind=queue name=journal len=16 max_used=1 min_free=15
+QSTAT kind=queue name=env len=8 max_used=1 min_free=7
+QSTAT kind=queue name=controller len=16 max_used=4 min_free=12
+QSTAT kind=queue name=camera len=8 max_used=1 min_free=7
+QSTAT kind=queue name=heartbeat len=4 max_used=1 min_free=3
+QSTAT kind=queue name=console len=16 max_used=14 min_free=2
+QSTAT kind=pool name=small len=32 max_used=20 min_free=12
+QSTAT kind=pool name=large len=12 max_used=10 min_free=2
+QSTAT kind=defer name=console len=17 max_used=6 min_free=11
+QSTAT kind=defer name=journal len=3 max_used=3 min_free=0

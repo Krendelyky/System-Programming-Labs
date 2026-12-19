@@ -168,10 +168,10 @@ static void cmd_stats(void)
     out("COUNT sensor_errors=%lu events_dropped=%lu rx_lost=%lu print_lost=%lu",
         (unsigned long)product.sensors->errors, (unsigned long)*product.events_dropped,
         (unsigned long)board_console_overflows(), (unsigned long)console_print_lost());
-    out("COUNT journal_written=%lu journal_dropped=%lu journal_errors=%lu",
+    out("COUNT journal_written=%lu journal_dropped=%lu journal_errors=%lu journal_cmd_dropped=%lu",
         (unsigned long)product.journal->written,
         (unsigned long)(product.journal->dropped + journal_requests_lost()),
-        (unsigned long)product.journal->errors);
+        (unsigned long)product.journal->errors, (unsigned long)journal_commands_dropped());
     out("COUNT snap_taken=%lu snap_limited=%lu snap_busy=%lu snap_failed=%lu",
         (unsigned long)product.snapshot->taken, (unsigned long)product.snapshot->limited,
         (unsigned long)product.snapshot->busy, (unsigned long)product.snapshot->failed);

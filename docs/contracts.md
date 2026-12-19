@@ -180,7 +180,8 @@ COUNT <лічильник>=<значення> ...
 - `jit_max_us` — найбільше `|інтервал між запусками − період|`; `missed` — періоди, що минули без
   запуску (вони не надолужуються).
 - Лічильники `COUNT`: `sensor_errors`, `events_dropped`, `rx_lost`, `print_lost` (ЛР5), `journal_written`,
-  `journal_dropped`, `journal_errors`, `snap_taken`, `snap_limited`, `snap_busy`, `snap_failed`,
+  `journal_dropped`, `journal_errors`, `journal_cmd_dropped` (ЛР5: команди флешу консолі, які `Journal` не
+  зміг узяти), `snap_taken`, `snap_limited`, `snap_busy`, `snap_failed`,
   `button_presses`, `button_handled`, `button_lost`, `button_bounces`, `button_latency_max_us`.
   Для кнопки `button_presses = button_handled + button_lost` (+ 1, якщо натискання ще чекає).
 - Регулярні вирази:

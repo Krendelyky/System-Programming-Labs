@@ -29,8 +29,11 @@
 #define JOURNAL_STACK_BYTES    1536U /* a flash step, journal_init at start */
 #define CAMERA_STACK_BYTES     1024U /* the frame read, the capture_done line */
 
-/* Pool of the large events: PRINT and LINE (docs/qp-design.md, pool 3). */
-#define LARGE_POOL_LEN 12U
+/* Pool of the large events: PRINT, LINE and FLASH_REQ (docs/qp-design.md,
+ * pool 3). The start-up without the GY-89 prints its ~17 lines in one burst
+ * (no 200 ms waits of the sensors) before the Console, the lowest of them, can
+ * run: 12 blocks lost 5 of them on the stand (qstat after S3: 10 used). */
+#define LARGE_POOL_LEN 24U
 _Static_assert(sizeof(PrintEvt) >= sizeof(board_line_evt_t), "LINE must fit a PRINT block");
 _Static_assert(sizeof(PrintEvt) >= sizeof(FlashReqEvt), "FLASH_REQ must fit a PRINT block");
 
@@ -83,8 +86,9 @@ static uint32_t journal_stack[JOURNAL_STACK_BYTES / sizeof(uint32_t)];
 static QEvtPtr camera_queue[8];
 static uint32_t camera_stack[CAMERA_STACK_BYTES / sizeof(uint32_t)];
 
-/* Lines from the interrupt, PRINTs of every task, TX_DONE and the start. */
-static QEvtPtr console_queue[16];
+/* Lines from the interrupt, PRINTs of every task, TX_DONE and the start; the
+ * burst of the start-up as above (qstat after S3: 14 of 16 used). */
+static QEvtPtr console_queue[24];
 static uint32_t console_stack[CONSOLE_STACK_BYTES / sizeof(uint32_t)];
 
 void aos_start(void)

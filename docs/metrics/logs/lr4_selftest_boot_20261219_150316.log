@@ -1,0 +1,127 @@
+# scenario=lr4_selftest_boot
+# git=2811d2f
+# date=2026-12-19T15:03:16
+# port=/dev/ttyACM0
+# cmd=run_log.py lr4_selftest_boot --out /home/tokariuk/w4/l5c/docs/metrics/logs --duration 60
+tasks
+TASKS n=11 t_us=1090614370
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=867507184 cpu_pct=79.5
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=234 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=1901475 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=25042 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=223879 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=19867 cpu_pct=0.0
+TASK name=camera num=8 prio=1 state=B cpu_us=4575625 cpu_pct=0.4
+TASK name=imu num=9 prio=6 state=B cpu_us=207412877 cpu_pct=19.0
+TASK name=console num=10 prio=2 state=R cpu_us=8376999 cpu_pct=0.7
+TASK name=swprobe num=11 prio=7 state=B cpu_us=10 cpu_pct=0.0
+TASK name=button num=12 prio=5 state=B cpu_us=20 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=376 free=648
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=484 free=1052
+STACK name=events size=2048 used=680 free=1368
+STACK name=camera size=2048 used=708 free=1340
+STACK name=imu size=1536 used=480 free=1056
+STACK name=console size=3072 used=1200 free=1872
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=124 free=900
+STACK name=total size=15872 used=4472 free=11400
+> stats_reset
+STAT,reset
+> RTOS,OK,kernel=V11.3.3,tick_hz=1000,heap=40960
+
+========================================
+hello from STM32 Nucleo-F411RE!
+[INIT] Scanning I2C sensor bus...
+  -> Found I2C device at 0x1D
+  -> Found I2C device at 0x21
+  -> Found I2C device at 0x6B
+  -> Found I2C device at 0x77
+SELFTEST,lsm303d,OK,id=0x49,exp=0x49
+SELFTEST,l3gd20,OK,id=0xD4,exp=0xD4
+SELFTEST,bmp180,OK,id=0x55,exp=0x55
+SELFTEST,ov7670_pid,OK,id=0x76,exp=0x76
+SELFTEST,ov7670_ver,OK,id=0x73,exp=0x73
+SELFTEST,w25q32,OK,jedec=EF4016,exp=EF4016
+SELFTEST,lsm303d_acc,OK,x_mg=-4,y_mg=-34,z_mg=-918,acc_mg=918
+SELFTEST,lsm303d_mag,OK,x_mgauss=803,y_mgauss=-205,z_mgauss=-2621
+SELFTEST,l3gd20_gyro,OK,x_mdps=-1488,y_mdps=-613,z_mdps=-875
+SELFTEST,bmp180_data,OK,t_c=26.1,p_pa=96965
+SELFTEST,summary,OK,pass=10,fail=0
+JOURNAL,OK,boot=183,records=23
+========================================
+
+console ready, type help
+> stats
+STAT name=accel n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=0 missed=0
+STAT name=gyro n=0 min_us=0 avg_us=0 max_us=0 period_ms=10 jit_max_us=0 missed=0
+STAT name=mag n=1 min_us=852 avg_us=852 max_us=852 period_ms=160 jit_max_us=0 missed=0
+STAT name=baro n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=baro_poll n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=0 missed=0
+STAT name=monitor n=6 min_us=14 avg_us=16 max_us=17 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=93 min_us=33 avg_us=36 max_us=119 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=0 max_pct=0
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=0 journal_dropped=0 journal_errors=0
+COUNT snap_taken=0 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> 
+> EVT t_us=62610050 name=temperature boot=183 value=261
+EVT t_us=63344390 name=capture_done
+stats
+STAT name=accel n=5876 min_us=942 avg_us=942 max_us=960 period_ms=10 jit_max_us=380581 missed=37
+STAT name=gyro n=6252 min_us=851 avg_us=851 max_us=852 period_ms=10 jit_max_us=380580 missed=37
+STAT name=mag n=392 min_us=852 avg_us=852 max_us=853 period_ms=160 jit_max_us=370580 missed=2
+STAT name=baro n=62 min_us=292 avg_us=292 max_us=293 period_ms=1000 jit_max_us=865 missed=1
+STAT name=baro_poll n=124 min_us=589 avg_us=685 max_us=782 period_ms=0 jit_max_us=0 missed=0
+STAT name=light n=63 min_us=1922 avg_us=2018 max_us=2021 period_ms=1000 jit_max_us=1699 missed=0
+STAT name=recover n=0 min_us=0 avg_us=0 max_us=0 period_ms=1000 jit_max_us=864 missed=1
+STAT name=monitor n=6258 min_us=8 avg_us=17 max_us=52 period_ms=0 jit_max_us=0 missed=0
+STAT name=events n=1 min_us=4864 avg_us=4864 max_us=4864 period_ms=0 jit_max_us=0 missed=0
+STAT name=snapshot n=1 min_us=662367 avg_us=662367 max_us=662367 period_ms=0 jit_max_us=0 missed=0
+STAT name=button n=0 min_us=0 avg_us=0 max_us=0 period_ms=0 jit_max_us=0 missed=0
+STAT name=journal n=325 min_us=33 avg_us=160 max_us=19433 period_ms=0 jit_max_us=0 missed=0
+STAT name=console n=2 min_us=399 avg_us=58024 max_us=115650 period_ms=0 jit_max_us=0 missed=0
+LOAD pct=93 max_pct=93
+COUNT sensor_errors=0 events_dropped=0 rx_lost=0
+COUNT journal_written=1 journal_dropped=0 journal_errors=0
+COUNT snap_taken=1 snap_limited=0 snap_busy=0 snap_failed=0
+COUNT button_presses=0 button_handled=0 button_lost=0 button_bounces=0 button_latency_max_us=0
+> mem
+MEM static=86260 heap=0 stack_reserved=2048 stack_used=180 stack_free=44628
+HEAP total=40960 free=10544 min_ever_free=3216
+> tasks
+TASKS n=11 t_us=65526195
+TASK name=IDLE num=2 prio=0 state=Y cpu_us=51414499 cpu_pct=78.4
+TASK name=Tmr Svc num=3 prio=7 state=B cpu_us=234 cpu_pct=0.0
+TASK name=baro num=4 prio=4 state=B cpu_us=111779 cpu_pct=0.1
+TASK name=recovery num=5 prio=2 state=B cpu_us=1487 cpu_pct=0.0
+TASK name=logger num=6 prio=2 state=B cpu_us=63144 cpu_pct=0.0
+TASK name=events num=7 prio=3 state=B cpu_us=4921 cpu_pct=0.0
+TASK name=camera num=8 prio=1 state=B cpu_us=797024 cpu_pct=1.2
+TASK name=imu num=9 prio=6 state=B cpu_us=12310262 cpu_pct=18.7
+TASK name=console num=10 prio=2 state=R cpu_us=253504 cpu_pct=0.3
+TASK name=swprobe num=11 prio=7 state=B cpu_us=10 cpu_pct=0.0
+TASK name=button num=12 prio=5 state=B cpu_us=20 cpu_pct=0.0
+STACK name=IDLE size=512 used=52 free=460
+STACK name=Tmr Svc size=1024 used=116 free=908
+STACK name=baro size=1024 used=376 free=648
+STACK name=recovery size=1536 used=136 free=1400
+STACK name=logger size=1536 used=484 free=1052
+STACK name=events size=2048 used=680 free=1368
+STACK name=camera size=2048 used=704 free=1344
+STACK name=imu size=1536 used=480 free=1056
+STACK name=console size=3072 used=936 free=2136
+STACK name=swprobe size=512 used=116 free=396
+STACK name=button size=1024 used=124 free=900
+STACK name=total size=15872 used=4204 free=11668
+> qstat
+unknown command: qstat (try help)

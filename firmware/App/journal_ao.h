@@ -105,4 +105,9 @@ QEQueue const *journal_deferred(void);
 /** Records that never reached the Journal. */
 uint32_t journal_requests_lost(void);
 
+/** Console commands for the flash that were dropped: none was free in the
+ *  defer queue while the flash worked or a reply went out, or the command
+ *  never reached the Journal. */
+uint32_t journal_commands_dropped(void);
+
 #endif /* APP_JOURNAL_AO_H */
