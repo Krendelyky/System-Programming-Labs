@@ -28,13 +28,13 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 
 | AO | Пріоритет | З чого в ЛР4 | Що робить | FR | Ресурс, яким володіє | Часові події |
 |---|---|---|---|---|---|---|
-| `I2cBus` | 9 | м'ютекс I²C1 у `Platform/` | на старті скидає камеру, сканує шину і перевіряє пристрої; далі виконує запити до GY-89 (LSM303D, L3GD20, BMP180) і SCCB OV7670 по одному; скидає шину після збоїв | 12 | **I²C1** | `settle` 200 мс, `recover` |
+| `I2cBus` | 9 | м'ютекс I²C1 у `Platform/` | на старті скидає камеру, сканує шину і перевіряє пристрої; далі виконує запити до GY-89 (LSM303D, L3GD20, BMP180) і SCCB OV7670 по одному; скидає шину після збоїв; виконує команди консолі на шині (`I2C_CMD`, крок 8) | 12 | **I²C1** | `recover` 10 мс, `resend` 10 мс |
 | `Imu` | 8 | задача `imu` (6) | кожні 10 мс просить у `I2cBus` відліки accel і gyro, раз на 160 мс mag; публікує `IMU_SAMPLE` | 01–03 | — | `tick` 10 мс (одноразова, до наступної межі сітки), `retry` 1 с |
 | `Journal` | 7 | задача `logger` (2) і м'ютекси журналу та SPI2 | на старті перевіряє флеш, відкриває журнал і налаштування; далі записи журналу, кадри, команди флешу консолі (`log`, `dump`, `spi_*`, налаштування — по рядку відповіді за кредитом від `Console`); чекає готовності флешу опитуванням | 10, 11, 13 | **SPI2: W25Q32** | `poll` 1 мс, `retry` 1 с, `resend` 10 мс |
 | `Controller` | 6 | задачі `events` (3), `button` (5), `monitor` в `imu` і старт у задачі `app` | веде старт продукту; детектори подій за відліками, режими cargo/site, охорона, пломба; кнопка B1 | 06, 07, 09, 11, 12 | — | `boot` 1 тік (початок старту) |
 | `Env` | 5 | задачі `baro` (4) і `recovery` (2) | раз на секунду вимір BMP180 у три обміни через `I2cBus` (`BARO_START`, `BARO_COLLECT` температури, `BARO_COLLECT` тиску), між ними чекає часову подію `ready`; публікує `ENV_SAMPLE` | 04, 05 | — | `tick` 1 с, `ready` 5–26 мс, `retry` 1 с |
-| `Console` | 3 | задача `console` (2) і м'ютекс консолі | розбирає рядок команди, друкує всі рядки інших AO через переривання TXE | 11 | **USART2 TX**, буфер передачі | — |
-| `Camera` | 2 | задача `camera` (1) | знімок за інцидентом (початок кадру — переривання VSYNC), відлік світла раз на секунду через `I2cBus` | 08, 09 | **кадровий буфер 19,2 КБ**, піни кадру | `light` 1 с, `timeout` 1 с |
+| `Console` | 3 | задача `console` (2) і м'ютекс консолі | розбирає рядок команди і виконує команди без шини; команди I²C, камери й флешу передає власникам (`I2C_CMD`, `CAMERA_SNAP`, `FLASH_REQ`); друкує всі рядки інших AO через переривання TXE | 11 | **USART2 TX**, буфер передачі | — |
+| `Camera` | 2 | задача `camera` (1) | знімок за інцидентом (початок кадру — переривання VSYNC), кадр для команди `snap` (`CAMERA_SNAP`, крок 8), відлік світла раз на секунду через `I2cBus` | 08, 09 | **кадровий буфер 19,2 КБ**, піни кадру | `light` 1 с, `timeout` 1 с |
 | `Heartbeat` | 1 | — | блимає LD2, показує, що QP працює | — | **LD2** | `tick` 500 мс |
 
 Поточний стан: працюють `Heartbeat`, `Console`, `I2cBus`, `Imu`, `Env`, `Controller`, `Journal` і
@@ -60,10 +60,10 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 
 | Ресурс | ЛР4: хто і як | ЛР5: власник | Клієнти | Запит → відповідь | Збій |
 |---|---|---|---|---|---|
-| I²C1: LSM303D, L3GD20, BMP180, SCCB OV7670 | `imu`, `baro`, `recovery`, `camera`, `console` під м'ютексом `Platform/` (`baro` і `recovery` — `Env`) | `I2cBus` | `Imu`, `Env`, `Camera`, `Console` | `I2C_REQ{op, replyTo}` → `I2C_DONE{status, дані}` | 3 збої поспіль → стан `fault`: скидання шини, клієнтам одразу `I2C_DONE` з помилкою |
+| I²C1: LSM303D, L3GD20, BMP180, SCCB OV7670 | `imu`, `baro`, `recovery`, `camera`, `console` під м'ютексом `Platform/` (`baro` і `recovery` — `Env`) | `I2cBus` | `Imu`, `Env`, `Camera`, `Console` | `I2C_REQ{op, replyTo}` → `I2C_DONE{status, дані}`; від `Console` — `I2C_CMD{op, arg}` → рядки `PRINT` з кредитом | 3 збої поспіль → стан `fault`: скидання шини, клієнтам одразу `I2C_DONE` з помилкою |
 | SPI2: W25Q32 (журнал, налаштування) | журнал під м'ютексом журналу, кожна транзакція під м'ютексом SPI | `Journal` | `Controller`, `Camera`, `Console` | `LOG_REQ{подія, кадр}` без відповіді; `FLASH_REQ{операція, аргумент}` → рядки відповіді через `PRINT` з кредитом | помилка флешу → стан `retry` на `JOURNAL_RETRY_MS` (1 с, як у `journal.c` ЛР4), запис лишається в черзі |
 | USART2 TX | будь-яка задача під м'ютексом консолі на рядок | `Console` | усі AO, що друкують | `PRINT{текст}` без відповіді | черга повна → рядок відкинуто, лічильник `print_lost` |
-| Кадровий буфер 19,2 КБ | `camera` пише, `logger` читає, `journal_uses()` під м'ютексом журналу | `Camera` | `Journal` (поки запис із кадром не записано) | `LOG_REQ{подія, кадр, replyTo}` → `STORE_DONE` (статична подія, коли запис записано або відкинуто) | у стані `storing` новий кадр не знімається, інцидент записується без кадру (`snap_busy`) |
+| Кадровий буфер 19,2 КБ | `camera` пише, `logger` читає, `journal_uses()` під м'ютексом журналу | `Camera` | `Journal` (поки запис із кадром не записано), `Console` (поки друкує кадр `snap`) | `LOG_REQ{подія, кадр, replyTo}` → `STORE_DONE` (статична подія, коли запис записано або відкинуто); `SNAP_DONE{кадр}` → `STORE_DONE` від `Console` | у стані `storing` новий кадр не знімається, інцидент записується без кадру (`snap_busy`) |
 | LD2 | — | `Heartbeat` | — | — | — |
 
 Кожен обмін `I2cBus` — одна транзакція драйвера (відлік accel ≈ 0,84 мс на 100 кГц), тож RTC-крок
@@ -95,8 +95,8 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 | `LOG_REQ` | `Camera` → `Journal` | `LogReqEvt`: інцидент і кадр (або без кадру: обмеження 3 с, зайнятий буфер, невдалий кадр); з кадром — `replyTo` |
 | `STORE_DONE` | `Journal` → `Camera` | — (запис із кадром записано або відкинуто, буфер знову `Camera`; статична подія). Окремого `STORE_REQ` немає: це `LOG_REQ` з кадром |
 | `FLASH_REQ` | `Console` → `Journal` | `FlashReqEvt`: операція (`log`, `dump`, `spi_id`, `spi_write`, налаштування, флеш-частина `selftest`) і аргумент; відповідь — рядки `PRINT` з кредитом |
-| `PRINT` | будь-хто → `Console` | рядок до 96 символів; `notify` — кому надіслати `PRINT_NEXT` (рядки відповіді `Journal`) |
-| `CMD` | `Console` → `Controller` / `Imu` / `Env` / `Camera` | розібрана команда: `arm`, `disarm`, `mode`, `set`, `seal`, `snap` тощо |
+| `PRINT` | будь-хто → `Console` | рядок до 96 символів; `notify` — кому надіслати `PRINT_NEXT` (рядки відповіді `Journal` і `I2cBus`) |
+| `CONFIG` | `Journal` → `Controller` | `ConfigEvt{cfg, restart}`: нові налаштування після команди `arm`, `disarm`, `mode`, `set`, `seal`, `unseal` (її виконує `Journal`, `flash_cmd.c`, бо налаштування лежать у флеші); з `restart` — перехід у стан за новими налаштуваннями |
 | `LINE` | ISR USART2 → `Console` | рядок команди до 31 символу і прапорець `too_long` (`board_line_evt_t`, з пулу, `Q_NEW_X_FROM_ISR`); рядок редагує сам ISR (`Platform/line_edit.c`) |
 | `TX_DONE` | ISR USART2 → `Console` | — (буфер передачі порожній і останній байт вийшов з UART, прапорець TC; статична подія) |
 | `CONSOLE_START` | `Controller` (хук `started` у `app.c`) → `Console` | — (старт завершено: заголовок `console ready`, далі `Console` бере рядки, `board_console_lines_to()`) |
@@ -116,26 +116,27 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 
 | Пул | Блок | Для чого | Кількість (стартова, уточнити за `QSTAT`) |
 |---|---|---|---|
-| 1 | ≈ 32 Б | `I2C_REQ`, `I2C_DONE`, `BUTTON`, `CONFIG`, `*_SAMPLE`, `SENSOR_*`, `LOG_REQ`, `*_START`, `*_READY` | 32 (у коді: блок — об'єднання `SmallEvt`) |
-| 2 | ≈ 48 Б | `CMD` (`INCIDENT` і `LOG_REQ` вмістилися в пул 1) | — |
-| 3 | ≈ 112 Б | `PRINT`, `LINE`, `FLASH_REQ` | 12 |
+| 1 (`small`) | `sizeof(SmallEvt)` — об'єднання найбільших малих подій | `I2C_REQ`, `I2C_DONE`, `BUTTON`, `CONFIG`, `*_SAMPLE`, `SENSOR_*`, `INCIDENT`, `LOG_REQ`, `*_START`, `*_READY`, `I2C_CMD`, `SNAP_DONE` | 32 |
+| 2 (`large`) | `sizeof(PrintEvt)` | `PRINT`, `LINE`, `FLASH_REQ` | 12 |
 
-У коді (`App/aos.c`) пул 1 (блок — найбільша подія з пулу 1) і пул 3 (`sizeof(PrintEvt)`); пул 2 ще не потрібен. `QF_poolInit()` приймає пули в
-порядку зростання блоку, тож пули 1 і 2 додаються в `aos_start()` перед ним.
+Номери — як у `QF_poolInit()` в `aos_start()` (`App/aos.c`): пули йдуть у порядку зростання блоку, тому
+`small` — 1, `large` — 2. Задуманий спершу пул для `CMD` не знадобився: окремої події `CMD` у коді
+немає. Імена `small` / `large` — як масиви `small_pool` / `large_pool` в `aos.c`.
 
-## Машини станів (чернетка)
+## Машини станів
 
-Імена тут — ті, що підуть у код (`<AO>_<стан>`). Діаграми PlantUML — у `docs/statecharts/`.
+Імена тут ті самі, що в коді (`<AO>_<стан>`, `App/<ao>.c`). Діаграми PlantUML — у `docs/statecharts/`:
+стани кожного AO, взаємодія AO (`interaction.puml`) і сценарій S3 (`s3_sequence.puml`).
 
 | AO | Стани | Ієрархія |
 |---|---|---|
-| `Controller` | `starting`, `operating` ⊃ { `disarmed`, `armed` ⊃ { `cargo`, `site` } } | так: `CONFIG` (налаштування після команди консолі; `CMD` повністю — з кроком `Console`), `BUTTON`, `SENSOR_*` обробляє `operating` один раз для всіх підстанів; детектори режиму — у `cargo` / `site`; у `starting` відліки й кнопка ігноруються |
-| `I2cBus` | `starting`, `serving`, `fault` | ні; у `starting` `I2C_START` виконує старт одним кроком; `I2C_REQ` там отримує `BUS_ERR_BUSY`, як у `fault` (запитів до кінця старту немає: `Imu` і `Env` стартують після нього) |
+| `Controller` | `starting`, `operating` ⊃ { `disarmed`, `armed` ⊃ { `cargo`, `site` } } | так: `CONFIG` (налаштування після команди консолі, від `Journal`), `BUTTON`, `SENSOR_*` обробляє `operating` один раз для всіх підстанів; детектори режиму — у `cargo` / `site`; у `starting` відліки й кнопка ігноруються |
+| `I2cBus` | `starting`, `serving`, `fault` | ні; у `starting` `I2C_START` виконує старт одним кроком; `I2C_REQ` там отримує `BUS_ERR_BUSY`, як у `fault` (запитів до кінця старту немає: `Imu` і `Env` стартують після нього); `I2C_CMD` виконується лише в `serving`, у `starting` і `fault` — «i2c busy, command dropped»; рядки відповіді (`PRINT_NEXT`, `I2C_RESEND`) ідуть і в `fault` |
 | `Journal` | `opening`, `idle`, `busy` ⊃ { `erasing`, `programming` }, `retry`, `answering` | так: `POLL` (крок флешу) обробляє `busy` для обох підстанів, підстан лише показує, що робить флеш (крокова машина `journal.c`); `FLASH_REQ` поза `idle` відкладається (`QActive_defer`, черга 2) і повертається в entry `idle`; `LOG_REQ` не відкладається ніде — одразу в чергу `journal.c` (4 записи, понад — `journal_dropped`, як у ЛР4) |
 | `Imu` | `starting`, `active` ⊃ { `running`, `lost` } | так: 10-мс такт (`TICK`), відповіді `I2cBus` і `RETRY` (перевірка втрачених пристроїв раз на секунду) обробляє `active` для обох підстанів; у `lost` періоди йдуть без читань, як задача `imu` ЛР4 без датчиків, тож `jit_max_us` і `missed` порівнянні під час відмови; `tick` перезапускається в кожному кроці до наступної межі 10 мс |
 | `Env` | `starting`, `active` ⊃ { `idle`, `converting`, `lost` } | так: `ENV_TICK` (період на сітці 1 с) обробляє `active` для всіх підстанів |
 | `Camera` | `starting`, `active` ⊃ { `idle`, `waiting`, `storing` } | так: `LIGHT` (період 1 с) і відповідь `I2cBus` обробляє `active` для всіх підстанів; інцидент поза `idle` записується без кадру (`waiting` — `snap_limited`, `storing` — `snap_busy`); кадр читається в одному кроці `waiting` на `CAMERA_FRAME`, окремого стану `capturing` немає |
-| `Console` | `idle`, `sending` | ні; `PRINT` без місця в буфері передачі відкладаються (`QActive_defer`) в обох станах, `LINE` розбирається в обох станах; `sending` — поки буфер не порожній |
+| `Console` | `idle`, `sending` | ні; `PRINT` без місця в буфері передачі відкладаються (`QActive_defer`, черга `CONSOLE_DEFER_LEN` = 16) в обох станах, `LINE` і `SNAP_DONE` обробляються в обох станах; `sending` — поки буфер не порожній |
 | `Heartbeat` | `off`, `on` | ні; `tick` одноразовий, перезапускається в кожному кроці |
 
 Пломба (`seal`) — не окремий стан, а умова на переходах команд налаштувань: постановка на охорону
@@ -157,7 +158,7 @@ QP/C 8.1.6. Ядро — FreeRTOS V11.3.3 з ЛР4 з тими самими ті
 | Stream buffer RX USART2 | 1 | подія `LINE` з ISR |
 | Сповіщення: B1 → `button`, `events` → `logger`, старт задач | 3 | `BUTTON` з ISR, `LOG_REQ`, не потрібен (AO стартують у `main()`) |
 | Спільні змінні з лічильником (баро і світло → `monitor`) | 2 | `ENV_SAMPLE`, `LIGHT_SAMPLE` |
-| Налаштування й стан детекторів, які пише `console` і читає `imu` (критична секція) | 1 | `CMD` до `Controller`, дані — поля `Controller` |
+| Налаштування й стан детекторів, які пише `console` і читає `imu` (критична секція) | 1 | `CONFIG` від `Journal` до `Controller` (команди налаштувань виконує `Journal`), дані — поля `Controller` |
 | Очікування VSYNC опитуванням (до 0,4 с) | 1 | EXTI на PC8 → `VSYNC` |
 | `Tmr Svc` (не використовувався) | 1 | вимкнути `configUSE_TIMERS` |
 
@@ -395,7 +396,7 @@ ISR EXTI15_10 дебаунсить фронти (`button_edge()`) і з `Platfor
 | 6 | `Journal` + старт в AO | задачі `logger` і `app`, м'ютекс журналу (зроблено; м'ютекс SPI2 у `Platform/` лишається до кроку 8) | Стас (зроблено) |
 | 7 | `Camera` + `VSYNC` | задача `camera`, черга інцидентів, хук подій `controller_out_t.event` (зроблено) | Стас (зроблено) |
 | 8 | Прибирання: `os.h` з `App/`, `bus_lock.c`, `configUSE_TIMERS` і розмір heap ядра; перевірка п. 4.4 (`grep`, винятки); команди I²C і камери консолі — до `I2cBus` і `Camera`; `light.c` (читання світла тепер в `I2cBus`) і рядки задач без групи в `app.c` | `bus_lock.c` (м'ютекси I²C1 і SPI2), `light.c`, `os.h` в `App/` (`metrics.c`, `experiments.c` → `Platform/`, критичні секції → `QF_CRIT_*`), задача `Tmr Svc`; команди `selftest`, `i2c`, `sccb`, `bad_addr`, `cam_clk`, `cam_exp` виконує `I2cBus` (`I2C_CMD`), `snap` — `Camera` (`CAMERA_SNAP` → `SNAP_DONE`), `spi_slow` / `spi_fast` — `Journal`; у таблиці задач лишився один запуск — `console`, решта рядків лише для вимірювань AO ; перевірка п. 4.4 — розділ «Перевірка після кроку 8» (зроблено) | Михайло (зроблено) |
-| 9 | Діаграми: стани всіх AO, взаємодія, сценарій S3; `qp-design.md` за кодом | — | Михайло, Вова |
+| 9 | Діаграми: стани всіх AO, взаємодія, сценарій S3; `qp-design.md` за кодом | — (діаграми — `docs/statecharts/`) | Михайло, Вова |
 | 10 | Вимірювальний код: `QSTAT` (черги, пули, черги відкладених), пріоритет задачі на пінах, маркер затримки кнопки, розбір у `parse_log.py` | — | Вова |
 
 ## Перевірка після кроку 8
