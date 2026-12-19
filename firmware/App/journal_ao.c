@@ -7,6 +7,7 @@
 #include <stdio.h>
 
 #include "board.h"
+#include "experiments.h"
 #include "console.h"
 #include "signals.h"
 
@@ -213,6 +214,14 @@ static void step(Journal * const me)
  * written and the spare slot erased, else the kind of the running step. */
 static QState after_step(Journal * const me)
 {
+#if defined(EXP_BLOCK_JOURNAL)
+    /* 9.3.2: the flash waited for in the handler, as the logger task of LR4
+     * did; the queue of the Journal waits meanwhile. */
+    while (!me->j->backing_off && me->j->ok && !journal_idle(me->j)) {
+        exp_block_ms(JOURNAL_POLL_MS);
+        step(me);
+    }
+#endif
     if (me->j->backing_off) {
         return Q_TRAN(&Journal_retry);
     }

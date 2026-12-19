@@ -10,6 +10,7 @@
 #define PLATFORM_EXPERIMENTS_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 /* The experiment tasks start this long after the boot: the product is up and
  * the run logger has sent stats_reset by then. */
@@ -24,5 +25,13 @@
  * Env and Camera must not start.
  */
 bool experiments_start(void (*print)(const char *line));
+
+/*
+ * LR5, methodology 9.3: what an experiment build puts into an AO to break a
+ * rule of the model on purpose (the EXP_ blocks in App/). The product never
+ * calls them.
+ */
+void exp_block_ms(uint32_t ms); /* a blocking call: vTaskDelay (9.3.2) */
+void exp_busy_us(uint32_t us);  /* work without blocking (9.3.3) */
 
 #endif /* PLATFORM_EXPERIMENTS_H */

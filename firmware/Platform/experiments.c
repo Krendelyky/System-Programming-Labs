@@ -5,14 +5,26 @@
  */
 #include "experiments.h"
 
+#include "board.h"
+#include "os.h"
+
+void exp_block_ms(uint32_t ms)
+{
+    os_delay_ms(ms);
+}
+
+void exp_busy_us(uint32_t us)
+{
+    const uint64_t start = board_micros();
+    while (board_micros() - start < us) {
+    }
+}
+
 #ifdef EXPERIMENT
 
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-
-#include "board.h"
-#include "os.h"
 
 static void (*exp_print)(const char *line);
 
@@ -453,6 +465,28 @@ static bool start(void)
     return true; /* Imu, Env and Camera stay off the bus */
 }
 #endif
+
+/* ------------------------------------------ LR5 9.3.2-9.3.7: inside AOs */
+#elif defined(EXP_BLOCK_JOURNAL) || defined(EXP_BLOCK_BUS) || defined(EXP_LONG_STEP) ||       \
+    defined(EXP_ISR_NO_MARGIN) || defined(EXP_SMALL_POOL) || defined(EXP_SHORT_TIMEOUT) ||      \
+    defined(EXP_SENSOR_FAULT)
+/*
+ * These change an AO itself (the EXP_ blocks in App/ and Platform/board.c):
+ *   block_journal (9.3.2): the Journal waits for the flash in its handler,
+ *     exp_block_ms(1) in a loop, instead of a POLL time event;
+ *   block_bus (9.3.2): I2cBus waits 5 ms in the handler of every ACCEL read;
+ *   long_step (9.3.3): 30 ms of work in every 10th IMU_SAMPLE step of the Controller;
+ *   isr_no_margin (9.3.4): the console interrupt posts LINE without a margin;
+ *   small_pool (9.3.5): the pool of the small events has 1 block;
+ *   short_timeout (9.3.6): the Camera gives up a frame after 60 ms and leaves
+ *     the VSYNC interrupt on, so a frame start comes late, in idle;
+ *   sensor_fault (9.3.7): the LSM303D does not answer from 20 s to 40 s.
+ * Nothing to start here.
+ */
+static bool start(void)
+{
+    return false;
+}
 
 #else
 #error "unknown EXP: see the list in Platform/experiments.c and docs/rtos-design.md"

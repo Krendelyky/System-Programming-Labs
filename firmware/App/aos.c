@@ -59,7 +59,11 @@ typedef union {
     I2cCmdEvt i2c_cmd;
     SnapDoneEvt snap;
 } SmallEvt;
+#if defined(EXP_SMALL_POOL)
+static QF_MPOOL_EL(SmallEvt) small_pool[1]; /* 9.3.5: one block */
+#else
 static QF_MPOOL_EL(SmallEvt) small_pool[32];
+#endif
 _Static_assert(sizeof(SmallEvt) < sizeof(PrintEvt), "the pools must grow in block size");
 
 static QEvtPtr heartbeat_queue[4];
