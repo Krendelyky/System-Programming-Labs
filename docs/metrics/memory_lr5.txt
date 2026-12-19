@@ -1,0 +1,91 @@
+== sections, bytes
+.isr_vector             408
+.text                 74236
+.rodata                5932
+.ARM                      8
+.init_array               4
+.fini_array               4
+.data                  1124
+.bss                  62756
+._user_heap_stack      2564
+== by component, bytes (linker map)
+component                  flash     RAM
+App                        31772   33158
+snapshot buffers               0   19224
+FreeRTOS                   13636    2235
+Platform                    8744    4623
+newlib (libc, libm)        10044     113
+ST HAL, CMSIS              10029       9
+kernel heap (ucHeap)           0    4096
+Devices                     3817       0
+main stack reserve             0    2564
+Core (CubeMX)               1946     324
+libgcc                      1648      28
+alignment                    306      70
+total                      81942   66444
+
+FreeRTOS object            flash     RAM
+tasks.o                     4936    2060
+queue.o                     1619       0
+qf_port.o                   1537       0
+qep_hsm.o                   1088       0
+port.o                       998       9
+heap_4.o                     819      28
+qf_dyn.o                     487       0
+qf_ps.o                      478       6
+qf_qact.o                    326     104
+qf_mem.o                     411       0
+qf_time.o                    344      28
+qf_qeq.o                     309       0
+list.o                       114       0
+qf_defer.o                    95       0
+qf_act.o                      75       0
+total                      13636    2235
+== largest symbols in RAM (.data, .bss), bytes
+   19224  snapshot
+    4096  ucHeap
+    3072  console_stack
+    2968  l_bus
+    2688  large_pool
+    2624  l_ctl
+    2048  small_pool
+    2048  i2c_bus_stack
+    1864  l_journal
+    1536  journal_stack
+    1536  controller_stack
+    1440  l_imu
+    1384  l_env
+    1384  l_camera
+    1368  l_console
+== largest symbols in flash (code, constants), bytes
+    1524  __ieee754_powf
+     764  HAL_I2C_Master_Receive
+     760  HAL_I2C_Mem_Read
+     752  aos_start
+     732  strcmp
+     720  __udivmoddi4
+     692  bmp180_compensate
+     688  _printf_i
+     596  HAL_SPI_TransmitReceive
+     584  __ieee754_acosf
+     564  _svfprintf_r
+     564  _svfiprintf_r
+     552  cli_exec
+     496  read_lines
+     492  identify
+== largest stack frames, bytes (from *.su)
+     464  static           journal_ao.c:122:6:journal_command
+     408  static           cli.c:113:13:print_snap
+     280  static           journal.c:60:21:scan_boot_sector
+     232  static           metrics.c:148:6:metrics_switch_cost
+     232  static           metrics.c:167:6:metrics_switch_cost
+     232  static           metrics.c:60:6:metrics_tasks
+     232  static           metrics.c:78:6:metrics_tasks
+     216  static           metrics.c:181:6:metrics_tick_cost
+     216  static           metrics.c:200:6:metrics_tick_cost
+     200  static           sched.c:192:6:sched_report
+     192  static           metrics.c:100:6:metrics_trace
+     192  static           metrics.c:118:6:metrics_trace
+     192  static           selftest.c:195:13:identify
+     176  static           cli.c:40:13:out
+     176  static           flash_cmd.c:238:13:log_line
